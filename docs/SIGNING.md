@@ -1,11 +1,23 @@
-# Firma del APK
+# Firma fija del APK (explicado simple)
 
-## Situación actual
-La CI genera un APK **debug** firmado con el keystore de debug del runner. Ese keystore cambia entre máquinas: Android exige desinstalar antes de instalar otra firma.
+## Qué es, en criollo
+Android trata cada firma como la "huella" de quien hizo la app.
+Si la próxima versión sale con **otra huella**, el teléfono cree que es otra app y te obliga a **desinstalar**.
+Al desinstalar se borra historial y billetera.
 
-## Cómo dejar un keystore fijo
-1. Generar: `keytool -genkeypair -v -keystore driverai-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias driverai`
-2. Secrets: `DRIVERAI_KEYSTORE_BASE64`, `DRIVERAI_KEYSTORE_PASSWORD`, `DRIVERAI_KEY_ALIAS`, `DRIVERAI_KEY_PASSWORD`
-3. En CI decodificar y firmar release.
+**Firma fija** = siempre la misma huella → instalás encima y **no perdés datos**.
 
-Hasta tener secrets, usá el APK debug de Actions; si falla la instalación, desinstalá la versión anterior.
+## Qué tenés que hacer VOS (mínimo)
+1. Guardá en un lugar seguro (Drive / carpeta DriverAI):
+   - el archivo `driverai-release.jks`
+   - la contraseña del keystore
+   - el alias (normalmente `driverai`)
+2. **Si perdés ese archivo o la contraseña, no se puede recuperar.** Hay que publicar la app como si fuera nueva.
+
+## Secrets de GitHub (para que la CI firme siempre igual)
+- `DRIVERAI_KEYSTORE_BASE64`
+- `DRIVERAI_KEYSTORE_PASSWORD`
+- `DRIVERAI_KEY_ALIAS` (ej. `driverai`)
+- `DRIVERAI_KEY_PASSWORD`
+
+Sin secrets, la CI entrega APK debug (puede pedir desinstalar al cambiar de máquina de build).
