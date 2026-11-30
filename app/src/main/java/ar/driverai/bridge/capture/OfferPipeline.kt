@@ -49,6 +49,8 @@ data class DiagnosticSnapshot(
     val tripMin: DiagnosticField,
     val passengerRating: DiagnosticField,
     val verdict: String,
+    /** Contexto técnico de la lectura (ventanas, cantidad de textos). Sin contenido personal. */
+    val scanInfo: String = "",
 ) {
     fun clipboardText(): String = buildString {
         appendLine("DriverAI · Chequeo de oferta")
@@ -58,6 +60,7 @@ data class DiagnosticSnapshot(
         appendLine("Distancia del viaje: ${tripKm.displayText()}")
         appendLine("Duración del viaje: ${tripMin.displayText()}")
         appendLine("Calificación del pasajero: ${passengerRating.displayText()}")
+        if (scanInfo.isNotBlank()) appendLine("Contexto de lectura: $scanInfo")
         appendLine("Fragmentos anonimizados:")
         if (snippets.isEmpty()) appendLine("- ninguno")
         else snippets.forEach { appendLine("- $it") }
@@ -80,6 +83,11 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     val lastDiagnostic: StateFlow<DiagnosticSnapshot?> = _lastDiagnostic.asStateFlow()
     @Volatile var scans = 0L; private set
     @Volatile var offersDetected = 0L; private set
+
+    @Volatile private var lastScanInfo: String = ""
+
+    /** Anota qué vio el lector en el último escaneo (solo cantidades y tipos de ventana, nunca texto). */
+    fun noteScan(info: String) { lastScanInfo = info }
 
     private var lastSignature: String? = null
     private var lastSignatureAt = 0L
@@ -106,6 +114,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             tripMin = diagnosticField(offer.tripMin) { "${Fmt.num(it)} min" },
             passengerRating = diagnosticField(offer.passengerRating) { "${Fmt.num(it, 2)}/5" },
             verdict = verdict,
+            scanInfo = lastScanInfo,
         )
     }
 
@@ -118,7 +127,8 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         _status.value = PipelineStatus.LEYENDO
         val parsed = OfferTextParser.parse(fragments, source)
         if (!parsed.isLikelyOffer) {
-            recordDiagnostic(source, fragments, parsed.offer, "NO ENTENDÍ LA OFERTA")
+            val why = parsed.missing.joinToString("; ")
+            recordDiagnostic(source, fragments, parsed.offer, if (why.isEmpty()) "NO ENTENDÍ LA OFERTA" else "NO ENTENDÍ LA OFERTA: $why")
             _status.value = PipelineStatus.SIN_OFERTA
             return false
         }
