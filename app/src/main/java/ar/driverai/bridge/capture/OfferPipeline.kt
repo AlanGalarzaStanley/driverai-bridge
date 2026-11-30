@@ -31,9 +31,7 @@ data class EvalRecord(
     val source: DataSource,
     val notes: List<String>,
     val historyId: String = UUID.randomUUID().toString(),
-    /** App de origen de la oferta; null si no se pudo determinar. */
     val platform: RidePlatform? = null,
-    /** Demanda prevista en la zona de destino al llegar; solo zona aproximada, nunca la dirección. */
     val destination: DestinationOutlook? = null,
 )
 
@@ -64,39 +62,26 @@ data class DiagnosticSnapshot(
     }.trim()
 }
 
-/**
- * Orquesta: texto visible → parser → motor → tarjeta flotante / historial / voz.
- * Evita duplicados (misma oferta en ventana de 90 s) y nunca interactúa con la app de origen.
- */
 class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = System::currentTimeMillis) {
     private val _status = MutableStateFlow(PipelineStatus.INACTIVO)
     val status: StateFlow<PipelineStatus> = _status.asStateFlow()
     private val _last = MutableStateFlow<EvalRecord?>(null)
     val last: StateFlow<EvalRecord?> = _last.asStateFlow()
-
-    /** Solo en memoria y solo si el usuario activa el diagnóstico. Nunca se persiste. */
     val diagnosticsEnabled = MutableStateFlow(false)
     private val _lastDiagnostic = MutableStateFlow<DiagnosticSnapshot?>(null)
     val lastDiagnostic: StateFlow<DiagnosticSnapshot?> = _lastDiagnostic.asStateFlow()
     @Volatile var scans = 0L; private set
     @Volatile var offersDetected = 0L; private set
-
     private var lastSignature: String? = null
     private var lastSignatureAt = 0L
 
     fun setStatus(s: PipelineStatus) { _status.value = s }
-
     fun setDiagnosticsEnabled(enabled: Boolean) {
         diagnosticsEnabled.value = enabled
         _lastDiagnostic.value = null
     }
 
-    private fun recordDiagnostic(
-        source: DataSource,
-        fragments: List<String>,
-        offer: OfferData,
-        verdict: String,
-    ) {
+    private fun recordDiagnostic(source: DataSource, fragments: List<String>, offer: OfferData, verdict: String) {
         if (!diagnosticsEnabled.value) return
         _lastDiagnostic.value = DiagnosticSnapshot(
             source = source,
@@ -112,27 +97,22 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     private fun diagnosticField(reading: Reading, format: (Double) -> String) =
         DiagnosticField(reading.value?.let(format), (reading.confidence * 100).roundToInt())
 
-    /** @return true si se reconoció una oferta (nueva o repetida). */
     fun onScreenText(fragments: List<String>, source: DataSource, platform: RidePlatform? = null): Boolean {
         scans++
         _status.value = PipelineStatus.LEYENDO
         val parsed = OfferTextParser.parse(fragments, source)
         if (!parsed.isLikelyOffer) {
             recordDiagnostic(source, fragments, parsed.offer, "NO ENTENDÍ LA OFERTA")
-            _status.value = PipelineStatus.SIN_OFERTA
+            if (_status.value == PipelineStatus.LEYENDO) {
+                _status.value = if (_last.value != null) PipelineStatus.RESULTADO else PipelineStatus.INACTIVO
+            }
             return false
         }
         val o = parsed.offer
         val resolvedPlatform = platform ?: RidePlatform.guessFromText(fragments)
         val sig = listOf(
-            resolvedPlatform?.name,
-            o.product,
-            o.fare.value,
-            o.tripKm.value,
-            o.tripMin.value,
-            o.pickupKm.value,
-            o.pickupMin.value,
-            o.passengerRating.value,
+            resolvedPlatform?.name, o.product, o.fare.value, o.tripKm.value, o.tripMin.value,
+            o.pickupKm.value, o.pickupMin.value, o.passengerRating.value,
         ).joinToString("|")
         val now = clock()
         if (sig == lastSignature && now - lastSignatureAt < DEDUPE_MS) {
@@ -146,7 +126,6 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         val settings = g.settings.value
         val eval = OfferEvaluator.evaluate(o, settings, now)
         recordDiagnostic(source, fragments, parsed.offer, eval.verdict.label)
-        // El texto de direcciones se usa solo aquí, en memoria, para obtener una zona aproximada.
         val destination = if (settings.showDestinationDemand) destinationFor(fragments, eval, now) else null
         publish(EvalRecord(eval, now, source, parsed.notes, platform = resolvedPlatform, destination = destination), showOverlay = true)
         return true
@@ -175,8 +154,6 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         _status.value = PipelineStatus.RESULTADO
         val s = g.settings.value
         if (s.historyEnabled) {
-            // El overlay se muestra después de persistir para que “La tomé” nunca gane la carrera
-            // contra DataStore y marque una entrada que todavía no existe.
             g.scope.launch {
                 g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
@@ -190,7 +167,6 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     companion object {
         const val DEDUPE_MS = 90_000L
         const val OFFER_GONE_HIDE_MS = 8_000L
-
         fun shortSpeech(e: Evaluation): String = when (e.verdict) {
             Verdict.CONVIENE -> "Conviene." + (e.metrics.grossPerKm?.let { " ${Fmt.ars(it).drop(1)} pesos por kilómetro." } ?: "")
             Verdict.NO_CONVIENE -> "No conviene."
