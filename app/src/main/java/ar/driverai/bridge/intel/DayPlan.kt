@@ -9,6 +9,8 @@ data class PlanItem(
     val endAt: Long?,
     /** true si el horario de fin no vino de la fuente sino de la duración típica del tipo de evento. */
     val endEstimated: Boolean,
+    /** true si el fin lo informó una IA externa (es una estimación de ella, no un dato oficial). */
+    val endFromAi: Boolean,
     /** Desde cuándo conviene estar posicionado. */
     val positionFrom: Long,
     val impactTo: Long,
@@ -96,6 +98,7 @@ object DayPlanner {
             placeName = place,
             endAt = end,
             endEstimated = isEvent && s.endAt == null,
+            endFromAi = end != null && s.endAt != null && s.origin == SignalOrigin.IA_EXTERNA,
             positionFrom = from,
             impactTo = to,
             peak = peak,
@@ -115,6 +118,7 @@ object PlanText {
         val end = i.endAt
         return when {
             end != null && i.endEstimated -> "Termina ~${fmt(end)} (horario estimado)"
+            end != null && i.endFromAi -> "Termina ~${fmt(end)} (según informe IA)"
             end != null -> "Termina ${fmt(end)}"
             else -> "Desde ${fmt(i.signal.startAt)}"
         }
