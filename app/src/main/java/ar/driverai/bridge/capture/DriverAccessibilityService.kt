@@ -37,6 +37,8 @@ class DriverAccessibilityService : AccessibilityService() {
     private var retryCount = 0
     private var scanPending = false
     private var lastOcrAssistAt = 0L
+    private var windowChangedSinceScan = false
+    private var lastWindowSummary = ""
     /** Texto efímero del evento: nunca se persiste ni se envía fuera del teléfono. */
     private val pendingEventTexts = linkedSetOf<String>()
     private val scanRunnable = Runnable { scanPending = false; scan() }
@@ -73,7 +75,10 @@ class DriverAccessibilityService : AccessibilityService() {
         }
         if (lastTargetPackage != null && lastTargetPackage != pkg) pendingEventTexts.clear()
         if (!scanPending) retryCount = 0
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) pendingEventTexts.clear()
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            pendingEventTexts.clear()
+            windowChangedSinceScan = true
+        }
         pendingEventPackage = pkg
         lastTargetPackage = pkg
         event.text.orEmpty().forEach { addEventText(it.toString()) }
@@ -106,6 +111,10 @@ class DriverAccessibilityService : AccessibilityService() {
             addAll(collectFromOtherWindows(eventPackage))
         }.distinct()
         val texts = AccessibleTextSnapshot.select(eventPackage, rootPackage, eventTexts, treeTexts)
+        DriverAiApp.graph.pipeline.noteScan(
+            "app=${eventPackage.substringAfterLast('.')} raiz=${rootPackage == eventPackage} " +
+                "textosArbol=${treeTexts.size} textosEvento=${eventTexts.size} $lastWindowSummary",
+        )
         val found = texts.isNotEmpty() && DriverAiApp.graph.pipeline.onScreenText(
             texts,
             DataSource.ACCESSIBILITY,
@@ -119,6 +128,7 @@ class DriverAccessibilityService : AccessibilityService() {
         if (found) {
             offerOnScreen = true
             retryCount = 0
+            windowChangedSinceScan = false
             return
         }
         if (lastTargetPackage != null && retryCount < MAX_RETRIES) {
@@ -130,6 +140,12 @@ class DriverAccessibilityService : AccessibilityService() {
             maybeOcrAssist()
             // No marcamos offerOnScreen: el OCR confirmará o no.
             return
+        }
+        // Sin indicios en el árbol pero apareció una ventana nueva: puede ser una tarjeta que la app no expone
+        // al lector. Un OCR de respaldo (solo si la captura ya está autorizada y con enfriamiento) lo confirma.
+        if (windowChangedSinceScan) {
+            windowChangedSinceScan = false
+            maybeOcrAssist()
         }
         offerOnScreen = false
         DriverAiApp.graph.pipeline.onOfferGone()
@@ -158,22 +174,31 @@ class DriverAccessibilityService : AccessibilityService() {
         val hasCta = Regex(
             """(?i)(?:me interesa|aceptar|accept|toca para aceptar|tap to accept|solicitud|nuevo viaje|offer)""",
         ).containsMatchIn(joined)
+        // Textos propios de una tarjeta de solicitud: alcanzan solos para pedir un OCR de respaldo.
+        val hasStrongCta = Regex(
+            """(?i)(?:me interesa|toca para aceptar|tap to accept|nuevo viaje|solicitud de viaje|nueva solicitud)""",
+        ).containsMatchIn(joined)
         val hasTimeDist = Regex("""(?i)\d{1,3}\s*min""").containsMatchIn(joined) &&
             Regex("""(?i)\d+(?:[.,]\d+)?\s*km""").containsMatchIn(joined)
-        return (hasMoney && (hasCta || hasTimeDist)) || (hasCta && hasTimeDist)
+        return hasStrongCta || (hasMoney && (hasCta || hasTimeDist)) || (hasCta && hasTimeDist)
     }
 
     private fun collectFromOtherWindows(eventPackage: String): List<String> {
+        lastWindowSummary = ""
         if (Build.VERSION.SDK_INT < 21) return emptyList()
         val out = ArrayList<String>()
         val windows = try { windows } catch (_: Exception) { null } ?: return emptyList()
+        val types = ArrayList<Int>()
         for (w in windows) {
-            if (w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            // Cualquier tipo de ventana de la app (incluidas las superpuestas), salvo el teclado.
+            if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
             val root = try { w.root } catch (_: Exception) { null } ?: continue
             val pkg = root.packageName?.toString()
             if (pkg != eventPackage) continue
+            types += w.type
             out += collectTexts(root, requireVisible = false)
         }
+        lastWindowSummary = "ventanas=${types.size} tipos=${types.joinToString(",")}"
         return out
     }
 
@@ -207,7 +232,7 @@ class DriverAccessibilityService : AccessibilityService() {
         private const val IDLE_INTERVAL_MS = 700L
         private const val RESCAN_DELAY_MS = 180L
         private const val MAX_RETRIES = 4
-        private const val MAX_NODES = 600
+        private const val MAX_NODES = 1500
         private const val MAX_EVENT_TEXTS = 100
         private const val MAX_EVENT_TEXT_CHARS = 400
         private const val OCR_ASSIST_COOLDOWN_MS = 4_000L
