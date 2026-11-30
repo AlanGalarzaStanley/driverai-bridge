@@ -25,8 +25,8 @@ class DayPlanTest {
 
     private fun signal(
         id: String, kind: SignalKind, venueId: String?, zoneId: String?, start: Long, end: Long? = null,
-        confidence: Double = 0.75,
-    ) = DemandSignal(id, kind, SignalOrigin.API_PUBLICA, "Evento $id", zoneId, start, end, 0.8, confidence, "fuente-test", null, start, venueId)
+        confidence: Double = 0.75, origin: SignalOrigin = SignalOrigin.API_PUBLICA,
+    ) = DemandSignal(id, kind, origin, "Evento $id", zoneId, start, end, 0.8, confidence, "fuente-test", null, start, venueId)
 
     private fun plan(vararg s: DemandSignal): List<PlanEntry> {
         val f = DemandRadar.forecast(city, s.toList(), now, horizonHours = 18)
@@ -95,5 +95,13 @@ class DayPlanTest {
 
     @Test fun sinSenales_noHayEventos() {
         assertTrue(plan().isEmpty())
+    }
+
+    @Test fun finInformadoPorIA_seMarcaSegunInformeIA() {
+        val ia = signal("ia", SignalKind.EVENTO_SHOW, "monumental", "nunez", at(13, 30), at(16, 30), origin = SignalOrigin.IA_EXTERNA)
+        val item = plan(ia).filterIsInstance<PlanEntry.Event>().first().item
+        assertTrue(item.endFromAi)
+        assertFalse(item.endEstimated)
+        assertEquals("Termina ~16:30 (según informe IA)", PlanText.timing(item, fmt))
     }
 }
