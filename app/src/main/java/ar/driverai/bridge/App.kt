@@ -19,6 +19,7 @@ import ar.driverai.bridge.backend.LocalWeatherRepository
 import ar.driverai.bridge.backend.StrategicRepository
 import ar.driverai.bridge.backend.ShiftBriefingRepository
 import ar.driverai.bridge.capture.OfferPipeline
+import ar.driverai.bridge.data.DataIntegrity
 import ar.driverai.bridge.data.HistoryRepository
 import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.SettingsRepository
@@ -91,6 +92,11 @@ class AppGraph(val app: DriverAiApp) {
     private val sentPeaks = mutableSetOf<String>()
 
     init {
+        // Primero y antes de cualquier escritura: respalda los datos que no se pueden leer para que nada los pise.
+        scope.launch {
+            val report = runCatching { DataIntegrity.run(app.driverStore) }.getOrNull()
+            if (report != null && report.damagedKeys.isNotEmpty()) notifyDamagedData(report.damagedKeys.size)
+        }
         // Aviso de picos: se calcula en el teléfono con el pronóstico local; no envía nada a ningún servidor.
         scope.launch {
             combine(radar.forecast, settings, historyRepo.shiftStart) { f, s, shift -> Triple(f, s, shift) }.collect { (f, s, shift) ->
@@ -117,5 +123,20 @@ class AppGraph(val app: DriverAiApp) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(45 * 60_000L).build()
         runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(31, n) }
+    }
+
+    private fun notifyDamagedData(count: Int) {
+        val nm = androidx.core.app.NotificationManagerCompat.from(app)
+        if (!nm.areNotificationsEnabled()) return
+        val text = if (count == 1) "Un registro guardado no se pudo leer. Guardé una copia aparte para no perderlo."
+            else "$count registros guardados no se pudieron leer. Guardé una copia aparte para no perderlos."
+        val n = androidx.core.app.NotificationCompat.Builder(app, DriverAiApp.CH_RESULT)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("Datos dañados detectados")
+            .setContentText(text)
+            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .build()
+        runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(8, n) }
     }
 }
