@@ -15,6 +15,8 @@ object OfferTextParser {
         val offer: OfferData,
         val isLikelyOffer: Boolean,
         val notes: List<String>,
+        /** Por qué no se reconoció como oferta (vacío si se reconoció). Texto corto, solo para diagnóstico. */
+        val missing: List<String> = emptyList(),
     )
 
     private val moneyRegex = Regex(
@@ -266,8 +268,17 @@ object OfferTextParser {
         )
         val hasRequestContext = fragments.any { requestContextRegex.containsMatchIn(it) }
         val hasCoreTrip = offer.tripKm.isPresent && offer.tripMin.isPresent
-        val likely = hasRequestContext && fare.isPresent && hasCoreTrip
-        return ParseResult(offer, likely, notes)
+        // Algunas apps no exponen al lector de pantalla el texto del botón (Aceptar / Me interesa). Si la tarjeta
+        // está completa (tarifa + recogida + viaje, ambos rotulados por palabras clave) alcanza para reconocerla.
+        val hasLabeledPickupAndTrip = pickup != null && trip != null && pickupConf >= 0.85 && tripConf >= 0.85
+        val structural = source == DataSource.ACCESSIBILITY && hasLabeledPickupAndTrip
+        val likely = fare.isPresent && hasCoreTrip && (hasRequestContext || structural)
+        val missing = if (likely) emptyList() else buildList {
+            if (!fare.isPresent) add("no encontré la tarifa")
+            if (!hasCoreTrip) add("no encontré tiempo y distancia del viaje")
+            if (fare.isPresent && hasCoreTrip && !hasRequestContext) add("no vi el texto del botón (Aceptar / Me interesa)")
+        }
+        return ParseResult(offer, likely, notes, missing)
     }
 
     private fun toKm(v: Double, unit: String): Double = when (unit.lowercase()) {
