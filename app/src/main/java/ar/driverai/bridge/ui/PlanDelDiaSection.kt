@@ -3,6 +3,7 @@ package ar.driverai.bridge.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +30,10 @@ private val planDay = SimpleDateFormat("yyyyMMdd", Locale("es", "AR"))
 
 /** Esquema del día: cada hecho con dónde, cuándo, qué hacer y con qué confianza, más lo que conviene en los huecos. */
 @Composable
-fun PlanDelDiaSection() {
+fun PlanDelDiaSection(onOpenAi: () -> Unit = {}) {
     val g = DriverAiApp.graph
     val forecast by g.radar.dayForecast.collectAsState()
+    val cache by g.radar.cache.collectAsState()
     val settings by g.settings.collectAsState()
     val city = Cities.byId(settings.cityId)
     val f = forecast
@@ -41,11 +43,19 @@ fun PlanDelDiaSection() {
             SectionCaption("Calculando…")
         } else {
             val now = f.generatedAt
+            val aiAt = cache.aiImportedAt
+            val aiFresh = aiAt != null && now - aiAt < 12 * 3_600_000L
+            if (aiFresh) {
+                SectionCaption("Informe IA de las ${planHm.format(Date(aiAt!!))}")
+            } else {
+                Button(onClick = onOpenAi, modifier = Modifier.fillMaxWidth().testTag("plan_ask_ai")) { Text("Pedir informe del día a mi IA") }
+                SectionCaption("Opcional: con el informe, el plan usa los lugares y horarios reales de hoy.")
+            }
             val today = planDay.format(Date(now))
             val fmt: (Long) -> String = { t -> if (planDay.format(Date(t)) == today) planHm.format(Date(t)) else planDayHm.format(Date(t)) }
             val entries = remember(f) { DayPlanner.build(f, city, f.generatedAt) }
             if (entries.none { it is PlanEntry.Event }) {
-                SectionCaption("No hay eventos ni señales concretas para armar el día. Tocá «Actualizar con IA» o «Cargar señal» y se arma solo.")
+                SectionCaption("No hay eventos ni señales concretas para armar el día. Pedí el informe del día a tu IA o cargá una señal y se arma solo.")
             } else {
                 entries.forEach { e ->
                     when (e) {
