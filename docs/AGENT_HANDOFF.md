@@ -1,3 +1,14 @@
+## Estado confirmado para piloto — 2026-12-01 (actualización posterior)
+
+- Rama de trabajo: `feature/v2-necesaria`; PR #12 se integró en esta rama. PR #9 sigue abierto como validación candidata hacia `main`; no se fusionó.
+- CI run [120](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46762870765), para la candidata de integración de V2: build, pruebas unitarias, lint, contrato backend y pruebas instrumentadas en emulador completaron con éxito. La instrumentación reporta `OK (17 tests)`.
+- APK de la corrida: `0.1.0-1f0c0cd`, versionCode 120, 46,438,384 bytes; SHA-256 `4d18d3f2632905cfd264eeceed453b8d46f8361b229c6211b8aedca576c2ef09`. Artefacto: [driverai-debug-apk-120](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46762870765/artifacts/15547369087). Es debug-signed y no un release de producción.
+- **La prueba real en teléfono con Uber sigue pendiente.** Iniciar solo con 1–2 conductores que acepten participar; no prometer compatibilidad universal ni precisión del Radar. Registrar resultados anonimizados y comprobar permisos, lectura, tarjeta, falsos positivos, batería y registro económico.
+- Auditoría de trabajo de otros agentes: PR #8 (fallback de lectura/OCR) ya está integrado en V2. La rama `fix/lectura-cobro-firma` está divergida (17 commits por delante y 8 detrás) y modifica archivos de captura y repositorios; no se incorporó a ciegas porque podría sobrescribir correcciones más nuevas. Revisar cambios por separado antes de cualquier integración.
+- No modificar `main`, publicar Release de producción ni ampliar sincronización Supabase sin revisión de seguridad y evidencia de prueba en dispositivo.
+
+---
+
 # Handoff para continuar DriverAI
 
 **Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Integración de Radar: merge squash `77a7cf08a4d1659f0f678d26e458f3c871b908f0` (PR #11). APK generado desde el merge de PR para validación: CI run [46756232005](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46756232005), versión `0.1.0-457bf95`, versionCode 116.
