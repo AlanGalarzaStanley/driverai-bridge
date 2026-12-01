@@ -64,6 +64,14 @@ class AiReportAndPilotTest {
 
     // ---------- Informe IA ----------
 
+    @Test fun informeIA_esFrescoSoloDentroDeLaVentanaYConFechaValida() {
+        assertTrue(AiReport.isFresh(now, now))
+        assertTrue(AiReport.isFresh(now - AiReport.STALE_AFTER_MS + 1, now))
+        assertFalse(AiReport.isFresh(now - AiReport.STALE_AFTER_MS, now))
+        assertFalse(AiReport.isFresh(null, now))
+        assertFalse(AiReport.isFresh(now + 1, now))
+    }
+
     @Test fun prompt_incluyeZonasEsquemaYNoDatosPersonales() {
         val p = AiReport.prompt(city, now)
         assertTrue(p.contains("la_boca = La Boca"))
