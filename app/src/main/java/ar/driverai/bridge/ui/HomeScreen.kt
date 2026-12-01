@@ -190,7 +190,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             }
             Text(if (a11yOn) "Accesibilidad activa" else "Accesibilidad no activa", color = if (a11yOn) Green else Amber)
             Text(if (capturing) "OCR por captura activo" else "OCR por captura disponible al pedirlo", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            Text(if (overlayOk || a11yOn) "Tarjeta flotante disponible" else "Falta permiso de superposición; se usará notificación", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(if (overlayOk) "Tarjeta flotante disponible" else "Falta permiso de superposición; se usará notificación", style = MaterialTheme.typography.bodySmall, color = if (overlayOk) TextMuted else Amber)
             Spacer(Modifier.height(8.dp))
             Button(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
                 Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
