@@ -149,7 +149,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             FirstStepsCard(
                 done = stepsDone,
                 onThresholds = { dialog = "quick" },
-                onReading = { dialog = "a11y" },
+                onReading = { dialog = "reading" },
                 onAi = { onNavigate("ia") },
                 onHide = { scope.launch { g.settingsRepo.update { it.copy(onboardingDismissed = true) } } },
             )
@@ -218,7 +218,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (a11yOn) "Lectura automática activa." else "Lectura automática apagada.", color = if (a11yOn) Green else Amber)
-                    Text("Si tu app no se deja leer, usá la captura: tocás «Leer oferta» y se reconoce el texto en el teléfono.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("Recomendado para empezar: OCR por captura, más simple de configurar. La lectura automática es opcional y puede requerir habilitar Accesibilidad en Android.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     OutlinedButton(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
                     }
@@ -283,7 +283,7 @@ private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onRead
             Text("PRIMEROS PASOS", style = MaterialTheme.typography.labelSmall, color = AccentMint, fontWeight = FontWeight.Bold)
             Text("Listo en 3 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             StepRow(1, "Cargá tus mínimos", "Con tu costo de combustible calculamos cuánto pedir por km.", done[0], onThresholds, "step_thresholds")
-            StepRow(2, "Activá la lectura", "DriverAI lee la oferta y te muestra el veredicto. No toca nada.", done[1], onReading, "step_reading")
+            StepRow(2, "Elegí cómo leer las ofertas", "OCR es el camino simple. La lectura automática queda como opción avanzada.", done[1], onReading, "step_reading")
             StepRow(3, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[2], onAi, "step_ai")
             TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Ocultar") }
         }
