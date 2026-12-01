@@ -33,6 +33,9 @@ internal fun shouldRetryAccessibilityScan(retryCount: Int, maxRetries: Int, rece
 internal fun shouldAttemptOcrFallback(windowChanged: Boolean, contentChanged: Boolean, offerHints: Boolean): Boolean =
     windowChanged || contentChanged || offerHints
 
+internal fun shouldClearDetectedOffer(offerOnScreen: Boolean, windowChanged: Boolean, offerFound: Boolean): Boolean =
+    offerOnScreen && windowChanged && !offerFound
+
 class DriverAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -161,11 +164,16 @@ class DriverAccessibilityService : AccessibilityService() {
         // Algunas tarjetas actualizan el contenido sin crear una ventana nueva ni exponer sus textos.
         // Si hubo un cambio visible y la captura está autorizada, el OCR local sirve de respaldo.
         val shouldAssist = shouldAttemptOcrFallback(windowChangedSinceScan, contentChangedSinceScan, offerHints)
+        val shouldClearPreviousOffer = shouldClearDetectedOffer(offerOnScreen, windowChangedSinceScan, offerFound = false)
         windowChangedSinceScan = false
         contentChangedSinceScan = false
         if (shouldAssist) maybeOcrAssist()
-        offerOnScreen = false
-        DriverAiApp.graph.pipeline.onOfferGone()
+        if (shouldClearPreviousOffer) {
+            offerOnScreen = false
+            DriverAiApp.graph.pipeline.onOfferGone()
+        } else if (!offerOnScreen) {
+            DriverAiApp.graph.pipeline.setStatus(PipelineStatus.SIN_OFERTA)
+        }
     }
 
     /**
