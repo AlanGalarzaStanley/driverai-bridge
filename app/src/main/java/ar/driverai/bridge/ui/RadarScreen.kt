@@ -221,6 +221,7 @@ private fun signalOriginColor(origin: SignalOrigin): Color = when (origin) {
     SignalOrigin.IA_EXTERNA -> DriverPalette.warning
 }
 
+@Composable
 private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
     val (from, to) = DemandRadar.impactWindow(s)
     Column(
