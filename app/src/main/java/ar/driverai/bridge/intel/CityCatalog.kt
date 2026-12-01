@@ -151,6 +151,8 @@ object Cities {
             Venue("movistar_arena", "Movistar Arena", "villa_crespo", VenueKind.ARENA, 15_000, listOf("Movistar Arena")),
             Venue("luna_park", "Luna Park", "microcentro", VenueKind.ARENA, 8_400, listOf("Luna Park")),
             Venue("obras", "Estadio Obras", "nunez", VenueKind.ARENA, 4_700, listOf("Obras Sanitarias", "Estadio Obras")),
+            Venue("gran_rex", "Teatro Gran Rex", "microcentro", VenueKind.TEATRO, 3_200, listOf("Gran Rex", "Teatro Gran Rex")),
+            Venue("teatro_flores", "Teatro Flores", "flores", VenueKind.TEATRO, 1_800, listOf("Teatro Flores")),
             Venue("colon", "Teatro Colón", "microcentro", VenueKind.TEATRO, 2_500, listOf("Teatro Colón")),
             Venue("hipodromo_palermo", "Hipódromo de Palermo", "palermo", VenueKind.PREDIO, 30_000, listOf("Hipódromo Argentino", "Hipódromo de Palermo")),
             Venue("campo_polo", "Campo Argentino de Polo", "palermo", VenueKind.PREDIO, 30_000, listOf("Campo Argentino de Polo", "Campo de Polo")),

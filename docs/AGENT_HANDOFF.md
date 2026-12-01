@@ -1,5 +1,20 @@
 # Handoff para continuar DriverAI
 
+**Actualizado:** 2026-12-01. Rama de trabajo: `feature/radar-prioridad-operativa`, creada desde `feature/v2-necesaria`. Cambios en desarrollo; CI pendiente al momento de esta nota.
+
+## Continuación: Radar priorizado y datos de volumen
+- La lectura automática y OCR se preservan; no se modificaron los flujos de captura.
+- `DemandSignal.operationalPriority` ordena señales por tipo, intensidad, confianza y capacidad del recinto cuando está disponible.
+- `DemandRadar` modula el impacto de shows/partidos por escala del recinto; la capacidad no se presenta como asistencia real.
+- `AiReport.prompt` solicita cantidades de vuelos (llegadas y partidas por franja) y cruceros (arribos/partidas), y el import conserva `detalle_volumen` para mostrarlo en Radar.
+- `RadarScreen` ordena señales por prioridad y muestra prioridad, confianza, detalle de volumen y aforo disponible.
+- `PeakAlerts` incluye nivel de confianza y recomendación cautelosa de reposicionamiento.
+- Prueba añadida en `IntelTest` para jerarquía por capacidad e importación de cantidades.
+- Pendiente obligatorio: validar CI completo, corregir fallos, verificar artefacto APK y publicar el enlace final. No afirmar que el trabajo está validado hasta que termine CI.
+- Sigue pendiente la prueba en teléfono físico con Uber real; emulador no valida la captura real.
+
+# Handoff para continuar DriverAI
+
 **Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Rama actual: `gpt/history-delete-confirmation-2026-12-01`. Confirmá HEAD y CI antes de continuar.
 
 ## Continuación de product owner (2026-12-01)

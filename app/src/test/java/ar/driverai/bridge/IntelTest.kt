@@ -10,6 +10,7 @@ import ar.driverai.bridge.engine.DataSource
 import ar.driverai.bridge.engine.RidePlatform
 import ar.driverai.bridge.insights.Insights
 import ar.driverai.bridge.intel.Cities
+import ar.driverai.bridge.intel.AiReport
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
 import ar.driverai.bridge.intel.HolidaysClient
@@ -108,6 +109,29 @@ class IntelTest {
         assertTrue(withParo.all { w -> w.contributions.any { it.signalId == paro.id && it.label.contains("toda la ciudad") } })
     }
 
+    @Test fun radarPriorizaEscalaDeRecintoYConservaConteosDeTransporte() {
+        val now = at(2026, 11, 25, 21)
+        val small = signal(SignalKind.EVENTO_SHOW, "villa_crespo", now, end = now + H, intensity = 0.9, id = "small")
+            .copy(capacity = 3_500)
+        val large = small.copy(id = "large", capacity = 15_000)
+        assertTrue("el recinto de mayor capacidad debe tener más prioridad", large.operationalPriority > small.operationalPriority)
+        val smallForecast = DemandRadar.forecast(city, listOf(small), now + 60 * 60_000L)
+        val largeForecast = DemandRadar.forecast(city, listOf(large), now + 60 * 60_000L)
+        assertTrue(
+            "la escala del recinto debe influir en el índice",
+            largeForecast.at("villa_crespo", now + 60 * 60_000L)!!.index >
+                smallForecast.at("villa_crespo", now + 60 * 60_000L)!!.index,
+        )
+
+        val prompt = AiReport.prompt(city, now)
+        assertTrue(prompt.contains("detalle_volumen"))
+        assertTrue(prompt.contains("llegadas y partidas"))
+        val raw = """{"driverai":1,"ciudad":"amba","senales":[{"tipo":"vuelos","titulo":"AEP · pico de vuelos","lugar":"Aeroparque","zona":"aeroparque","inicio":"2026-11-25T22:00:00-03:00","fin":null,"intensidad":"alta","confianza":"alta","detalle_volumen":"AEP: 18 llegadas y 14 partidas entre 22:00-00:00","fuente":"Agenda publicada","url":"https://example.org/flights"}]}"""
+        val imported = AiReport.parse(raw, city, now)
+        assertEquals(1, imported.signals.size)
+        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
+    }
+
     @Test fun senalesInvalidasSeDescartan() {
         val now = at(2026, 11, 25, 12)
         val bad = signal(SignalKind.OTRO, null, now, intensity = 3.0)
@@ -162,6 +186,10 @@ class IntelTest {
         assertEquals("unico_lp", city.matchVenue("Estadio Único Diego Armando Maradona", null)?.id)
         assertEquals("maradona_ajs", city.matchVenue("Estadio Diego Armando Maradona", null)?.id)
         assertEquals("bombonera", city.matchVenue(null, "Boca Juniors")?.id)
+        assertEquals("gran_rex", city.matchVenue("Teatro Gran Rex", null)?.id)
+        assertEquals("teatro_flores", city.matchVenue("Teatro Flores", null)?.id)
+        assertTrue(city.venue("movistar_arena")!!.capacity > city.venue("gran_rex")!!.capacity)
+        assertTrue(city.venue("gran_rex")!!.capacity > city.venue("teatro_flores")!!.capacity)
         assertNull(city.matchVenue("Estadio Mario Alberto Kempes", "Talleres"))
         assertTrue(city.zones.map { it.id }.toSet().containsAll(city.venues.map { it.zoneId }))
     }

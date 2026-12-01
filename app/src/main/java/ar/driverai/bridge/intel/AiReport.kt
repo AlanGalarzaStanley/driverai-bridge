@@ -58,18 +58,23 @@ object AiReport {
 Buscá en la web información VIGENTE que pueda mover la demanda de viajes entre ${human.format(local)} y ${human.format(until)} (hora local, ${city.timeZone}).
 
 Buscá y verificá con fuentes actuales:
-1. Partidos de fútbol y otros deportes en estadios de la zona (hora de inicio).
-2. Recitales, shows, festivales, ferias y eventos masivos (hora de inicio y fin estimado).
-3. Paros, medidas de fuerza o interrupciones de colectivos, subte o trenes.
-4. Alertas meteorológicas oficiales (lluvia, tormenta, calor extremo).
-5. Arribos de cruceros y picos de vuelos en Aeroparque o Ezeiza, solo si hay datos publicados.
-6. Cortes de calles o manifestaciones grandes confirmadas.
+1. Partidos de fútbol y otros deportes: hora, estadio, capacidad aproximada y convocatoria esperada si hay fuente.
+2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida. Compará el impacto probable según escala real; no jerarquices solo por fama del lugar.
+3. Paros, medidas de fuerza o interrupciones de colectivos, subte o trenes: alcance y vigencia.
+4. Alertas meteorológicas oficiales (lluvia, tormenta, calor extremo), con zona y horario.
+5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja horaria las llegadas y partidas publicadas, separadas; indicá aeropuerto, ventana, cantidad y fuente. No inventes conteos ni confundas vuelos programados con vuelos operados.
+6. Cruceros: cantidad de arribos y partidas por fecha/franja, terminal y pasajeros estimados solo si una fuente lo publica. No conviertas una cantidad de buques en pasajeros.
+7. Cortes de calles o manifestaciones grandes confirmadas, con impacto y vigencia.
+8. Señales combinadas que coincidan en zona/horario y puedan aumentar la congestión o la demanda potencial.
 
 REGLAS
-- No inventes nada. Si no encontrás datos confiables para un punto, no lo incluyas.
+- No inventes nada. Si no encontrás datos confiables para un punto, indicá el dato como no disponible en el resumen; nunca lo presentes como cero.
 - Cada señal debe tener una fuente concreta (medio, organismo, club, ticketera) y su enlace.
+- Separá hechos confirmados de estimaciones. La capacidad del recinto no equivale a asistencia real.
 - Usá horarios en ISO-8601 con zona horaria (ejemplo: ${iso.format(local.withMinute(0).withSecond(0).withNano(0))}).
 - "zona" debe ser uno de los ids de la lista. Usá "ciudad" si afecta a todo el AMBA (paro, clima).
+- Para eventos, priorizá por convocatoria esperada, horario de salida, ubicación, accesos y coincidencia con otros eventos.
+- Para vuelos/cruceros, poné cantidades concretas y la franja horaria en "detalle_volumen"; si solo hay programación parcial, declaralo explícitamente.
 
 ZONAS (id = nombre, referencias)
 $zones
@@ -94,6 +99,7 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "fin": "ISO-8601 con zona horaria o null",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
+      "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
       "fuente": "nombre de la fuente",
       "url": "https://..."
     }
@@ -201,6 +207,8 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 fetchedAt = now,
                 venueId = venue?.takeIf { it.zoneId == zone?.id }?.id,
                 capacity = venue?.takeIf { it.zoneId == zone?.id }?.capacity?.takeIf { it > 0 },
+                volumeDetails = clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen"))
+                    .take(160).ifBlank { null },
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)

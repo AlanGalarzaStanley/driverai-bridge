@@ -179,7 +179,12 @@ object DemandRadar {
         if (at < from || at > to) return null
         val citywide = s.zoneId == null
         if (!citywide && s.zoneId != zone.id) return null
-        val i = s.intensity.coerceIn(0.0, 1.0)
+        // Si conocemos el aforo del recinto, ajustar la escala del evento. El aforo es
+        // capacidad potencial, no asistencia confirmada; la confianza se conserva aparte.
+        val venueScale = if (s.kind in setOf(SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW) && (s.capacity ?: 0) > 0) {
+            0.35 + 0.65 * kotlin.math.sqrt(((s.capacity ?: 0) / 85_000.0).coerceIn(0.0, 1.0))
+        } else 1.0
+        val i = (s.intensity.coerceIn(0.0, 1.0) * venueScale).coerceIn(0.0, 1.0)
         val peakShape = when (s.kind) {
             SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW, SignalKind.VUELOS -> triangular(at, from, to, peakFraction = 0.3)
             SignalKind.CRUCERO -> triangular(at, from, to, peakFraction = 0.25)

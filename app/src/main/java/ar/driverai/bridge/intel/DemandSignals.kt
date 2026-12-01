@@ -52,7 +52,39 @@ data class DemandSignal(
     val fetchedAt: Long,
     val venueId: String? = null,
     val capacity: Int? = null,
+    /** Conteo/volumen legible de la fuente (p. ej. vuelos por franja); no se interpreta como demanda garantizada. */
+    val volumeDetails: String? = null,
 ) {
+    /**
+     * Prioridad operativa relativa (no probabilidad de conseguir viaje).
+     * Usa tipo, intensidad, confianza y escala del recinto cuando se conoce su capacidad.
+     */
+    val operationalPriority: Double
+        get() {
+            val kindWeight = when (kind) {
+                SignalKind.EVENTO_DEPORTIVO -> 1.00
+                SignalKind.PARO_TRANSPORTE -> 0.95
+                SignalKind.EVENTO_SHOW -> 0.90
+                SignalKind.VUELOS -> 0.82
+                SignalKind.CRUCERO -> 0.72
+                SignalKind.CLIMA -> 0.68
+                SignalKind.OTRO -> 0.45
+                SignalKind.FERIADO -> 0.30
+            }
+            val venueScale = capacity?.takeIf { it > 0 }?.let {
+                (0.35 + 0.65 * kotlin.math.sqrt((it / 85_000.0).coerceIn(0.0, 1.0)))
+            } ?: 0.65
+            return kindWeight * venueScale * (0.4 + 0.6 * intensity.coerceIn(0.0, 1.0)) *
+                (0.5 + 0.5 * confidence.coerceIn(0.0, 1.0))
+        }
+
+    val operationalPriorityLabel: String
+        get() = when {
+            operationalPriority >= 0.62 -> "Prioridad alta"
+            operationalPriority >= 0.42 -> "Prioridad media"
+            else -> "Prioridad baja"
+        }
+
     val isValid: Boolean
         get() = id.isNotBlank() && title.isNotBlank() && startAt > 0 &&
             intensity.isFinite() && intensity in 0.0..1.0 &&

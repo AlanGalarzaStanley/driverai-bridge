@@ -1,5 +1,13 @@
 # Changelog
 
+## En desarrollo · Radar priorizado (2026-12-01)
+
+- Las señales de Radar se ordenan por prioridad operativa explicable: tipo, intensidad, confianza y escala del recinto cuando hay capacidad conocida.
+- La capacidad del teatro/arena modula el peso del evento en el índice; se muestra como aforo potencial, no como asistencia confirmada.
+- El informe externo solicita conteos de llegadas y partidas de vuelos por franja y arribos/partidas de cruceros; importa y muestra el detalle de volumen sin convertir datos ausentes en cero.
+- Las alertas de pico ahora incluyen confianza y una recomendación prudente de evaluar el reposicionamiento según tránsito y tiempo de viaje.
+- Añadida prueba unitaria de jerarquía por capacidad y de importación del detalle de vuelos.
+
 ## En desarrollo
 ### Protección ante borrado accidental del historial (2026-12-01; CI pendiente)
 - El botón para borrar el historial ahora pide confirmación, explica que la acción no se puede deshacer y aclara que los cobros ya registrados en Billetera no se modifican.
