@@ -71,6 +71,14 @@ class AppInstrumentedTest {
         compose.onNodeWithText("Todavía no hay una consulta guardada. Al iniciar el turno podés consultar el contexto disponible.").assertExists()
     }
 
+    @Test fun inicioAdvierteCuandoFaltanCriterios() = runBlocking {
+        DriverAiApp.graph.settingsRepo.update { DriverSettings(historyEnabled = true) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Todavía no configuraste criterios personales. Sin umbrales, el resultado será REVISAR.").assertExists()
+        compose.onNodeWithText("Configurar mis criterios").performClick()
+        compose.onNodeWithText("Personalizá cuándo una oferta encaja con tus mínimos").assertExists()
+    }
+
     @Test fun evaluacionManual_conviene() {
         compose.onNodeWithTag("tab_evaluar").performClick()
         compose.onNodeWithTag("in_fare").performTextInput("8000")
