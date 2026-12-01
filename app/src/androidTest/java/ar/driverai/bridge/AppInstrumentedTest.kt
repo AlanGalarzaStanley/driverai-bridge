@@ -324,7 +324,7 @@ class AppInstrumentedTest {
         compose.onNodeWithText("Cancelar").performClick()
         assertEquals("cancelar conserva el historial", 1, DriverAiApp.graph.historyRepo.entries.first().size)
 
-        compose.onNodeWithText("Borrar historial de ofertas").performScrollTo().performClick()
+        compose.onNodeWithText("Borrar historial de ofertas").performClick()
         compose.onNodeWithText("Borrar historial", substring = true).performClick()
         assertTrue("el historial se borra solo tras confirmar", waitFor(5_000) {
             runBlocking { DriverAiApp.graph.historyRepo.entries.first().isEmpty() }
