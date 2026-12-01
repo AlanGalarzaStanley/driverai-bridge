@@ -4,7 +4,7 @@
 ### Confianza de lectura y preparación del producto (2026-12-01; CI pendiente)
 - La auditoría de product owner prioriza integridad de datos, permisos de lectura independientes, resultados económicos honestos y cierre de turno con cobros confirmados. Ver `docs/PRODUCT_OWNER_AUDIT.md`.
 - Se añadió investigación inicial del público objetivo y preguntas para validar con conductores de AMBA en `docs/DRIVER_RESEARCH.md`.
-- En la línea V2, Inicio ahora muestra el acceso al permiso de superposición siempre que falte, incluso con Accesibilidad activa; son permisos independientes. PR #5 en revisión; no presentar como validado hasta que CI y prueba en dispositivo lo confirmen.
+- En la línea V2, el onboarding deja de marcar como vigente para siempre un informe externo de IA: el paso vuelve a pendiente cuando supera la ventana de frescura definida por el producto. Se mantiene el fallback de superposición existente cuando Accesibilidad ya puede proporcionar la ventana. PR #5 en revisión; no presentar como validado hasta que CI y prueba en dispositivo lo confirmen.
 
 ## En desarrollo
 ### Confirmación compacta y estimaciones pendientes (2026-11-27, CI verde; prueba en teléfono pendiente)
