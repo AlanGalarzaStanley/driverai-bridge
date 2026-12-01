@@ -326,8 +326,9 @@ class AppInstrumentedTest {
 
         compose.onNodeWithText("Borrar historial de ofertas").performScrollTo().performClick()
         compose.onNodeWithText("Borrar historial", substring = true).performClick()
-        compose.waitUntil(5_000) { DriverAiApp.graph.historyRepo.entries.first().isEmpty() }
-        assertTrue("el historial se borra solo tras confirmar", DriverAiApp.graph.historyRepo.entries.first().isEmpty())
+        assertTrue("el historial se borra solo tras confirmar", waitFor(5_000) {
+            runBlocking { DriverAiApp.graph.historyRepo.entries.first().isEmpty() }
+        })
     }
 
     @Test fun radar_muestraPronosticoYFuentes() {
