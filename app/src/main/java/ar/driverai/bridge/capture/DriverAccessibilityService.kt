@@ -27,6 +27,12 @@ import ar.driverai.bridge.ui.SimulatorActivity
  * Si hay indicios de oferta y la captura de pantalla ya está autorizada, se dispara OCR
  * automático una vez (sin tocar el botón) para completar la lectura.
  */
+internal fun shouldRetryAccessibilityScan(retryCount: Int, maxRetries: Int, recentUiChange: Boolean, offerHints: Boolean): Boolean =
+    retryCount < maxRetries && (recentUiChange || offerHints)
+
+internal fun shouldAttemptOcrFallback(windowChanged: Boolean, contentChanged: Boolean, offerHints: Boolean): Boolean =
+    windowChanged || contentChanged || offerHints
+
 class DriverAccessibilityService : AccessibilityService() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -38,6 +44,7 @@ class DriverAccessibilityService : AccessibilityService() {
     private var scanPending = false
     private var lastOcrAssistAt = 0L
     private var windowChangedSinceScan = false
+    private var contentChangedSinceScan = false
     private var lastWindowSummary = ""
     /** Texto efímero del evento: nunca se persiste ni se envía fuera del teléfono. */
     private val pendingEventTexts = linkedSetOf<String>()
@@ -67,6 +74,8 @@ class DriverAccessibilityService : AccessibilityService() {
             pendingEventPackage = null
             lastTargetPackage = null
             retryCount = 0
+            windowChangedSinceScan = false
+            contentChangedSinceScan = false
             handler.removeCallbacks(scanRunnable)
             scanPending = false
             if (offerOnScreen) DriverAiApp.graph.pipeline.onOfferGone()
@@ -78,6 +87,10 @@ class DriverAccessibilityService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             pendingEventTexts.clear()
             windowChangedSinceScan = true
+        }
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+            contentChangedSinceScan = true
         }
         pendingEventPackage = pkg
         lastTargetPackage = pkg
@@ -129,24 +142,28 @@ class DriverAccessibilityService : AccessibilityService() {
             offerOnScreen = true
             retryCount = 0
             windowChangedSinceScan = false
+            contentChangedSinceScan = false
             return
         }
-        if (lastTargetPackage != null && retryCount < MAX_RETRIES) {
+        val recentUiChange = windowChangedSinceScan || contentChangedSinceScan
+        if (lastTargetPackage != null && shouldRetryAccessibilityScan(retryCount, MAX_RETRIES, recentUiChange, offerHints)) {
             retryCount++
             scheduleScan(RESCAN_DELAY_MS)
             return
         }
         if (offerHints) {
+            windowChangedSinceScan = false
+            contentChangedSinceScan = false
             maybeOcrAssist()
             // No marcamos offerOnScreen: el OCR confirmará o no.
             return
         }
-        // Sin indicios en el árbol pero apareció una ventana nueva: puede ser una tarjeta que la app no expone
-        // al lector. Un OCR de respaldo (solo si la captura ya está autorizada y con enfriamiento) lo confirma.
-        if (windowChangedSinceScan) {
-            windowChangedSinceScan = false
-            maybeOcrAssist()
-        }
+        // Algunas tarjetas actualizan el contenido sin crear una ventana nueva ni exponer sus textos.
+        // Si hubo un cambio visible y la captura está autorizada, el OCR local sirve de respaldo.
+        val shouldAssist = shouldAttemptOcrFallback(windowChangedSinceScan, contentChangedSinceScan, offerHints)
+        windowChangedSinceScan = false
+        contentChangedSinceScan = false
+        if (shouldAssist) maybeOcrAssist()
         offerOnScreen = false
         DriverAiApp.graph.pipeline.onOfferGone()
     }
