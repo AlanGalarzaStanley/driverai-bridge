@@ -319,7 +319,7 @@ class AppInstrumentedTest {
 
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_historial").performClick()
-        compose.onNodeWithText("Borrar historial de ofertas").performScrollTo().performClick()
+        compose.onNodeWithText("Borrar historial de ofertas").performClick()
         compose.onNodeWithText("¿Borrar todo el historial?").assertExists()
         compose.onNodeWithText("Cancelar").performClick()
         assertEquals("cancelar conserva el historial", 1, DriverAiApp.graph.historyRepo.entries.first().size)
