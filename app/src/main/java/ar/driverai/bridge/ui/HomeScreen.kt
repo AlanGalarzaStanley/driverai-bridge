@@ -178,6 +178,16 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                 color = if (a11yOn || capturing) Green else Amber,
                 style = MaterialTheme.typography.bodySmall,
             )
+            Text(
+                if (settings.hasAnyThreshold) "Criterios personales configurados." else "Todavía no configuraste criterios personales. Sin umbrales, el resultado será REVISAR.",
+                color = if (settings.hasAnyThreshold) Green else Amber,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (!settings.hasAnyThreshold) {
+                OutlinedButton(onClick = { onNavigate("ajustes") }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                    Text("Configurar mis criterios")
+                }
+            }
             Text(if (a11yOn) "Accesibilidad activa" else "Accesibilidad no activa", color = if (a11yOn) Green else Amber)
             Text(if (capturing) "OCR por captura activo" else "OCR por captura disponible al pedirlo", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             Text(if (overlayOk || a11yOn) "Tarjeta flotante disponible" else "Falta permiso de superposición; se usará notificación", style = MaterialTheme.typography.bodySmall, color = TextMuted)
