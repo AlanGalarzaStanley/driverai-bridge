@@ -1,10 +1,15 @@
 # Changelog
 
 ## En desarrollo
-### Vigencia de informes externos y confianza del Radar (2026-12-01; CI pendiente)
+### Protección ante borrado accidental del historial (2026-12-01; CI pendiente)
+- El botón para borrar el historial ahora pide confirmación, explica que la acción no se puede deshacer y aclara que los cobros ya registrados en Billetera no se modifican.
+- Se añadió una prueba instrumentada para verificar que cancelar conserva el historial y confirmar lo elimina. Falta CI.
+
+## En desarrollo
+### Vigencia de informes externos y confianza del Radar (2026-12-01; CI verde)
 - La auditoría de product owner prioriza integridad de datos, confianza de lectura, rentabilidad real por turno y contexto de demanda con fuente/antigüedad explícitas.
 - Investigación inicial del público objetivo y preguntas para entrevistas: `docs/DRIVER_RESEARCH.md`.
-- La frescura del informe externo de IA se evalúa de forma centralizada: el onboarding no lo marca como vigente para siempre y el turno ofrece actualizarlo si venció. PR #6 en revisión; falta CI y prueba en dispositivo.
+- La frescura del informe externo de IA se evalúa de forma centralizada: el onboarding no lo marca como vigente para siempre y el turno ofrece actualizarlo si venció. PR #6 integrado en `feature/v2-necesaria`; CI [run 46699677151, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46699677151), incluyendo contrato backend y pruebas instrumentadas en emulador. La prueba en teléfono sigue pendiente.
 
 ## En desarrollo
 ### Confirmación compacta y estimaciones pendientes (2026-11-27, CI verde; prueba en teléfono pendiente)
