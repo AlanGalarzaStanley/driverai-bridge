@@ -1,6 +1,13 @@
 # Handoff para continuar DriverAI
 
-**Actualizado:** 2026-11-27. Lee primero este resumen y `../AGENTS.md`; luego confirma la rama, el HEAD y el estado del árbol. Es una instantánea, no reemplaza a Git.
+**Actualizado:** 2026-12-01. Base de trabajo: `feature/v2-necesaria`; rama de esta tarea: `gpt/product-owner-v2-2026-12-01`. Confirmá siempre HEAD y CI antes de continuar.
+
+## Continuación de product owner (2026-12-01)
+- Se corrigió en Inicio la visibilidad del CTA de permiso de superposición: el permiso se ofrece cuando realmente falta, independientemente de Accesibilidad. Cambio en revisión: [PR #5](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/5).
+- Auditoría y prioridades: [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md). Investigación inicial de público: [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
+- Integridad de datos se integró en `feature/v2-necesaria` mediante PR #1 (CI verde). Plan del día y mejoras de lectura se integraron mediante PR #2 (CI verde). Revisar el HEAD actual de la base y repetir CI si la integración cambia los resultados.
+- La corrección del CTA aún requiere CI verde en PR #5 y una comprobación en dispositivo real. No publicar Release ni cambiar `main`.
+- Próximos pasos: (1) validar PR #5; (2) revisar la ruta real de lectura y tarjeta flotante; (3) revisar el ciclo de vida del viaje/cobro y las ramas de trabajo visual antes de integrarlas; (4) actualizar limitaciones solo cuando cambie la capacidad verificada.
 
 ## Última continuación: confirmación compacta, retención y seguridad backend (2026-11-27)
 
