@@ -48,6 +48,7 @@ fun HistoryScreen() {
     val scope = rememberCoroutineScope()
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
     val df = remember { SimpleDateFormat("dd/MM · HH:mm", Locale("es", "AR")) }
+    var confirmClearHistory by remember { mutableStateOf(false) }
     var completionTarget by remember { mutableStateOf<HistoryEntry?>(null) }
     var paymentTarget by remember { mutableStateOf<HistoryEntry?>(null) }
     var undoPaymentTarget by remember { mutableStateOf<HistoryEntry?>(null) }
@@ -61,7 +62,7 @@ fun HistoryScreen() {
         Section("Tu decisión · datos separados") {
             Text("Marcar una oferta como aceptada no crea un cobro: la tarifa queda como estimación. Después de completar el viaje, registrá en Registro lo que realmente cobraste; ese importe vinculado aparece en Billetera. No se envía información a Uber ni al servidor.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
-        OutlinedButton(onClick = { scope.launch { g.historyRepo.clear() } }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Borrar historial de ofertas") }
+        OutlinedButton(onClick = { confirmClearHistory = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Borrar historial de ofertas") }
         if (history.isEmpty()) {
             Section("Todavía no hay actividad") {
                 Text("Sin evaluaciones guardadas.", style = MaterialTheme.typography.bodyMedium)
@@ -116,6 +117,21 @@ fun HistoryScreen() {
                 }
             }
         }
+    }
+
+    if (confirmClearHistory) {
+        AlertDialog(
+            onDismissRequest = { confirmClearHistory = false },
+            title = { Text("¿Borrar todo el historial?") },
+            text = { Text("Se eliminarán las evaluaciones guardadas en este teléfono. Esta acción no se puede deshacer y no modifica los cobros ya registrados en Billetera.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClearHistory = false
+                    scope.launch { g.historyRepo.clear() }
+                }) { Text("Borrar historial") }
+            },
+            dismissButton = { TextButton(onClick = { confirmClearHistory = false }) { Text("Cancelar") } },
+        )
     }
 
     completionTarget?.let { entry ->
