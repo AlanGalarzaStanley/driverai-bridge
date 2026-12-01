@@ -113,6 +113,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     var overlayOk by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var dialog by remember { mutableStateOf<String?>(null) }
+    var showRestrictedHelp by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
@@ -228,11 +229,24 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("Cerrar") } })
-        "a11y" -> AlertDialog(onDismissRequest = { dialog = null },
+        "a11y" -> AlertDialog(onDismissRequest = { dialog = null; showRestrictedHelp = false },
             title = { Text("Lectura automática de ofertas") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(DISCLOSURE_ACCESSIBILITY) } },
-            confirmButton = { Button(onClick = { dialog = null; openAccessibilitySettings(activity) }) { Text("Acepto, ir a Accesibilidad") } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("No, gracias") } })
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(DISCLOSURE_ACCESSIBILITY)
+                    TextButton(onClick = { showRestrictedHelp = !showRestrictedHelp }) {
+                        Text(if (showRestrictedHelp) "Ocultar ayuda" else "¿Android bloqueó la opción?")
+                    }
+                    if (showRestrictedHelp) {
+                        Section("Si aparece «Configuración restringida»") {
+                            Text("1. Volvé a la pantalla de inicio del teléfono.\n2. Mantené apretado el icono DriverAI y tocá Información de la app.\n3. Abrí el menú ⋮ de arriba y elegí «Permitir configuración restringida».\n4. Volvé a DriverAI y repetí Activar lectura automática.", style = MaterialTheme.typography.bodySmall)
+                            Text("¿No encontrás esa opción o preferís algo más simple? Cerrá esta ventana y elegí Lectura por captura (OCR). No necesitás activar Accesibilidad.", style = MaterialTheme.typography.bodySmall, color = AccentMint)
+                        }
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { dialog = null; showRestrictedHelp = false; openAccessibilitySettings(activity) }) { Text("Acepto, ir a Accesibilidad") } },
+            dismissButton = { TextButton(onClick = { dialog = null; showRestrictedHelp = false }) { Text("No, gracias") } })
         "a11y_off" -> AlertDialog(onDismissRequest = { dialog = null },
             title = { Text("Desactivar lectura") },
             text = { Text("En la pantalla que se abre, elegí DriverAI y desactivalo.") },
