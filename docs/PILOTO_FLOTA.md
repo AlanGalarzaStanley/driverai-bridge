@@ -23,7 +23,7 @@
 1. Instalar el APK (ver [`BUILD_AND_INSTALL.md`](BUILD_AND_INSTALL.md)). Android pide permitir "orígenes desconocidos".
 2. Abrir DriverAI. En **Primeros pasos**:
    - **Tus mínimos**: precio del litro/m³, consumo cada 100 km y $/hora deseado. La app sugiere el mínimo $/km (3 × costo de combustible por km, redondeado).
-   - **Lectura**: activar la lectura automática (accesibilidad). Si Uber no expone el texto, usar la lectura por captura (OCR).
+   - **Lectura**: empezar por Lectura por captura (OCR), que requiere consentimiento de captura por sesión. La lectura automática por Accesibilidad es opcional/avanzada; si se activa en Android 13+, puede ser necesario permitir la configuración restringida.
    - **Datos con IA**: probar una vez el flujo de "Actualizar con IA".
 3. **Más › Ajustes › Opciones avanzadas › Flota**: nombre de la flota, alias del conductor (sin nombre real) y alias del auto (por ejemplo, la patente parcial "AB-12").
 4. Conceder permiso de notificaciones para las alertas de pico.
