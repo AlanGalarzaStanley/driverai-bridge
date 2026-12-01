@@ -143,7 +143,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             StatusPill(if (reading) "LECTOR ACTIVO" else "LECTOR APAGADO", if (reading) Green else Amber)
         }
 
-        val stepsDone = listOf(settings.hasEconomicThreshold, reading, cache.aiImportedAt != null)
+        val stepsDone = listOf(settings.hasEconomicThreshold, reading, AiReport.isFresh(cache.aiImportedAt, now))
         if (!settings.onboardingDismissed && stepsDone.any { !it }) {
             FirstStepsCard(
                 done = stepsDone,
@@ -175,7 +175,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                 }
                 // El turno arranca igual; si no hay informe del día fresco, se ofrece pedirlo (opcional).
                 val aiAt = cache.aiImportedAt
-                if (aiAt == null || now - aiAt >= AiReport.STALE_AFTER_MS) dialog = "ai_day"
+                if (!AiReport.isFresh(aiAt, now)) dialog = "ai_day"
             },
             onEnd = { scope.launch { g.historyRepo.endShift() } },
             onActivate = { dialog = "a11y" },
