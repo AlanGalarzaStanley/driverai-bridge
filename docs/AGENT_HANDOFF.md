@@ -1,13 +1,14 @@
 # Handoff para continuar DriverAI
 
-**Actualizado:** 2026-12-01. Base activa de trabajo: `feature/v2-necesaria`. Rama de esta tarea: `gpt/product-owner-v2-final-2026-12-01`. Confirmá HEAD y CI antes de continuar.
+**Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Rama actual: `gpt/history-delete-confirmation-2026-12-01`. Confirmá HEAD y CI antes de continuar.
 
 ## Continuación de product owner (2026-12-01)
-- La auditoría de producto y la investigación inicial del público están en [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md) y [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
-- PR #1 integró respaldo de datos locales ilegibles en la base V2; PR #2 integró el Plan del día y mejoras de lectura. Ambos tuvieron CI verde antes de fusionarse; validar de nuevo tras cambios posteriores.
-- En esta rama, `AiReport.isFresh` centraliza la vigencia de informes importados (menos de 6 horas, timestamp válido). Inicio ya no considera completado para siempre el paso de actualizar Radar; el turno también ofrece actualizar si el informe venció.
-- PR #6 (en preparación) debe pasar CI. No publicar Release ni modificar `main`.
-- Próximos pasos: validar PR #6; probar en teléfono la lectura multi-app y la tarjeta flotante; auditar la ruta de cobro y las ramas de diseño antes de integrar trabajo paralelo.
+- La auditoría de producto y la investigación inicial están en [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md) y [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
+- PR #1 (integridad de datos) y PR #2 (Plan del día/lectura) ya están integrados en V2.
+- PR #6 centralizó la vigencia de informes de IA importados. Se integró en `feature/v2-necesaria` con squash en `9881ca8`; CI [run 46699677151, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46699677151), incluyendo contrato backend, tests, lint, APK y emulador.
+- Esta rama añade confirmación antes de borrar el historial: cancelar conserva los registros y confirmar borra solo el historial de ofertas; el texto aclara que no altera los cobros registrados en Billetera. La prueba instrumentada nueva debe validarse en CI.
+- No modificar `main`, no publicar Releases ni ampliar sincronización Supabase sin autorización y revisión de seguridad.
+- Próximos pasos: validar esta rama; luego auditar el flujo de lectura multi-app y tarjeta flotante. Lectura en Uber real y otras apps sigue pendiente de prueba en teléfono; el emulador no la demuestra. Mantener las limitaciones actualizadas.
 
 ## Última continuación: confirmación compacta, retención y seguridad backend (2026-11-27)
 
