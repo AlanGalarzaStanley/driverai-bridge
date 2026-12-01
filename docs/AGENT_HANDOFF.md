@@ -1,5 +1,21 @@
 # Handoff para continuar DriverAI
 
+**Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Integración de Radar: merge squash `77a7cf08a4d1659f0f678d26e458f3c871b908f0` (PR #11). APK generado desde el merge de PR para validación: CI run [46756232005](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46756232005), versión `0.1.0-457bf95`, versionCode 116.
+
+## Continuación: Radar priorizado y datos de volumen
+- La lectura automática y OCR se preservan; no se modificaron los flujos de captura.
+- `DemandSignal.operationalPriority` ordena señales por tipo, intensidad, confianza y capacidad del recinto cuando está disponible.
+- `DemandRadar` modula el impacto de shows/partidos por escala del recinto; la capacidad no se presenta como asistencia real.
+- El catálogo incluye Movistar Arena, Gran Rex y Teatro Flores con capacidades aproximadas.
+- `AiReport.prompt` solicita cantidades de vuelos (llegadas y partidas por franja) y cruceros (arribos/partidas); el import conserva `detalle_volumen` y Radar lo muestra.
+- Las alertas incluyen confianza y recomendación cautelosa de reposicionamiento.
+- CI run 116: pruebas unitarias, lint, APK y contrato de backend pasaron; pruebas instrumentadas en emulador todavía estaban en ejecución al actualizar este handoff.
+- Artefacto APK verificado: `driverai-debug-apk-116`, artifact ID `15545950315`. SHA-256 APK: `c054c459e84a7856e95eb3cd60cc8881c909a54c7d60f58a648f692e160082ef`.
+- El APK es de depuración, no firmado para producción. La validación de Uber real en teléfono físico sigue pendiente; el emulador no prueba la lectura real de Uber.
+- No modificar `main` ni publicar Release de producción sin revisar el estado del PR #9 y la estrategia de firma.
+
+# Handoff para continuar DriverAI
+
 **Actualizado:** 2026-12-01. Rama de trabajo: `feature/radar-prioridad-operativa`, creada desde `feature/v2-necesaria`. Cambios en desarrollo; CI pendiente al momento de esta nota.
 
 ## Continuación: Radar priorizado y datos de volumen
