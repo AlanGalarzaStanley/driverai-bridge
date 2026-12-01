@@ -143,7 +143,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             StatusPill(if (reading) "LECTOR ACTIVO" else "LECTOR APAGADO", if (reading) Green else Amber)
         }
 
-        val stepsDone = listOf(settings.hasEconomicThreshold, reading, cache.aiImportedAt?.let { now - it in 0 until AiReport.STALE_AFTER_MS } == true)
+        val stepsDone = listOf(settings.hasEconomicThreshold, reading, AiReport.isFresh(cache.aiImportedAt, now))
         if (!settings.onboardingDismissed && stepsDone.any { !it }) {
             FirstStepsCard(
                 done = stepsDone,
