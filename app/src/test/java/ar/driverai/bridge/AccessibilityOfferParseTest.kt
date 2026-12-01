@@ -1,5 +1,7 @@
 package ar.driverai.bridge
 
+import ar.driverai.bridge.capture.shouldAttemptOcrFallback
+import ar.driverai.bridge.capture.shouldRetryAccessibilityScan
 import ar.driverai.bridge.engine.DataSource
 import ar.driverai.bridge.engine.OfferTextParser
 import org.junit.Assert.assertEquals
@@ -12,6 +14,20 @@ class AccessibilityOfferParseTest {
     private fun p(vararg f: String, src: DataSource = DataSource.ACCESSIBILITY) = OfferTextParser.parse(f.toList(), src)
 
     private val cardWithoutButton = arrayOf("UberX", "ARS 4.500", "★ 4,85", "8 min (2,1 km) de distancia", "Viaje de 22 min (9,4 km)")
+
+    @Test fun lecturaAutomatica_reintentaSoloSiHuboCambioDePantallaOIndiciosDeOferta() {
+        assertTrue(shouldRetryAccessibilityScan(0, 4, recentUiChange = true, offerHints = false))
+        assertTrue(shouldRetryAccessibilityScan(0, 4, recentUiChange = false, offerHints = true))
+        assertFalse(shouldRetryAccessibilityScan(0, 4, recentUiChange = false, offerHints = false))
+        assertFalse(shouldRetryAccessibilityScan(4, 4, recentUiChange = true, offerHints = true))
+    }
+
+    @Test fun lecturaAutomatica_usaOcrComoRespaldoSiElContenidoCambioPeroAccesibilidadNoLoExpone() {
+        assertTrue(shouldAttemptOcrFallback(windowChanged = false, contentChanged = true, offerHints = false))
+        assertTrue(shouldAttemptOcrFallback(windowChanged = true, contentChanged = false, offerHints = false))
+        assertTrue(shouldAttemptOcrFallback(windowChanged = false, contentChanged = false, offerHints = true))
+        assertFalse(shouldAttemptOcrFallback(windowChanged = false, contentChanged = false, offerHints = false))
+    }
 
     @Test fun tarjetaCompletaSinTextoDeBoton_seReconocePorAccesibilidad() {
         val r = p(*cardWithoutButton)
