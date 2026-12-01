@@ -19,7 +19,9 @@ La prioridad no es agregar más IA ni pantallas. Es convertir el copiloto en una
 
 ## Hallazgo concreto corregido en esta rama
 
-En Inicio, el botón para otorgar permiso de superposición se ocultaba cuando Accesibilidad estaba activa, aunque el permiso de superposición es independiente. Esto podía dejar al conductor sin una ruta clara para habilitar la tarjeta flotante. La condición ahora depende del permiso real `Settings.canDrawOverlays`, independientemente del estado de Accesibilidad.
+El onboarding marcaba el paso «Actualizá el radar con IA» como completado para siempre después de importar un informe, aunque ese informe tiene una ventana de frescura de seis horas. Ahora el paso se considera completo solo si la marca temporal existe, no está en el futuro y sigue dentro de esa ventana. La regla vive en `AiReport.isFresh` y tiene pruebas de límites.
+
+La lógica del permiso de superposición se conserva intencionalmente: cuando el servicio de Accesibilidad está activo puede usar `TYPE_ACCESSIBILITY_OVERLAY` sin el permiso general de superposición. No se debe forzar ese permiso en ese caso; el permiso general se ofrece como alternativa cuando corresponde.
 
 ## Riesgos y problemas por prioridad
 
