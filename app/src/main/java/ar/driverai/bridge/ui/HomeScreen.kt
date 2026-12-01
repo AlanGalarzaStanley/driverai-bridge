@@ -168,6 +168,35 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             onEnd = { scope.launch { g.historyRepo.endShift() } },
         )
 
+        Section(if (a11yOn || capturing) "Lectura de ofertas · activa" else "Preparar lectura de ofertas") {
+            Text(
+                when {
+                    a11yOn -> "La lectura automática está habilitada. DriverAI analiza el texto visible de Uber Driver; no acepta ni rechaza viajes."
+                    capturing -> "La captura OCR está activa. Usala solo cuando necesites leer una oferta."
+                    else -> "Todavía no hay lectura automática activa. Activala para detectar ofertas o evaluá una manualmente."
+                },
+                color = if (a11yOn || capturing) Green else Amber,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text(if (a11yOn) "Accesibilidad activa" else "Accesibilidad no activa", color = if (a11yOn) Green else Amber)
+            Text(if (capturing) "OCR por captura activo" else "OCR por captura disponible al pedirlo", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(if (overlayOk || a11yOn) "Tarjeta flotante disponible" else "Falta permiso de superposición; se usará notificación", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
+            }
+            OutlinedButton(onClick = { if (capturing) ScreenCaptureService.stop(activity) else dialog = "capture" }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
+                Text(if (capturing) "Detener OCR por captura" else "Activar OCR por captura")
+            }
+            if (!overlayOk) OutlinedButton(onClick = { openOverlaySettings(activity) }, modifier = Modifier.fillMaxWidth()) { Text("Permitir tarjeta sobre otras apps") }
+            OutlinedButton(onClick = { onNavigate("evaluar") }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Evaluar oferta manualmente") }
+            last?.let { rec ->
+                Spacer(Modifier.height(8.dp))
+                Text("Última lectura: ${rec.evaluation.verdict.label}", color = verdictColor(rec.evaluation.verdict), style = MaterialTheme.typography.titleMedium)
+                Text(rec.evaluation.headline, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
+
         DailySummaryCard(
             incomeArs = moneyToday.incomeArs,
             expensesArs = moneyToday.expensesArs,
@@ -223,24 +252,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             }
         }
 
-        Section("Lectura de ofertas") {
-            Text(if (a11yOn) "Accesibilidad activa" else "Accesibilidad no activa", color = if (a11yOn) Green else Amber)
-            Text(if (capturing) "OCR por captura activo" else "OCR por captura disponible al pedirlo", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            Text(if (overlayOk || a11yOn) "Tarjeta flotante disponible" else "Falta permiso de superposición; se usará notificación", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            Spacer(Modifier.height(8.dp))
-            Button(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
-            }
-            OutlinedButton(onClick = { if (capturing) ScreenCaptureService.stop(activity) else dialog = "capture" }, modifier = Modifier.fillMaxWidth().height(50.dp)) {
-                Text(if (capturing) "Detener OCR por captura" else "Activar OCR por captura")
-            }
-            if (!overlayOk) OutlinedButton(onClick = { openOverlaySettings(activity) }, modifier = Modifier.fillMaxWidth()) { Text("Permitir tarjeta sobre otras apps") }
-            last?.let { rec ->
-                Spacer(Modifier.height(8.dp))
-                Text("Última lectura: ${rec.evaluation.verdict.label}", color = verdictColor(rec.evaluation.verdict), style = MaterialTheme.typography.titleMedium)
-                Text(rec.evaluation.headline, style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            }
-        }
+
 
     }
 
