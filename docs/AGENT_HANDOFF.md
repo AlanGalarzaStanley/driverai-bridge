@@ -1,6 +1,13 @@
 # Handoff para continuar DriverAI
 
-**Actualizado:** 2026-11-27. Lee primero este resumen y `../AGENTS.md`; luego confirma la rama, el HEAD y el estado del árbol. Es una instantánea, no reemplaza a Git.
+**Actualizado:** 2026-12-01. Base activa de trabajo: `feature/v2-necesaria`. Rama de esta tarea: `gpt/product-owner-v2-final-2026-12-01`. Confirmá HEAD y CI antes de continuar.
+
+## Continuación de product owner (2026-12-01)
+- La auditoría de producto y la investigación inicial del público están en [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md) y [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
+- PR #1 integró respaldo de datos locales ilegibles en la base V2; PR #2 integró el Plan del día y mejoras de lectura. Ambos tuvieron CI verde antes de fusionarse; validar de nuevo tras cambios posteriores.
+- En esta rama, `AiReport.isFresh` centraliza la vigencia de informes importados (menos de 6 horas, timestamp válido). Inicio ya no considera completado para siempre el paso de actualizar Radar; el turno también ofrece actualizar si el informe venció.
+- PR #6 (en preparación) debe pasar CI. No publicar Release ni modificar `main`.
+- Próximos pasos: validar PR #6; probar en teléfono la lectura multi-app y la tarjeta flotante; auditar la ruta de cobro y las ramas de diseño antes de integrar trabajo paralelo.
 
 ## Última continuación: confirmación compacta, retención y seguridad backend (2026-11-27)
 

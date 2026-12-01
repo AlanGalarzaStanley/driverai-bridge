@@ -38,6 +38,9 @@ object AiReport {
     /** Pasado este tiempo el informe se marca como viejo en la UI. */
     const val STALE_AFTER_MS = 6 * 3_600_000L
 
+    /** A report is usable only while recent and not timestamped in the future. */
+    fun isFresh(importedAt: Long?, now: Long): Boolean = importedAt?.let { now >= it && now - it < STALE_AFTER_MS } == true
+
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val es = Locale.forLanguageTag("es-AR")
 

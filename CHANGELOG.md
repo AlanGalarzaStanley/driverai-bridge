@@ -1,6 +1,12 @@
 # Changelog
 
 ## En desarrollo
+### Vigencia de informes externos y confianza del Radar (2026-12-01; CI pendiente)
+- La auditoría de product owner prioriza integridad de datos, confianza de lectura, rentabilidad real por turno y contexto de demanda con fuente/antigüedad explícitas.
+- Investigación inicial del público objetivo y preguntas para entrevistas: `docs/DRIVER_RESEARCH.md`.
+- La frescura del informe externo de IA se evalúa de forma centralizada: el onboarding no lo marca como vigente para siempre y el turno ofrece actualizarlo si venció. PR #6 en revisión; falta CI y prueba en dispositivo.
+
+## En desarrollo
 ### Confirmación compacta y estimaciones pendientes (2026-11-27, CI verde; prueba en teléfono pendiente)
 - La tarjeta compacta muestra un CTA accesible “La acepté” con objetivo táctil de 50 dp; al guardarse correctamente, confirma que la tarifa quedó como estimación pendiente en Billetera, no como ingreso real. Si el historial está desactivado, explica cómo habilitarlo; errores y transiciones inválidas no se presentan como éxito.
 - `markTaken` devuelve el resultado del diario. La aceptación es de un solo paso válido: una segunda confirmación no duplica el viaje ni el movimiento de dinero.
