@@ -1,6 +1,12 @@
 # Changelog
 
 ## En desarrollo
+### Confianza de lectura y preparación del producto (2026-12-01; CI pendiente)
+- La auditoría de product owner prioriza integridad de datos, permisos de lectura independientes, resultados económicos honestos y cierre de turno con cobros confirmados. Ver `docs/PRODUCT_OWNER_AUDIT.md`.
+- Se añadió investigación inicial del público objetivo y preguntas para validar con conductores de AMBA en `docs/DRIVER_RESEARCH.md`.
+- En la línea V2, Inicio ahora muestra el acceso al permiso de superposición siempre que falte, incluso con Accesibilidad activa; son permisos independientes. PR #5 en revisión; no presentar como validado hasta que CI y prueba en dispositivo lo confirmen.
+
+## En desarrollo
 ### Confirmación compacta y estimaciones pendientes (2026-11-27, CI verde; prueba en teléfono pendiente)
 - La tarjeta compacta muestra un CTA accesible “La acepté” con objetivo táctil de 50 dp; al guardarse correctamente, confirma que la tarifa quedó como estimación pendiente en Billetera, no como ingreso real. Si el historial está desactivado, explica cómo habilitarlo; errores y transiciones inválidas no se presentan como éxito.
 - `markTaken` devuelve el resultado del diario. La aceptación es de un solo paso válido: una segunda confirmación no duplica el viaje ni el movimiento de dinero.
