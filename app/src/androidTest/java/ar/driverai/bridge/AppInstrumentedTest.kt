@@ -309,6 +309,27 @@ class AppInstrumentedTest {
         assertTrue("un cobro vinculado no se borra desde Billetera", compose.onAllNodesWithText("Borrar").fetchSemanticsNodes().isEmpty())
     }
 
+    @Test fun historial_borrarRequiereConfirmacionYPermiteCancelar() = runBlocking {
+        val tripId = "history-delete-confirmation"
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        DriverAiApp.graph.historyRepo.add(evaluation, System.currentTimeMillis(), DataSource.MANUAL, id = tripId)
+
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tab_historial").performClick()
+        compose.onNodeWithText("Borrar historial de ofertas").performScrollTo().performClick()
+        compose.onNodeWithText("¿Borrar todo el historial?").assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals("cancelar conserva el historial", 1, DriverAiApp.graph.historyRepo.entries.first().size)
+
+        compose.onNodeWithText("Borrar historial de ofertas").performScrollTo().performClick()
+        compose.onNodeWithText("Borrar historial", substring = true).performClick()
+        compose.waitUntil(5_000) { DriverAiApp.graph.historyRepo.entries.first().isEmpty() }
+        assertTrue("el historial se borra solo tras confirmar", DriverAiApp.graph.historyRepo.entries.first().isEmpty())
+    }
+
     @Test fun radar_muestraPronosticoYFuentes() {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
