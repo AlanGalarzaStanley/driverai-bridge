@@ -173,6 +173,9 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                     g.radar.refreshIfStale(maxAgeMs = 30 * 60_000L)
                     launch { g.weather.refresh() }
                 }
+                // El turno arranca igual; si no hay informe del día fresco, se ofrece pedirlo (opcional).
+                val aiAt = cache.aiImportedAt
+                if (aiAt == null || now - aiAt >= AiReport.STALE_AFTER_MS) dialog = "ai_day"
             },
             onEnd = { scope.launch { g.historyRepo.endShift() } },
             onActivate = { dialog = "a11y" },
@@ -195,6 +198,19 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     }
 
     when (dialog) {
+        "ai_day" -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = { Text("¿Cargás el informe del día?") },
+            text = {
+                Text("Es opcional. Pedile a tu IA de confianza los eventos, vuelos y paros de hoy, pegá el resultado y el Plan del día sale con lugares y horarios reales.")
+            },
+            confirmButton = {
+                Button(onClick = { dialog = null; onNavigate("ia") }, modifier = Modifier.testTag("ai_day_ask")) { Text("Pedir informe") }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialog = null }, modifier = Modifier.testTag("ai_day_skip")) { Text("Seguir sin informe") }
+            },
+        )
         "quick" -> QuickSetupDialog(onDismiss = { dialog = null })
         "reading" -> AlertDialog(onDismissRequest = { dialog = null },
             title = { Text("Opciones de lectura") },

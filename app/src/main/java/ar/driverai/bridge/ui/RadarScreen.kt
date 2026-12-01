@@ -82,6 +82,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     ) {
         ScreenTitle("RADAR", "Dónde y cuándo conviene estar", city.name)
 
+        PlanDelDiaSection(onOpenAi = onOpenAi)
+
         val f = forecast
         if (f == null) {
             Section("Calculando", Modifier.testTag("radar_loading")) { LinearProgressIndicator(Modifier.fillMaxWidth()) }

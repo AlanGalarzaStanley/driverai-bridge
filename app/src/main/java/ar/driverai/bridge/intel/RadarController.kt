@@ -56,6 +56,23 @@ class RadarController(
         )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** Pronóstico extendido (más horas) para armar el plan del día completo. */
+    val dayForecast: StateFlow<RadarForecast?> = combine(repo.cache, history, ticker, weather, settings) { c, entries, _, w, s ->
+        val now = clock()
+        val city = Cities.byId(s.cityId)
+        val tz = ZoneId.of(city.timeZone)
+        val year = Instant.ofEpochMilli(now).atZone(tz).year
+        val rain = w.weather?.let { WeatherSignal.fromRainProbability(it.precipProbNextHours, now, it.fetchedAtMs) }
+        DemandRadar.forecast(
+            city = city,
+            signals = IntelRepository.allSignals(c, listOfNotNull(rain)),
+            now = now,
+            holidays = IntelRepository.holidaySet(c, listOf(year, year + 1)),
+            personal = IntelRepository.personalPattern(entries, now, tz),
+            horizonHours = DAY_HORIZON_HOURS,
+        )
+    }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
+
     val refreshing: StateFlow<Boolean> get() = repo.refreshing
 
     fun refresh() {
@@ -79,4 +96,9 @@ class RadarController(
     fun importAi(result: AiReport.Result) { scope.launch { repo.importAi(result.signals, result.summary) } }
     fun clearAi() { scope.launch { repo.clearAi() } }
     fun removeAi(id: String) { scope.launch { repo.removeAi(id) } }
+
+    companion object {
+        /** Horas que cubre el plan del día. */
+        const val DAY_HORIZON_HOURS = 18
+    }
 }
