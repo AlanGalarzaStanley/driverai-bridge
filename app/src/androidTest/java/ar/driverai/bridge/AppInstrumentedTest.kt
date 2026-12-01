@@ -345,11 +345,13 @@ class AppInstrumentedTest {
         val start = java.time.ZonedDateTime.now(java.time.ZoneId.of("America/Argentina/Buenos_Aires")).plusHours(2).withSecond(0).withNano(0)
         val answer = "```json\n{\"ciudad\":\"amba\",\"senales\":[{\"tipo\":\"partido\",\"titulo\":\"River vs Boca\",\"lugar\":\"Monumental\",\"zona\":\"nunez\",\"inicio\":\"$start\",\"intensidad\":\"alta\",\"confianza\":\"alta\",\"fuente\":\"AFA\",\"url\":\"https://www.afa.com.ar\"}],\"resumen\":\"Superclásico\"}\n```"
         compose.onNodeWithTag("home_ai").performScrollTo().performClick()
+        compose.onNodeWithTag("ai_guide").assertExists()
         compose.onNodeWithTag("ai_copy").performClick()
         compose.onNodeWithText("Copiado").assertExists()
         compose.onNodeWithTag("ai_answer").performScrollTo().performTextInput(answer)
         compose.onNodeWithTag("ai_check").performScrollTo().performClick()
         compose.onNodeWithTag("ai_import").performScrollTo().performClick()
+        compose.onNodeWithText("INFORME CARGADO").assertExists()
         assertTrue(waitFor(3000) { DriverAiApp.graph.radar.cache.value.aiSignals.size == 1 })
         assertEquals(ar.driverai.bridge.intel.SignalOrigin.IA_EXTERNA, DriverAiApp.graph.radar.cache.value.aiSignals.single().origin)
         shot("informe-ia")

@@ -1,5 +1,6 @@
 package ar.driverai.bridge.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -202,14 +204,46 @@ private fun ZoneRow(rank: Int, w: ZoneWindow) {
 }
 
 @Composable
+private fun signalKindColor(kind: SignalKind): Color = when (kind) {
+    SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW -> DriverPalette.mint
+    SignalKind.VUELOS, SignalKind.CRUCERO -> DriverPalette.blue
+    SignalKind.PARO_TRANSPORTE -> DriverPalette.danger
+    SignalKind.CLIMA -> DriverPalette.blue
+    SignalKind.FERIADO -> DriverPalette.gold
+    SignalKind.OTRO -> DriverPalette.textMuted
+}
+
+private fun signalOriginColor(origin: SignalOrigin): Color = when (origin) {
+    SignalOrigin.API_PUBLICA -> DriverPalette.success
+    SignalOrigin.CONDUCTOR -> DriverPalette.blue
+    SignalOrigin.PATRON_GENERAL -> DriverPalette.textMuted
+    SignalOrigin.TU_HISTORIAL -> DriverPalette.mint
+    SignalOrigin.IA_EXTERNA -> DriverPalette.warning
+}
+
+@Composable
 private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
     val (from, to) = DemandRadar.impactWindow(s)
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text("${s.kind.label}: ${s.title}", style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-            SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))} · ${s.sourceName} · ${confidenceLabel(s.confidence)}")
+    Column(
+        Modifier.fillMaxWidth()
+            .background(DriverPalette.surfaceRaised, RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusPill(s.kind.label, signalKindColor(s.kind))
+            StatusPill(s.origin.label, signalOriginColor(s.origin))
         }
-        onDelete?.let { TextButton(onClick = it) { Text("Quitar") } }
+        Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatusPill(confidenceLabel(s.confidence), if (s.confidence >= 0.65) DriverPalette.success else DriverPalette.warning)
+            Text(s.sourceName, style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.weight(1f), maxLines = 1)
+            onDelete?.let { TextButton(onClick = it) { Text("Quitar") } }
+        }
+        if (s.origin == SignalOrigin.IA_EXTERNA) {
+            SectionCaption("Señal importada: verificá la fuente y el horario antes de decidir.")
+        }
     }
 }
 

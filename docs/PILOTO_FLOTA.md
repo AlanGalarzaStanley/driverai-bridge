@@ -2,6 +2,15 @@
 
 **Objetivo:** probar DriverAI como MVP con conductores reales, medir si mejora el $/hora aceptado y juntar evidencia para calibrar el radar y la lectura multi-app. **Sin backend nuevo ni sincronización:** cada teléfono guarda sus datos y el conductor comparte un resumen semanal por decisión propia.
 
+## Claves, permisos y distribución del piloto
+
+- Para el motor económico local, el OCR local y el flujo actual de Radar con informe externo copiado/pegado **no hace falta cargar una API key de Groq, OpenAI ni otra IA**. El copiloto conversacional actual responde con reglas locales; todavía no invoca un LLM.
+- La app tiene configurada la URL pública de las funciones existentes de Supabase. El cliente actual no usa una clave privada en el APK; la prueba de contrato confirma que los endpoints actuales responden sin autorización. Eso no equivale a una arquitectura privada para datos de flota: no enviar datos personales ni habilitar sincronización de diarios hasta diseñar autenticación, autorización, límites de uso y retención.
+- No agregar nunca una clave de administrador/service-role, token secreto de proveedor o clave privada dentro del código, APK o Ajustes. Un secreto incluido en una app Android puede extraerse. Si se incorpora un LLM más adelante, la clave debe quedar en un backend protegido y la app debe llamar a ese backend con controles de acceso y cuotas.
+- La lectura automática por Accesibilidad es opcional. Para empezar el piloto, usar OCR por captura si la configuración avanzada de Android resulta engorrosa. Confirmar en cada teléfono que el permiso de captura fue aceptado y que el botón flotante aparece.
+- El APK de CI es de depuración y no tiene firma de producción. Compartir solo una build identificada y validada; instalar una versión firmada con otra clave puede exigir desinstalar la anterior y perder los datos locales.
+- Antes de entregar a los 5–10 conductores, validar la build exacta, explicar el consentimiento del piloto y pedir que prueben primero una oferta real sin aceptarla automáticamente. Registrar fallos con capturas anonimizadas: ocultar nombre, teléfono, direcciones, mapa y cualquier dato de pasajero.
+
 ## Fases
 | Fase | Autos | Duración | Qué se valida | Pasa a la siguiente si… |
 |---|---|---|---|---|
@@ -14,7 +23,7 @@
 1. Instalar el APK (ver [`BUILD_AND_INSTALL.md`](BUILD_AND_INSTALL.md)). Android pide permitir "orígenes desconocidos".
 2. Abrir DriverAI. En **Primeros pasos**:
    - **Tus mínimos**: precio del litro/m³, consumo cada 100 km y $/hora deseado. La app sugiere el mínimo $/km (3 × costo de combustible por km, redondeado).
-   - **Lectura**: activar la lectura automática (accesibilidad). Si Uber no expone el texto, usar la lectura por captura (OCR).
+   - **Lectura**: empezar por Lectura por captura (OCR), que requiere consentimiento de captura por sesión. La lectura automática por Accesibilidad es opcional/avanzada; si se activa en Android 13+, puede ser necesario permitir la configuración restringida.
    - **Datos con IA**: probar una vez el flujo de "Actualizar con IA".
 3. **Más › Ajustes › Opciones avanzadas › Flota**: nombre de la flota, alias del conductor (sin nombre real) y alias del auto (por ejemplo, la patente parcial "AB-12").
 4. Conceder permiso de notificaciones para las alertas de pico.

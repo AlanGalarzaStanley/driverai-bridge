@@ -63,6 +63,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
     var copied by remember { mutableStateOf(false) }
     var showPrompt by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var guideStep by remember { mutableStateOf(1) }
     val hm = remember { SimpleDateFormat("HH:mm", Locale.forLanguageTag("es-AR")) }
 
     fun openGoogleSearch(query: String) {
@@ -88,6 +89,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         if (!sharedText.isNullOrBlank()) {
             answer = sharedText.take(AiReport.MAX_INPUT_CHARS)
             preview = AiReport.parse(answer, city, System.currentTimeMillis())
+            guideStep = 3
             onSharedConsumed()
         }
     }
@@ -99,6 +101,41 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         }
         SectionCaption("Tu IA de confianza busca en la web los eventos, paros y alertas de hoy. Vos pegás la respuesta y el radar se actualiza. DriverAI no envía tu ubicación ni tus datos.")
 
+        Section("Guía rápida · paso ${guideStep.coerceAtMost(3)} de 3", Modifier.fillMaxWidth().testTag("ai_guide")) {
+            val guideItems = listOf(
+                "1 · Pedí el informe" to "Copiá el pedido o tocá Enviar a mi IA.",
+                "2 · Volvé con la respuesta" to "En ChatGPT, Gemini u otra IA, esperá la respuesta. Volvé aquí y tocá Pegar; también podés compartirla directamente a DriverAI.",
+                "3 · Revisá y cargá" to "Comprobá las señales y los horarios. Después tocá Cargar al radar.",
+            )
+            guideItems.forEachIndexed { index, item ->
+                val step = index + 1
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    StatusPill(
+                        when {
+                            guideStep == 4 || step < guideStep -> "LISTO"
+                            step == guideStep -> "AHORA"
+                            else -> "DESPUÉS"
+                        },
+                        when {
+                            guideStep == 4 || step < guideStep -> DriverPalette.success
+                            step == guideStep -> DriverPalette.warning
+                            else -> DriverPalette.textMuted
+                        },
+                    )
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                        Text(item.first, style = MaterialTheme.typography.titleSmall)
+                        SectionCaption(item.second)
+                    }
+                }
+            }
+            if (guideStep == 4) {
+                StatusPill("INFORME CARGADO", DriverPalette.success)
+                SectionCaption("Volvé al Radar para ver las señales importadas. Las señales de IA son orientativas: verificá fuente y horario.")
+            } else {
+                SectionCaption("Siguiente paso ↓ ${guideStep}: ${guideItems[guideStep - 1].first.substringAfter("·").trim()}")
+            }
+        }
+
         Section("1 · Pedile el informe a tu IA") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
@@ -106,11 +143,13 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                         (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                             .setPrimaryClip(ClipData.newPlainText("Pedido DriverAI", prompt))
                         copied = true
+                        guideStep = 2
                     },
                     modifier = Modifier.weight(1f).height(50.dp).testTag("ai_copy"),
                 ) { Text(if (copied) "Copiado" else "Copiar pedido") }
                 OutlinedButton(
                     onClick = {
+                        guideStep = 2
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, prompt)
                         runCatching { ctx.startActivity(Intent.createChooser(send, "Abrir en tu IA").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     },
@@ -129,7 +168,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         Section("2 · Pegá la respuesta") {
             OutlinedTextField(
                 value = answer,
-                onValueChange = { answer = it.take(AiReport.MAX_INPUT_CHARS); preview = null },
+                onValueChange = { answer = it.take(AiReport.MAX_INPUT_CHARS); preview = null; if (it.isNotBlank()) guideStep = 3 },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp).testTag("ai_answer"),
                 label = { Text("Respuesta de la IA") },
                 minLines = 4,
@@ -140,14 +179,14 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     onClick = {
                         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                         val txt = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                        if (txt.isNotBlank() && txt != prompt) { answer = txt.take(AiReport.MAX_INPUT_CHARS); preview = AiReport.parse(answer, city, System.currentTimeMillis()) }
+                        if (txt.isNotBlank() && txt != prompt) { answer = txt.take(AiReport.MAX_INPUT_CHARS); preview = AiReport.parse(answer, city, System.currentTimeMillis()); guideStep = 3 }
                         else message = "El portapapeles no tiene la respuesta. Copiala en tu IA y volvé a tocar."
                     },
                     modifier = Modifier.weight(1f).testTag("ai_paste"),
                 ) { Text("Pegar") }
                 Button(
                     enabled = answer.isNotBlank(),
-                    onClick = { preview = AiReport.parse(answer, city, System.currentTimeMillis()); message = null },
+                    onClick = { preview = AiReport.parse(answer, city, System.currentTimeMillis()); message = null; guideStep = 3 },
                     modifier = Modifier.weight(1f).testTag("ai_check"),
                 ) { Text("Revisar") }
             }
@@ -180,6 +219,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     onClick = {
                         g.radar.importAi(r)
                         message = "Listo: ${r.signals.size} señales cargadas al radar."
+                        guideStep = 4
                         preview = null
                         answer = ""
                     },

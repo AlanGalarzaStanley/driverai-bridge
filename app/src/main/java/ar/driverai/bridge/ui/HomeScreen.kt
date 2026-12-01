@@ -113,6 +113,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     var overlayOk by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var dialog by remember { mutableStateOf<String?>(null) }
+    var showRestrictedHelp by remember { mutableStateOf(false) }
 
     val today = LocalDate.now()
     val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
@@ -148,7 +149,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             FirstStepsCard(
                 done = stepsDone,
                 onThresholds = { dialog = "quick" },
-                onReading = { dialog = "a11y" },
+                onReading = { dialog = "reading" },
                 onAi = { onNavigate("ia") },
                 onHide = { scope.launch { g.settingsRepo.update { it.copy(onboardingDismissed = true) } } },
             )
@@ -217,7 +218,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (a11yOn) "Lectura automática activa." else "Lectura automática apagada.", color = if (a11yOn) Green else Amber)
-                    Text("Si tu app no se deja leer, usá la captura: tocás «Leer oferta» y se reconoce el texto en el teléfono.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("Recomendado para empezar: OCR por captura, más simple de configurar. La lectura automática es opcional y puede requerir habilitar Accesibilidad en Android.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     OutlinedButton(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
                     }
@@ -228,11 +229,24 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("Cerrar") } })
-        "a11y" -> AlertDialog(onDismissRequest = { dialog = null },
+        "a11y" -> AlertDialog(onDismissRequest = { dialog = null; showRestrictedHelp = false },
             title = { Text("Lectura automática de ofertas") },
-            text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(DISCLOSURE_ACCESSIBILITY) } },
-            confirmButton = { Button(onClick = { dialog = null; openAccessibilitySettings(activity) }) { Text("Acepto, ir a Accesibilidad") } },
-            dismissButton = { TextButton(onClick = { dialog = null }) { Text("No, gracias") } })
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(DISCLOSURE_ACCESSIBILITY)
+                    TextButton(onClick = { showRestrictedHelp = !showRestrictedHelp }) {
+                        Text(if (showRestrictedHelp) "Ocultar ayuda" else "¿Android bloqueó la opción?")
+                    }
+                    if (showRestrictedHelp) {
+                        Section("Si aparece «Configuración restringida»") {
+                            Text("1. Volvé a la pantalla de inicio del teléfono.\n2. Mantené apretado el icono DriverAI y tocá Información de la app.\n3. Abrí el menú ⋮ de arriba y elegí «Permitir configuración restringida».\n4. Volvé a DriverAI y repetí Activar lectura automática.", style = MaterialTheme.typography.bodySmall)
+                            Text("¿No encontrás esa opción o preferís algo más simple? Cerrá esta ventana y elegí Lectura por captura (OCR). No necesitás activar Accesibilidad.", style = MaterialTheme.typography.bodySmall, color = AccentMint)
+                        }
+                    }
+                }
+            },
+            confirmButton = { Button(onClick = { dialog = null; showRestrictedHelp = false; openAccessibilitySettings(activity) }) { Text("Acepto, ir a Accesibilidad") } },
+            dismissButton = { TextButton(onClick = { dialog = null; showRestrictedHelp = false }) { Text("No, gracias") } })
         "a11y_off" -> AlertDialog(onDismissRequest = { dialog = null },
             title = { Text("Desactivar lectura") },
             text = { Text("En la pantalla que se abre, elegí DriverAI y desactivalo.") },
@@ -269,7 +283,7 @@ private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onRead
             Text("PRIMEROS PASOS", style = MaterialTheme.typography.labelSmall, color = AccentMint, fontWeight = FontWeight.Bold)
             Text("Listo en 3 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             StepRow(1, "Cargá tus mínimos", "Con tu costo de combustible calculamos cuánto pedir por km.", done[0], onThresholds, "step_thresholds")
-            StepRow(2, "Activá la lectura", "DriverAI lee la oferta y te muestra el veredicto. No toca nada.", done[1], onReading, "step_reading")
+            StepRow(2, "Elegí cómo leer las ofertas", "OCR es el camino simple. La lectura automática queda como opción avanzada.", done[1], onReading, "step_reading")
             StepRow(3, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[2], onAi, "step_ai")
             TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Ocultar") }
         }
