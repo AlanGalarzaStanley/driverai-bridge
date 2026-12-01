@@ -145,7 +145,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             Text(if (details) "Ocultar detalles" else "Ver señales, fuentes y clima")
         }
         if (details) {
-            val signals = IntelRepository.allSignals(cache).sortedBy { it.startAt }
+            val signals = IntelRepository.allSignals(cache)
+                .sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt })
             Section("Señales en uso") {
                 if (signals.isEmpty()) SectionCaption("Todavía no hay señales. Actualizá con IA, actualizá fuentes o cargá un paro, partido, vuelo o crucero.")
                 signals.take(25).forEach { s ->
@@ -235,6 +236,16 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
             StatusPill(s.origin.label, signalOriginColor(s.origin))
         }
         Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusPill(s.operationalPriorityLabel, when {
+                s.operationalPriority >= 0.62 -> DriverPalette.danger
+                s.operationalPriority >= 0.42 -> DriverPalette.warning
+                else -> DriverPalette.textMuted
+            })
+            SectionCaption("confianza ${(s.confidence * 100).toInt()}%")
+        }
+        s.volumeDetails?.let { SectionCaption("Volumen publicado: $it") }
+        s.capacity?.let { SectionCaption("Aforo del recinto: ${"%,d".format(Locale.forLanguageTag("es-AR"), it)} personas (capacidad, no asistencia confirmada)") }
         SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusPill(confidenceLabel(s.confidence), if (s.confidence >= 0.65) DriverPalette.success else DriverPalette.warning)
