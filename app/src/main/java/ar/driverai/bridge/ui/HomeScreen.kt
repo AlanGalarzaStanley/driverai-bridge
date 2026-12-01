@@ -208,7 +208,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                     OutlinedButton(onClick = { if (capturing) { ScreenCaptureService.stop(activity); dialog = null } else dialog = "capture" }, modifier = Modifier.fillMaxWidth().testTag("home_capture")) {
                         Text(if (capturing) "Detener lectura por captura" else "Leer por captura (OCR)")
                     }
-                    if (!overlayOk && !a11yOn) OutlinedButton(onClick = { openOverlaySettings(activity) }, modifier = Modifier.fillMaxWidth()) { Text("Permitir tarjeta sobre otras apps") }
+                    if (!overlayOk) OutlinedButton(onClick = { openOverlaySettings(activity) }, modifier = Modifier.fillMaxWidth()) { Text("Permitir tarjeta sobre otras apps") }
                 }
             },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("Cerrar") } })
