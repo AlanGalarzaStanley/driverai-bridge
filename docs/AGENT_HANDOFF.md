@@ -3,7 +3,7 @@
 **Actualizado:** 2026-12-01. Base de trabajo: `feature/v2-necesaria`; rama de esta tarea: `gpt/product-owner-v2-2026-12-01`. Confirmá siempre HEAD y CI antes de continuar.
 
 ## Continuación de product owner (2026-12-01)
-- Se corrigió en Inicio la visibilidad del CTA de permiso de superposición: el permiso se ofrece cuando realmente falta, independientemente de Accesibilidad. Cambio en revisión: [PR #5](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/5).
+- En Inicio, el paso de actualizar el Radar con IA ahora vuelve a pendiente cuando el informe supera su vigencia. Se conservó la lógica de superposición: el servicio de Accesibilidad puede usar su propio tipo de ventana y no necesita necesariamente el permiso general. Cambio en revisión: [PR #5](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/5).
 - Auditoría y prioridades: [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md). Investigación inicial de público: [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
 - Integridad de datos se integró en `feature/v2-necesaria` mediante PR #1 (CI verde). Plan del día y mejoras de lectura se integraron mediante PR #2 (CI verde). Revisar el HEAD actual de la base y repetir CI si la integración cambia los resultados.
 - La corrección del CTA aún requiere CI verde en PR #5 y una comprobación en dispositivo real. No publicar Release ni cambiar `main`.
