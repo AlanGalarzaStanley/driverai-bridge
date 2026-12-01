@@ -186,6 +186,10 @@ class IntelTest {
         assertEquals("unico_lp", city.matchVenue("Estadio Único Diego Armando Maradona", null)?.id)
         assertEquals("maradona_ajs", city.matchVenue("Estadio Diego Armando Maradona", null)?.id)
         assertEquals("bombonera", city.matchVenue(null, "Boca Juniors")?.id)
+        assertEquals("gran_rex", city.matchVenue("Teatro Gran Rex", null)?.id)
+        assertEquals("teatro_flores", city.matchVenue("Teatro Flores", null)?.id)
+        assertTrue(city.venue("movistar_arena")!!.capacity > city.venue("gran_rex")!!.capacity)
+        assertTrue(city.venue("gran_rex")!!.capacity > city.venue("teatro_flores")!!.capacity)
         assertNull(city.matchVenue("Estadio Mario Alberto Kempes", "Talleres"))
         assertTrue(city.zones.map { it.id }.toSet().containsAll(city.venues.map { it.zoneId }))
     }
