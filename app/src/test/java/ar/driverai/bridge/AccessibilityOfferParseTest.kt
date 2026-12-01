@@ -1,5 +1,6 @@
 package ar.driverai.bridge
 
+import ar.driverai.bridge.capture.shouldClearDetectedOffer
 import ar.driverai.bridge.capture.shouldAttemptOcrFallback
 import ar.driverai.bridge.capture.shouldRetryAccessibilityScan
 import ar.driverai.bridge.engine.DataSource
@@ -27,6 +28,13 @@ class AccessibilityOfferParseTest {
         assertTrue(shouldAttemptOcrFallback(windowChanged = true, contentChanged = false, offerHints = false))
         assertTrue(shouldAttemptOcrFallback(windowChanged = false, contentChanged = false, offerHints = true))
         assertFalse(shouldAttemptOcrFallback(windowChanged = false, contentChanged = false, offerHints = false))
+    }
+
+    @Test fun lecturaAutomatica_noOcultaUnaOfertaPorUnEventoSinTextoReconocible() {
+        assertFalse(shouldClearDetectedOffer(offerOnScreen = true, windowChanged = false, offerFound = false))
+        assertTrue(shouldClearDetectedOffer(offerOnScreen = true, windowChanged = true, offerFound = false))
+        assertFalse(shouldClearDetectedOffer(offerOnScreen = true, windowChanged = true, offerFound = true))
+        assertFalse(shouldClearDetectedOffer(offerOnScreen = false, windowChanged = true, offerFound = false))
     }
 
     @Test fun tarjetaCompletaSinTextoDeBoton_seReconocePorAccesibilidad() {
