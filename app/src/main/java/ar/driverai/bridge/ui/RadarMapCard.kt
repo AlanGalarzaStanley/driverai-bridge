@@ -182,7 +182,7 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 html,body,#map{height:100%;width:100%;margin:0;background:#0e161c;font-family:Arial,sans-serif;overflow:hidden}
-#fallback{position:absolute;inset:0;width:100%;height:100%;background:#111e27}
+#fallback{position:absolute;inset:0;width:100%;height:100%;background:#111e27;z-index:1000;pointer-events:none}
 .zone{font-size:10px;fill:#f8fafc;paint-order:stroke;stroke:#111e27;stroke-width:2px;stroke-linejoin:round}
 .event{font-size:9px;fill:#f3e8ff;paint-order:stroke;stroke:#111e27;stroke-width:2px;stroke-linejoin:round}
 .road{fill:none;stroke:#3a5361;stroke-width:2}.river{fill:none;stroke:#1d6074;stroke-width:14;opacity:.8}
