@@ -124,6 +124,22 @@ private val zoneGeo = mapOf(
     "ezeiza" to GeoPoint(-34.822, -58.535), "la_plata" to GeoPoint(-34.920, -57.953),
 )
 
+private val venueGeo = mapOf(
+    "monumental" to GeoPoint(-34.5457, -58.4498),
+    "movistar_arena" to GeoPoint(-34.6034, -58.4420),
+    "bombonera" to GeoPoint(-34.6356, -58.3649),
+    "cilindro" to GeoPoint(-34.6673, -58.3681),
+    "libertadores" to GeoPoint(-34.6701, -58.3717),
+    "amalfitani" to GeoPoint(-34.6355, -58.5207),
+    "gasometro" to GeoPoint(-34.6524, -58.4400),
+    "luna_park" to GeoPoint(-34.6005, -58.3699),
+    "gran_rex" to GeoPoint(-34.6032, -58.3831),
+    "teatro_flores" to GeoPoint(-34.6352, -58.4621),
+    "aeroparque" to GeoPoint(-34.5592, -58.4156),
+    "ezeiza" to GeoPoint(-34.8222, -58.5353),
+    "puerto" to GeoPoint(-34.5940, -58.3660),
+)
+
 private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>): String {
     val circles = windows.mapNotNull { w ->
         val p = zoneGeo[w.zoneId] ?: return@mapNotNull null
@@ -131,12 +147,13 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
         "L.circle([${p.lat},${p.lon}],{radius:850,color:'$color',fillColor:'$color',fillOpacity:${(0.12 + w.index / 180.0).coerceIn(0.14,0.62)},weight:2}).addTo(map).bindTooltip('${jsSafe(w.zoneName)} · ${w.index}/100');"
     }.joinToString("\n")
     val markers = signals.mapNotNull { s ->
-        val p = zoneGeo[s.zoneId] ?: return@mapNotNull null
+        val p = s.venueId?.let { venueGeo[it] } ?: zoneGeo[s.zoneId] ?: return@mapNotNull null
         val title = htmlSafe(jsSafe(s.title))
         val kind = htmlSafe(jsSafe(s.kind.label))
-        val time = mapClock.format(Date(s.startAt))
+        val (impactFrom, impactTo) = DemandRadar.impactWindow(s)
+        val time = "${mapClock.format(Date(impactFrom))}–${mapClock.format(Date(impactTo))}"
         val details = htmlSafe(jsSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName }))
-        "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind · $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
+        "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind<br>Impacto estimado: $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
     }.joinToString("\n")
     return """
 <!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
