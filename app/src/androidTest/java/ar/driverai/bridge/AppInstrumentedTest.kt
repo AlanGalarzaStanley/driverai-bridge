@@ -1,6 +1,7 @@
 package ar.driverai.bridge
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -337,6 +338,27 @@ class AppInstrumentedTest {
         compose.onNodeWithText("Mapa de oportunidades").assertExists()
         compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
         shot("radar-mapa-visible")
+        // Detecta el fallo anterior: el WebView podía estar vacío aunque el título y los controles existieran.
+        val radarCapture = BitmapFactory.decodeFile(java.io.File(ctx.filesDir, "radar-mapa-visible.png").absolutePath)
+        assertNotNull("captura del Radar generada", radarCapture)
+        radarCapture!!
+        var renderedPixels = 0
+        val left = (radarCapture.width * 0.10).toInt()
+        val right = (radarCapture.width * 0.90).toInt()
+        val top = (radarCapture.height * 0.36).toInt()
+        val bottom = (radarCapture.height * 0.86).toInt()
+        for (y in top until bottom) {
+            for (x in left until right) {
+                val pixel = radarCapture.getPixel(x, y)
+                // Fondo vacío del WebView: RGB(14,22,28). Un mapa debe introducir píxeles distintos.
+                if (kotlin.math.abs(android.graphics.Color.red(pixel) - 14) > 3 ||
+                    kotlin.math.abs(android.graphics.Color.green(pixel) - 22) > 3 ||
+                    kotlin.math.abs(android.graphics.Color.blue(pixel) - 28) > 3) {
+                    renderedPixels++
+                }
+            }
+        }
+        assertTrue("el mapa debe dibujar contenido visible; no alcanza con mostrar el contenedor", renderedPixels > 500)
         compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
