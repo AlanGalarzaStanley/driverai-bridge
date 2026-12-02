@@ -1,3 +1,13 @@
+## Cambio en curso — Radar visual con mapa (2026-12-01)
+
+- Rama: `feature/radar-map-ux`, basada en `feature/v2-necesaria`; todavía no fusionada ni validada por CI.
+- `RadarMapCard.kt` añade mapa OpenStreetMap/Leaflet, calor por zona usando el índice relativo existente, selector de franja temporal y marcadores con ventana de impacto y confianza. Coordenadas de zonas aproximadas; algunos recintos tienen puntos específicos.
+- `RadarScreen.kt` pone el mapa como vista principal y oculta plan textual, rankings y picos detrás de «Ver señales, fuentes y clima». Se preserva el lector/OCR y el motor determinístico.
+- Se agregó una comprobación instrumentada de presencia del mapa y del selector horario. Próximo paso: ejecutar CI, corregir cualquier fallo, obtener APK y comprobar artefacto/hash. Prueba física con Uber y disponibilidad del mapa con red real siguen pendientes.
+- Limitación: el mapa depende de CDN Leaflet y teselas OSM; revisar condiciones del proveedor antes de escalar. El índice no es demanda medida ni garantía de viajes.
+
+---
+
 ## Estado confirmado para piloto — 2026-12-01 (actualización posterior)
 
 - Rama de trabajo: `feature/v2-necesaria`; PR #12 se integró en esta rama. PR #9 sigue abierto como validación candidata hacia `main`; no se fusionó.

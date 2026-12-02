@@ -1,5 +1,13 @@
 # Changelog
 
+## En desarrollo · Radar visual (2026-12-01)
+
+- El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.
+- Los puntos de eventos muestran fichas con tipo, ventana de impacto estimada, volumen disponible y confianza; los recintos principales usan coordenadas específicas cuando están catalogados.
+- Las listas de zonas, picos y el plan textual del día quedan detrás de «Ver señales, fuentes y clima» para reducir la carga de lectura.
+- La intensidad visual representa un índice heurístico explicable, no demanda observada ni probabilidad de viaje. El mapa necesita conexión y el proveedor de teselas debe revisarse antes de escalar el uso.
+
+
 ## En desarrollo · Radar priorizado (2026-12-01)
 
 - Las señales de Radar se ordenan por prioridad operativa explicable: tipo, intensidad, confianza y escala del recinto cuando hay capacidad conocida.

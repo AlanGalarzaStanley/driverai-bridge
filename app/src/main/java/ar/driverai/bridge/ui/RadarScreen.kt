@@ -84,12 +84,12 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     ) {
         ScreenTitle("RADAR", "Dónde y cuándo conviene estar", city.name)
 
-        PlanDelDiaSection(onOpenAi = onOpenAi)
 
         val f = forecast
         if (f == null) {
             Section("Calculando", Modifier.testTag("radar_loading")) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         } else {
+            RadarMapCard(f, IntelRepository.allSignals(cache))
             val now = f.now()
             val top = now.firstOrNull()
             Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
@@ -114,29 +114,33 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                 }
             }
 
-            Section("Top zonas en esta franja") {
-                now.take(3).forEachIndexed { i, w -> ZoneRow(i + 1, w) }
-            }
+            if (details) {
+                PlanDelDiaSection(onOpenAi = onOpenAi)
 
-            Section("Próximas 6 horas") {
-                SectionCaption("Mejor zona prevista por franja de ${f.slotMinutes} min")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    f.bestPerSlot().forEach { w ->
-                        Column(Modifier.width(92.dp)) {
-                            Text(hhmm.format(Date(w.slotStart)), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                            Text(w.zoneName, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                            Text("${w.index}", style = MaterialTheme.typography.titleMedium, color = levelColor(w.level), fontWeight = FontWeight.Bold)
+                Section("Top zonas en esta franja") {
+                    now.take(3).forEachIndexed { i, w -> ZoneRow(i + 1, w) }
+                }
+
+                Section("Próximas 6 horas") {
+                    SectionCaption("Mejor zona prevista por franja de ${f.slotMinutes} min")
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        f.bestPerSlot().forEach { w ->
+                            Column(Modifier.width(92.dp)) {
+                                Text(hhmm.format(Date(w.slotStart)), style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                                Text(w.zoneName, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                Text("${w.index}", style = MaterialTheme.typography.titleMedium, color = levelColor(w.level), fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
-            }
 
-            val peaks = f.upcomingPeaks()
-            Section("Picos por eventos y señales") {
-                if (peaks.isEmpty()) SectionCaption("No hay picos concretos detectados en las próximas horas.")
-                peaks.take(6).forEach { w ->
-                    Text("${hhmm.format(Date(w.slotStart))} · ${w.zoneName} · ${w.level.label} (${w.index})", style = MaterialTheme.typography.bodyMedium)
-                    w.topReason?.let { SectionCaption(it.label) }
+                val peaks = f.upcomingPeaks()
+                Section("Picos por eventos y señales") {
+                    if (peaks.isEmpty()) SectionCaption("No hay picos concretos detectados en las próximas horas.")
+                    peaks.take(6).forEach { w ->
+                        Text("${hhmm.format(Date(w.slotStart))} · ${w.zoneName} · ${w.level.label} (${w.index})", style = MaterialTheme.typography.bodyMedium)
+                        w.topReason?.let { SectionCaption(it.label) }
+                    }
                 }
             }
         }
