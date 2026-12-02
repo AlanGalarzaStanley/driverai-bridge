@@ -129,7 +129,7 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
         val p = zoneGeo[w.zoneId] ?: return@mapNotNull null
         val color = when { w.index >= 60 -> "#ef4444"; w.index >= 35 -> "#f59e0b"; else -> "#3b82f6" }
         "L.circle([${p.lat},${p.lon}],{radius:850,color:'$color',fillColor:'$color',fillOpacity:${(0.12 + w.index / 180.0).coerceIn(0.14,0.62)},weight:2}).addTo(map).bindTooltip('${jsSafe(w.zoneName)} · ${w.index}/100');"
-    }.joinToString("\\n")
+    }.joinToString("\n")
     val markers = signals.mapNotNull { s ->
         val p = zoneGeo[s.zoneId] ?: return@mapNotNull null
         val title = htmlSafe(jsSafe(s.title))
@@ -137,7 +137,7 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
         val time = mapClock.format(Date(s.startAt))
         val details = htmlSafe(jsSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName }))
         "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind · $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
-    }.joinToString("\\n")
+    }.joinToString("\n")
     return """
 <!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -152,5 +152,5 @@ L.control.scale({imperial:false}).addTo(map);
 """.trimIndent()
 }
 
-private fun jsSafe(s: String) = s.replace("\\\\", "\\\\\\\\").replace("'", "\\\\'").replace("\\n", " ").replace("\\r", " ")
+private fun jsSafe(s: String) = s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ")
 private fun htmlSafe(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;")
