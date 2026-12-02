@@ -204,9 +204,11 @@ $fallbackEvents
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
 try {
  if (typeof L !== 'undefined') {
-  document.getElementById('fallback').remove();
+  const fallback=document.getElementById('fallback');
   const map=L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([-34.61,-58.43],10);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'});
+  tiles.once('load',()=>fallback && fallback.remove());
+  tiles.addTo(map);
   $circles
   $markers
   L.control.scale({imperial:false}).addTo(map);
