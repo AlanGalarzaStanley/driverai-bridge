@@ -1,10 +1,8 @@
 package ar.driverai.bridge.ui
 
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +20,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -47,7 +50,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
         val (from, to) = DemandRadar.impactWindow(signal)
         selectedTime < to && selectedTime + forecast.slotMinutes * 60_000L > from
     }
-    val html = remember(windows, activeSignals, selectedTime) { radarMapHtml(windows, activeSignals) }
+    var selectedSignalIndex by remember { mutableIntStateOf(-1) }
 
     Section("Mapa de oportunidades") {
         Text("Una vista rápida de dónde podría haber más actividad. No garantiza viajes ni ganancias.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -63,30 +66,91 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 )
             }
         }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(320.dp).testTag("radar_map_webview"),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+        // Mapa esquemático nativo: siempre se dibuja, incluso sin conexión o WebView.
+        // Coordenadas y valores provienen del pronóstico actual; no simulan calles en tiempo real.
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(320.dp)
+                .background(Color(0xFF111E27))
+                .testTag("radar_map_canvas")
+                .pointerInput(activeSignals, windows) {
+                    detectTapGestures { tap ->
+                        val tapped = activeSignals.mapIndexedNotNull { i, signal ->
+                            val point = signal.venueId?.let { venueGeo[it] } ?: zoneGeo[signal.zoneId]
+                                ?: return@mapIndexedNotNull null
+                            val x = ((point.lon + 58.70) / 0.50 * size.width).toFloat()
+                            val y = ((-34.42 - point.lat) / 0.53 * size.height).toFloat()
+                            val distance = kotlin.math.hypot(tap.x - x, tap.y - y)
+                            if (distance < 34f) i to distance else null
+                        }.minByOrNull { it.second }
+                        selectedSignalIndex = tapped?.first ?: -1
                     }
-                    setBackgroundColor(android.graphics.Color.rgb(14, 22, 28))
-                    tag = html
-                    loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
                 }
-            },
-            update = { view ->
-                if (view.tag != html) {
-                    view.tag = html
-                    view.loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
+        ) {
+            val w = size.width
+            val h = size.height
+            // Grilla urbana esquemática y río: orientación geográfica aproximada.
+            for (i in 1..7) {
+                val y = h * i / 8f
+                drawLine(Color(0xFF38515E), Offset(0f, y), Offset(w, y), strokeWidth = 2f)
+            }
+            for (i in 1..6) {
+                val x = w * i / 7f
+                drawLine(Color(0xFF38515E), Offset(x, 0f), Offset(x, h), strokeWidth = 2f)
+            }
+            drawLine(Color(0xFF1D6074), Offset(w * .78f, -10f), Offset(w * .70f, h * .22f), strokeWidth = 18f)
+            drawLine(Color(0xFF1D6074), Offset(w * .70f, h * .22f), Offset(w * .80f, h * .55f), strokeWidth = 18f)
+            drawLine(Color(0xFF1D6074), Offset(w * .80f, h * .55f), Offset(w * .66f, h + 10f), strokeWidth = 18f)
+            drawLine(Color(0xFF617D8B), Offset(w * .08f, h * .88f), Offset(w * .88f, h * .08f), strokeWidth = 2f)
+            drawLine(Color(0xFF617D8B), Offset(w * .05f, h * .65f), Offset(w * .92f, h * .32f), strokeWidth = 2f)
+            fun xy(point: GeoPoint): Offset = Offset(
+                ((point.lon + 58.70) / 0.50 * w).toFloat().coerceIn(8f, w - 8f),
+                ((-34.42 - point.lat) / 0.53 * h).toFloat().coerceIn(8f, h - 8f)
+            )
+            windows.forEach { zone ->
+                val point = zoneGeo[zone.zoneId] ?: return@forEach
+                val pos = xy(point)
+                val tint = when { zone.index >= 60 -> Color(0xFFEF4444); zone.index >= 35 -> Color(0xFFF59E0B); else -> Color(0xFF3B82F6) }
+                drawCircle(tint.copy(alpha = .24f), radius = (13 + zone.index.coerceIn(0, 100) * .25f).dp.toPx(), center = pos)
+                drawCircle(tint, radius = 4.dp.toPx(), center = pos)
+            }
+            activeSignals.forEach { signal ->
+                val point = signal.venueId?.let { venueGeo[it] } ?: zoneGeo[signal.zoneId] ?: return@forEach
+                val pos = xy(point)
+                drawCircle(Color.White, radius = 7.dp.toPx(), center = pos)
+                drawCircle(Color(0xFFA855F7), radius = 5.dp.toPx(), center = pos)
+            }
+            drawIntoCanvas { canvas ->
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.WHITE
+                    textSize = 11.dp.toPx()
+                    setShadowLayer(3f, 1f, 1f, android.graphics.Color.BLACK)
                 }
-            },
-        )
+                canvas.nativeCanvas.drawText("AMBA · OPORTUNIDADES", 10.dp.toPx(), 18.dp.toPx(), paint)
+                paint.textSize = 9.dp.toPx()
+                paint.color = android.graphics.Color.LTGRAY
+                canvas.nativeCanvas.drawText("Vista esquemática · no son calles en tiempo real", 10.dp.toPx(), 32.dp.toPx(), paint)
+                windows.forEach { zone ->
+                    val point = zoneGeo[zone.zoneId] ?: return@forEach
+                    val pos = xy(point)
+                    paint.color = android.graphics.Color.WHITE
+                    paint.textSize = 9.dp.toPx()
+                    canvas.nativeCanvas.drawText(zone.zoneName.take(16), pos.x + 5.dp.toPx(), pos.y - 5.dp.toPx(), paint)
+                }
+                paint.color = android.graphics.Color.LTGRAY
+                canvas.nativeCanvas.drawText("Río de la Plata", w * .68f, h * .15f, paint)
+            }
+        }
+        activeSignals.getOrNull(selectedSignalIndex)?.let { signal ->
+            Column(Modifier.fillMaxWidth()) {
+                Text(signal.title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "${signal.kind.label} · Confianza ${(signal.confidence * 100).toInt()}% · ${signal.volumeDetails.orEmpty().ifBlank { signal.sourceName }}",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted
+                )
+                Text("Impacto estimado: ${mapClock.format(Date(DemandRadar.impactWindow(signal).first))}–${mapClock.format(Date(DemandRadar.impactWindow(signal).second))}. No garantiza viajes.",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MapLegend("Alta", Color(0xFFEF4444))
             MapLegend("Media", Color(0xFFF59E0B))
