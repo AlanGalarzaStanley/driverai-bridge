@@ -16,7 +16,8 @@
 | Briefing de turno | Parcial en `manus/briefing-end-to-end` | Pruebas de código pendientes | Solo con el reporte heredado | No |
 | Diario de viaje observado → decisión → completado → cobro vinculado, con estimación pendiente separada en Billetera | Sí, local-first | Unitarias, lint, APK y emulador API 30 pasaron en CI (2026-11-26); CTA compacto añadido en esta rama, CI y teléfono real pendientes | Sí, registros solo en el dispositivo | No |
 | Detección automática de viaje aceptado | No | No | No | No |
-| Radar de demanda local (patrón + feriados + fixtures + manual + historial) | Sí | Unitarias; falta teléfono real | Sí | No |
+| Radar de demanda local (patrón + feriados + fixtures + manual + historial) | Sí | Unitarias; mapa WebView pendiente de teléfono real | Sí, piloto privado | No |
+| Mapa visual del Radar (OpenStreetMap + Leaflet, círculos por zona y pines de eventos) | Implementado en rama de mejora; CI pendiente | No validado en teléfono real; necesita Internet | Sí, con atribución y proveedor de teselas adecuado a la escala | Revisar políticas de proveedor y Google Play antes de distribución amplia |
 | Informe IA externo (pegar o compartir respuesta) | Sí | Unitarias + emulador (CI); falta probar con IAs reales en teléfono | Sí | No |
 | Alertas de pico (notificación/voz) | Sí | Unitarias; falta teléfono real (Android 13+ pide permiso de notificaciones) | Sí | No |
 | Resumen semanal para flota | Sí, manual (compartir) | Unitarias | Sí | No |
@@ -58,3 +59,11 @@
 - La calidad del informe varía según la IA y si tiene navegación web; sin navegación puede inventar eventos.
 - Las alertas de pico requieren el permiso de notificaciones y que la app no esté restringida por el ahorro de batería.
 - El resumen de flota es manual: no hay panel central ni sincronización. Consolidar 50 autos implica juntar los mensajes en una planilla.
+
+
+## Nueva interfaz visual del Radar
+
+- Los círculos del mapa representan el índice relativo 0–100 del motor existente; no son mediciones de demanda en tiempo real ni probabilidades de conseguir viajes.
+- Las coordenadas de barrios son aproximadas. Algunos recintos principales tienen un punto específico; las demás señales se sitúan en el centro aproximado de su zona.
+- El mapa depende de conexión a Internet, Leaflet desde CDN y teselas de OpenStreetMap. Si no carga la red, la aplicación mantiene el resto de la pantalla pero el mapa puede quedar vacío. Antes de escalar, validar las políticas y límites de teselas y evaluar un proveedor de mapas con condiciones apropiadas.
+- La selección temporal filtra señales por su ventana de impacto estimada. La exactitud de la predicción aún requiere validación con resultados reales de conductores.
