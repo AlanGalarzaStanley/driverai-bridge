@@ -207,7 +207,9 @@ try {
   const fallback=document.getElementById('fallback');
   const map=L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([-34.61,-58.43],10);
   const tiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'});
-  tiles.once('load',()=>fallback && fallback.remove());
+  // Leaflet's layer "load" event also fires after failed tile requests. Never
+  // remove the offline SVG until at least one real map tile loaded successfully.
+  tiles.once('tileload',()=>{ if (fallback) fallback.remove(); });
   tiles.addTo(map);
   $circles
   $markers
