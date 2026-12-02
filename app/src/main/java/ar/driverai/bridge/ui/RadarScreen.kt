@@ -84,7 +84,6 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     ) {
         ScreenTitle("RADAR", "Dónde y cuándo conviene estar", city.name)
 
-        PlanDelDiaSection(onOpenAi = onOpenAi)
 
         val f = forecast
         if (f == null) {
@@ -116,6 +115,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             }
 
             if (details) {
+                PlanDelDiaSection(onOpenAi = onOpenAi)
+
                 Section("Top zonas en esta franja") {
                     now.take(3).forEachIndexed { i, w -> ZoneRow(i + 1, w) }
                 }
