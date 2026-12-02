@@ -1,12 +1,12 @@
 ## Build candidata para piloto (2026-12-01)
 
-- **APK:** [driverai-debug-apk-120](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46762870765/artifacts/15547369087) (artefacto privado de GitHub; requiere acceso al repositorio).
-- **Versión:** `0.1.0-1f0c0cd`, versionCode `120`, paquete `ar.driverai.bridge`, Android mínimo 8.0 (API 26).
-- **SHA-256 del APK:** `4d18d3f2632905cfd264eeceed453b8d46f8361b229c6211b8aedca576c2ef09`.
-- **CI run 120:** compilación, unit tests, lint, contrato backend y 17 pruebas instrumentadas en emulador pasaron. Es evidencia automatizada, no sustituye una prueba de Uber en teléfono físico.
+- **APK:** [driverai-debug-apk-123](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46783273950/artifacts/15557364004) (artefacto de GitHub; requiere acceso al repositorio).
+- **Versión:** `0.1.0-f870eed`, versionCode `123`, paquete `ar.driverai.bridge`, Android mínimo 8.0 (API 26).
+- **SHA-256 del APK:** `8956e589a84a8046351d75c31eb36dd9e4fd5b61420aaeef5cec6e67a769849e`.
+- **CI run 123, intento 2:** compilación, pruebas unitarias, lint, contrato backend y 17 pruebas instrumentadas en emulador pasaron. El primer intento tuvo un timeout aislado en una prueba de tarjeta compacta; el reintento pasó. La validación automatizada no sustituye una prueba de Uber en teléfono físico.
+- **Mejora incluida:** Radar visual con mapa geográfico, zonas coloreadas según el índice relativo, selector temporal y eventos consultables. El índice no es demanda medida ni garantía de viajes; barrios aproximados y conexión requerida para cargar el mapa.
 - **Estado:** candidato para piloto controlado, no release de producción. Firma debug; una build firmada con otra clave puede requerir desinstalar la anterior y perder los datos locales.
-- **Límite de despliegue:** empezar con 1–2 conductores, consentimiento informado y ofertas observadas; no ampliar a 5–10 hasta validar lectura real, falsos positivos, batería y permisos. No compartir capturas con datos personales ni habilitar sincronización de diarios.
-
+- **Límite de despliegue:** empezar con 1–2 conductores, consentimiento informado y ofertas observadas; no ampliar a 5–10 hasta validar lectura real, falsos positivos, batería, permisos y carga del mapa. No compartir capturas con datos personales ni habilitar sincronización de diarios.
 # Piloto con flota (hasta 50 autos)
 
 **Objetivo:** probar DriverAI como MVP con conductores reales, medir si mejora el $/hora aceptado y juntar evidencia para calibrar el radar y la lectura multi-app. **Sin backend nuevo ni sincronización:** cada teléfono guarda sus datos y el conductor comparte un resumen semanal por decisión propia.
