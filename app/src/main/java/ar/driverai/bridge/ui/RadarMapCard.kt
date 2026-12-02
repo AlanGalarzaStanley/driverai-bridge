@@ -161,16 +161,57 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
         val details = htmlSafe(jsSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName }))
         "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind<br>Impacto estimado: $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
     }.joinToString("\n")
+    fun project(p: GeoPoint): Pair<Int, Int> {
+        val x = (24 + ((p.lon + 58.70) / 0.80 * 352)).toInt().coerceIn(18, 382)
+        val y = (24 + ((-34.45 - p.lat) / 0.50 * 432)).toInt().coerceIn(18, 462)
+        return x to y
+    }
+    val fallbackZones = windows.mapNotNull { w ->
+        val p = zoneGeo[w.zoneId] ?: return@mapNotNull null
+        val (x, y) = project(p)
+        val color = when { w.index >= 60 -> "#ef4444"; w.index >= 35 -> "#f59e0b"; else -> "#3b82f6" }
+        """<circle cx="$x" cy="$y" r="${12 + w.index / 9}" fill="$color" fill-opacity=".45" stroke="$color" stroke-width="2"/><circle cx="$x" cy="$y" r="4" fill="$color"/><text x="${(x + 12).coerceAtMost(370)}" y="${y + 4}" class="zone">${htmlSafe(w.zoneName)} ${w.index}</text>"""
+    }.joinToString("\n")
+    val fallbackEvents = signals.mapNotNull { s ->
+        val p = s.venueId?.let { venueGeo[it] } ?: zoneGeo[s.zoneId] ?: return@mapNotNull null
+        val (x, y) = project(p)
+        """<circle cx="$x" cy="$y" r="7" fill="#a855f7" stroke="#fff" stroke-width="2"/><text x="${(x + 10).coerceAtMost(370)}" y="${y - 9}" class="event">${htmlSafe(s.title.take(24))}</text>"""
+    }.joinToString("\n")
     return """
 <!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>html,body,#map{height:100%;width:100%;margin:0;background:#0e161c;font-family:Arial,sans-serif}.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232b;color:#f8fafc}.leaflet-control-attribution{font-size:9px}.leaflet-tooltip{background:#17232b;color:#fff;border:0}</style></head>
-<body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-const map=L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([-34.61,-58.43],10);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(map);
-$circles
-$markers
-L.control.scale({imperial:false}).addTo(map);
+<style>
+html,body,#map{height:100%;width:100%;margin:0;background:#0e161c;font-family:Arial,sans-serif;overflow:hidden}
+#fallback{position:absolute;inset:0;width:100%;height:100%;background:#111e27}
+.zone{font-size:10px;fill:#f8fafc;paint-order:stroke;stroke:#111e27;stroke-width:2px;stroke-linejoin:round}
+.event{font-size:9px;fill:#f3e8ff;paint-order:stroke;stroke:#111e27;stroke-width:2px;stroke-linejoin:round}
+.road{fill:none;stroke:#3a5361;stroke-width:2}.river{fill:none;stroke:#1d6074;stroke-width:14;opacity:.8}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232b;color:#f8fafc}.leaflet-control-attribution{font-size:9px}.leaflet-tooltip{background:#17232b;color:#fff;border:0}
+</style></head>
+<body>
+<div id="map">
+<svg id="fallback" viewBox="0 0 400 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Mapa esquemático de oportunidades de AMBA">
+<rect width="400" height="480" fill="#111e27"/>
+<path class="river" d="M310 -20 C280 60 335 110 300 175 S320 300 275 500"/>
+<path d="M18 70 L380 70 M15 125 L370 125 M18 185 L380 185 M15 245 L380 245 M15 305 L380 305 M15 365 L380 365 M15 425 L380 425 M65 15 L65 465 M130 15 L130 465 M195 15 L195 465 M260 15 L260 465 M325 15 L325 465" class="road"/>
+<path d="M30 450 L350 25 M20 350 L370 120 M35 100 L360 400" class="road" opacity=".65"/>
+<text x="18" y="24" fill="#dbeafe" font-size="14" font-weight="bold">AMBA · OPORTUNIDADES</text>
+<text x="18" y="42" fill="#94a3b8" font-size="9">Vista esquemática · sin calles en tiempo real</text>
+$fallbackZones
+$fallbackEvents
+<g fill="#cbd5e1" font-size="10"><text x="260" y="95">Río de la Plata</text><text x="20" y="468">Sur</text><text x="330" y="468">AMBA</text></g>
+</svg></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+try {
+ if (typeof L !== 'undefined') {
+  document.getElementById('fallback').remove();
+  const map=L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([-34.61,-58.43],10);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  $circles
+  $markers
+  L.control.scale({imperial:false}).addTo(map);
+ }
+} catch(e) { /* Keep the visible schematic fallback if online tiles fail. */ }
 </script></body></html>
 """.trimIndent()
 }
