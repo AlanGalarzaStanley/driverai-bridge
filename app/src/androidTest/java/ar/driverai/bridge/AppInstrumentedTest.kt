@@ -334,6 +334,8 @@ class AppInstrumentedTest {
     @Test fun radar_muestraPronosticoYFuentes() {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
+        compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
         compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
