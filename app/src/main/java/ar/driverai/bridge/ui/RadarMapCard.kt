@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
@@ -54,7 +53,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
         Text("Una vista rápida de dónde podría haber más actividad. No garantiza viajes ni ganancias.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0, 1, 2, 4).forEach { offset ->
-                val target = (index + offset).coerceAtMost((slots.size - 1).coerceAtLeast(0))
+                val target = offset.coerceAtMost((slots.size - 1).coerceAtLeast(0))
                 val start = slots.getOrNull(target)
                 FilterChip(
                     selected = target == index,
@@ -133,10 +132,10 @@ private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>)
     }.joinToString("\\n")
     val markers = signals.mapNotNull { s ->
         val p = zoneGeo[s.zoneId] ?: return@mapNotNull null
-        val title = htmlSafe(s.title)
-        val kind = htmlSafe(s.kind.label)
+        val title = htmlSafe(jsSafe(s.title))
+        val kind = htmlSafe(jsSafe(s.kind.label))
         val time = mapClock.format(Date(s.startAt))
-        val details = htmlSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName })
+        val details = htmlSafe(jsSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName }))
         "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind · $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
     }.joinToString("\\n")
     return """
