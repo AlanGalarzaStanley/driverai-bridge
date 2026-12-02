@@ -110,6 +110,75 @@ class OfferTextParserTest {
         assertNotEquals(650.0, o.fare.value)
     }
 
+    @Test fun ofertaComfortCapturada_resumenYDetalleSeparanRecogidaDeViaje() {
+        // Fixture anonimizada de la captura del conductor: se excluyeron las dos direcciones y el mapa.
+        val lines = listOf(
+            "Comfort",
+            "Exclusiva",
+            "23.913 ARS",
+            "53 min · 42.3 km · 565 ARS/km est.",
+            "5,00 (51)",
+            "+430,00 ARS incluido",
+            "A 5 min (1.1 km) de distancia",
+            "Viaje: 48 min (41.2 km)",
+            "Viaje largo (40+ min)",
+            "Aceptar",
+        )
+        val accessible = OfferTextParser.parse(lines, DataSource.ACCESSIBILITY)
+        val ocr = OfferTextParser.parse(lines, DataSource.OCR)
+
+        assertTrue("debe reconocer la oferta con el botón Aceptar", accessible.isLikelyOffer)
+        assertEquals(23_913.0, accessible.offer.fare.value!!, 0.0)
+        assertEquals(1.1, accessible.offer.pickupKm.value!!, 1e-9)
+        assertEquals(5.0, accessible.offer.pickupMin.value!!, 0.0)
+        assertEquals(41.2, accessible.offer.tripKm.value!!, 1e-9)
+        assertEquals(48.0, accessible.offer.tripMin.value!!, 0.0)
+        assertNull("no inferir el rating desde un número sin etiqueta textual", accessible.offer.passengerRating.value)
+        assertTrue("OCR y accesibilidad usan el mismo formato numérico", ocr.isLikelyOffer)
+
+        val evaluation = OfferEvaluator.evaluate(
+            accessible.offer,
+            DriverSettings(minGrossPerKm = 550.0, maxPickupKm = 1.5, maxPickupMin = 8.0),
+        )
+        assertEquals(42.3, evaluation.metrics.totalKm!!, 1e-9)
+        assertEquals(53.0, evaluation.metrics.totalMin!!, 0.0)
+        assertEquals(23_913.0 / 42.3, evaluation.metrics.grossPerKm!!, 1e-9)
+        assertEquals(Verdict.CONVIENE, evaluation.verdict)
+    }
+
+    @Test fun ofertaListaUberPriority_meInteresaNoConfundeBonosConTarifa() {
+        // Fixture anonimizada de una tarjeta elegible de la lista; no conserva mapa ni direcciones.
+        val lines = listOf(
+            "Uber Priority",
+            "7.575 ARS",
+            "29 min · 7.3 km · 1.038 ARS/km est.",
+            "4,92 (348)",
+            "+685,00 ARS incluido",
+            "+749,00 ARS incluido para inicio",
+            "A 7 min (1.1 km) de distancia",
+            "Viaje: 22 min (6.2 km)",
+            "Me interesa",
+        )
+        val accessibility = OfferTextParser.parse(lines, DataSource.ACCESSIBILITY)
+        val ocr = OfferTextParser.parse(lines, DataSource.OCR)
+
+        assertTrue("la tarjeta elegible de lista también es una oferta", accessibility.isLikelyOffer)
+        assertTrue("el mismo texto debe funcionar con OCR local", ocr.isLikelyOffer)
+        assertEquals(7_575.0, accessibility.offer.fare.value!!, 0.0)
+        assertEquals("no sumar bonos ni el ARS/km estimado a la tarifa", 7_575.0, ocr.offer.fare.value!!, 0.0)
+        assertEquals(1.1, accessibility.offer.pickupKm.value!!, 1e-9)
+        assertEquals(7.0, accessibility.offer.pickupMin.value!!, 0.0)
+        assertEquals(6.2, accessibility.offer.tripKm.value!!, 1e-9)
+        assertEquals(22.0, accessibility.offer.tripMin.value!!, 0.0)
+        assertEquals("Uber Priority", accessibility.offer.product)
+        assertNull("un rating con estrella pero sin etiqueta no se clasifica", accessibility.offer.passengerRating.value)
+
+        val evaluation = OfferEvaluator.evaluate(accessibility.offer, DriverSettings())
+        assertEquals(7.3, evaluation.metrics.totalKm!!, 1e-9)
+        assertEquals(29.0, evaluation.metrics.totalMin!!, 0.0)
+        assertEquals(7_575.0 / 7.3, evaluation.metrics.grossPerKm!!, 1e-9)
+    }
+
     @Test fun ofertaClara_ingles_millas() {
         val o = p("UberX", "$12", "5 mins (1.6 mi) away", "12 mins (5.1 mi) trip").offer
         assertEquals(1.6 * 1.609344, o.pickupKm.value!!, 1e-6)
@@ -210,5 +279,14 @@ class OfferTextParserTest {
         assertEquals(13_358.0, r.offer.fare.value!!, 0.0)
         assertEquals(9.3, r.offer.tripKm.value!!, 1e-9)
         assertEquals(18.0, r.offer.tripMin.value!!, 0.0)
+    }
+
+    @Test fun ofertasDeOtrasApps_palabrasDeContexto() {
+        val indrive = p("inDrive", "Ofrecé tu tarifa", "$ 6.500", "A 4 min (1,8 km)", "Viaje: 22 min (9,3 km)")
+        assertTrue(indrive.isLikelyOffer)
+        assertEquals(6_500.0, indrive.offer.fare.value!!, 0.0)
+        val didi = p("DiDi Express", "Nuevo pedido", "$ 7.200", "A 5 min (2,0 km)", "Viaje: 25 min (10,0 km)")
+        assertTrue(didi.isLikelyOffer)
+        assertEquals("DiDi Express", didi.offer.product)
     }
 }

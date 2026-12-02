@@ -12,15 +12,18 @@ import ar.driverai.bridge.copilot.ExternalBriefingPrompt
 import ar.driverai.bridge.copilot.Intent
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.data.HistoryRepository
+import ar.driverai.bridge.data.JournalResult
 import ar.driverai.bridge.data.MaintenanceRecord
 import ar.driverai.bridge.data.MoneyCategory
 import ar.driverai.bridge.data.MoneyAmountParser
 import ar.driverai.bridge.data.MoneyKind
 import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.PendingTripEstimateSummary
 import ar.driverai.bridge.data.OdometerEntry
 import ar.driverai.bridge.data.OdometerSaveResult
 import ar.driverai.bridge.data.SettingsRepository
 import ar.driverai.bridge.data.ShiftCalculator
+import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.data.VehicleRecordsRepository
 import ar.driverai.bridge.engine.*
 import kotlinx.coroutines.CoroutineScope
@@ -73,16 +76,134 @@ class DataAndCopilotTest {
         repo.clear(); assertTrue(repo.entries.first().isEmpty())
     }
 
-    @Test fun historial_migraIdsUnicosAunqueCompartaTimestamp() {
-        val legacy = HistoryRepository.encode(
-            listOf(
-                HistoryEntry(1L, "CONVIENE", 1000.0, 1.0, 10.0, 1000.0, 6000.0, DataSource.MANUAL),
-                HistoryEntry(1L, "REVISAR", 900.0, 1.0, 10.0, 900.0, 5400.0, DataSource.MANUAL),
-            ),
+    @Test fun historial_aceptacionDevuelveResultadoYRechazaDobleConfirmacion() = runBlocking {
+        val repo = HistoryRepository(store("h-acceptance-result"))
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(1.0), Reading.manual(3.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
         )
+        repo.add(evaluation, 1L, DataSource.MANUAL, id = "acceptance-result")
+
+        assertEquals(JournalResult.UPDATED, repo.markTaken("acceptance-result", at = 2L))
+        assertEquals(JournalResult.INVALID_TRANSITION, repo.markTaken("acceptance-result", at = 3L))
+        assertEquals(JournalResult.NOT_FOUND, repo.markTaken("missing", at = 4L))
+        assertEquals(TripStatus.ACCEPTED, repo.entries.first().single().tripStatus)
+    }
+
+    @Test fun historial_conservaViajesPendientesMasAntiguosAlSuperarElLimite() = runBlocking {
+        val sharedStore = store("h-pending-retention")
+        val repo = HistoryRepository(sharedStore)
+        val wallet = MoneyLedgerRepository(sharedStore)
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(1.0), Reading.manual(3.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        repo.add(evaluation, 1L, DataSource.MANUAL, id = "old-pending")
+        assertEquals(JournalResult.UPDATED, repo.markTaken("old-pending", at = 2L))
+        repeat(HistoryRepository.MAX + 5) { index ->
+            repo.add(evaluation, 10L + index, DataSource.MANUAL, id = "new-observed-$index")
+        }
+
+        val entries = repo.entries.first()
+        assertEquals(HistoryRepository.MAX, entries.size)
+        assertTrue("una aceptación sin cobro no debe desaparecer", entries.any { it.id == "old-pending" })
+        assertEquals(1, PendingTripEstimateSummary.from(entries).tripCount)
+        assertEquals(8000.0, PendingTripEstimateSummary.from(entries).offeredFareArs, 0.0)
+        assertTrue("una estimación no crea ingreso real", wallet.entries.first().isEmpty())
+    }
+
+    @Test fun historial_migraIdsUnicosAunqueCompartaTimestamp() {
+        val legacy = """[
+            {"at":1,"verdict":"CONVIENE","fare":1000.0,"totalKm":1.0,"totalMin":10.0,"grossPerKm":1000.0,"grossPerHour":6000.0,"source":"MANUAL","taken":true},
+            {"at":1,"verdict":"REVISAR","fare":900.0,"totalKm":1.0,"totalMin":10.0,"grossPerKm":900.0,"grossPerHour":5400.0,"source":"MANUAL","taken":false}
+        ]"""
         val migrated = HistoryRepository.decode(legacy)
         assertEquals(2, migrated.map { it.id }.toSet().size)
+        assertEquals(TripStatus.ACCEPTED, migrated.first().tripStatus)
+        assertEquals(TripStatus.OBSERVED, migrated.last().tripStatus)
         assertEquals(migrated, HistoryRepository.decode(HistoryRepository.encode(migrated)))
+    }
+
+    @Test fun diarioViaje_separaOfertaDecisionFinalizacionYCobroYActualizaBilleteraUnaSolaVez() = runBlocking {
+        val sharedStore = store("trip-journal")
+        val historyRepo = HistoryRepository(sharedStore)
+        val walletRepo = MoneyLedgerRepository(sharedStore)
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        historyRepo.add(evaluation, 100L, DataSource.MANUAL, id = "offer-1")
+
+        assertEquals(TripStatus.OBSERVED, historyRepo.entries.first().single().tripStatus)
+        assertEquals(JournalResult.UPDATED, historyRepo.recordOfferDecision("offer-1", accepted = false, at = 110L))
+        assertEquals(JournalResult.INVALID_TRANSITION, historyRepo.completeTrip("offer-1", null, null, at = 120L))
+        assertEquals(JournalResult.UPDATED, historyRepo.restoreObserved("offer-1", at = 130L))
+        assertEquals(JournalResult.UPDATED, historyRepo.recordOfferDecision("offer-1", accepted = true, at = 140L))
+        assertEquals(JournalResult.UPDATED, historyRepo.restoreObserved("offer-1", at = 145L))
+        assertEquals(TripStatus.OBSERVED, historyRepo.entries.first().single().tripStatus)
+        assertEquals(JournalResult.UPDATED, historyRepo.recordOfferDecision("offer-1", accepted = true, at = 146L))
+        assertTrue("aceptar no crea un ingreso real", walletRepo.entries.first().isEmpty())
+        val acceptedEstimate = PendingTripEstimateSummary.from(historyRepo.entries.first())
+        assertEquals(1, acceptedEstimate.tripCount)
+        assertEquals(8000.0, acceptedEstimate.offeredFareArs, 0.0)
+        assertEquals(JournalResult.UPDATED, historyRepo.completeTrip("offer-1", actualDistanceKm = 9.4, actualDurationMin = 31.0, at = 150L))
+        assertEquals(1, PendingTripEstimateSummary.from(historyRepo.entries.first()).tripCount)
+        assertEquals(JournalResult.INVALID_AMOUNT, historyRepo.recordTripPayment("offer-1", 0.001, at = 160L))
+        assertEquals(JournalResult.UPDATED, historyRepo.recordTripPayment("offer-1", 7500.0, at = 170L))
+        assertEquals(0, PendingTripEstimateSummary.from(historyRepo.entries.first()).tripCount)
+        val firstPayment = walletRepo.entries.first().single()
+        assertEquals("offer-1", firstPayment.tripHistoryId)
+        assertEquals(MoneyCategory.TRIP_INCOME, firstPayment.category)
+        assertFalse(walletRepo.delete(firstPayment.id))
+        assertEquals(1, walletRepo.entries.first().size)
+        assertEquals(TripStatus.PAID, historyRepo.entries.first().single().tripStatus)
+        assertEquals(7500.0, historyRepo.entries.first().single().actualIncomeArs!!, 0.0)
+
+        assertEquals(JournalResult.UPDATED, historyRepo.recordTripPayment("offer-1", 7600.0, at = 180L))
+        assertEquals(1, walletRepo.entries.first().size)
+        assertEquals(7600.0, walletRepo.entries.first().single().amountArs, 0.0)
+        val shift = ShiftCalculator.compute(historyRepo.entries.first(), shiftStart = 0L, now = 3_600_000L)
+        assertEquals(1, shift.trips)
+        assertEquals(1, shift.paidTrips)
+        assertEquals(8000.0, shift.grossFare, 0.0)
+        assertEquals(7600.0, shift.actualIncome, 0.0)
+        assertEquals(7600.0, shift.actualIncomePerHour!!, 0.0)
+
+        assertEquals(JournalResult.UPDATED, historyRepo.removeTripPayment("offer-1", at = 190L))
+        assertEquals(TripStatus.COMPLETED, historyRepo.entries.first().single().tripStatus)
+        assertTrue(walletRepo.entries.first().isEmpty())
+
+        assertEquals(JournalResult.UPDATED, historyRepo.recordTripPayment("offer-1", 7600.0, at = 200L))
+        historyRepo.clear()
+        assertTrue(historyRepo.entries.first().isEmpty())
+        assertEquals(1, walletRepo.entries.first().size)
+        assertNull(walletRepo.entries.first().single().tripHistoryId)
+    }
+
+    @Test fun diario_alExpulsarUnaOfertaPagadaConservaElIngresoYLoDesvincula() = runBlocking {
+        val sharedStore = store("trip-journal-overflow")
+        val historyRepo = HistoryRepository(sharedStore)
+        val walletRepo = MoneyLedgerRepository(sharedStore)
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        historyRepo.add(evaluation, 1L, DataSource.MANUAL, id = "old-paid-offer")
+        historyRepo.recordOfferDecision("old-paid-offer", accepted = true, at = 2L)
+        historyRepo.completeTrip("old-paid-offer", actualDistanceKm = null, actualDurationMin = null, at = 3L)
+        historyRepo.recordTripPayment("old-paid-offer", 7600.0, at = 4L)
+        val paymentId = walletRepo.entries.first().single().id
+
+        repeat(HistoryRepository.MAX) { index ->
+            historyRepo.add(evaluation, 10L + index, DataSource.MANUAL, id = "new-offer-$index")
+        }
+
+        assertFalse(historyRepo.entries.first().any { it.id == "old-paid-offer" })
+        val retainedPayment = walletRepo.entries.first().single { it.id == paymentId }
+        assertEquals(7600.0, retainedPayment.amountArs, 0.0)
+        assertNull(retainedPayment.tripHistoryId)
+        assertTrue(walletRepo.delete(paymentId))
+        assertTrue(walletRepo.entries.first().isEmpty())
     }
 
     @Test fun turno_brutoPorHora() {
@@ -103,7 +224,25 @@ class DataAndCopilotTest {
         assertTrue(answer, answer.contains("No confirma cobros"))
     }
 
+    @Test fun copiloto_distingueCobrosRealesVinculadosDeTarifasYGananciaNeta() {
+        val paid = HistoryEntry(
+            3_600_000, "CONVIENE", 8000.0, 10.0, 25.0, 800.0, 19200.0,
+            DataSource.ACCESSIBILITY,
+            taken = true,
+            id = "paid-trip",
+            tripStatus = TripStatus.PAID,
+            actualIncomeArs = 7600.0,
+        )
+        val shift = ShiftCalculator.compute(listOf(paid), shiftStart = 0L, now = 2 * 3_600_000L)
+        val answer = CopilotEngine.answer("¿Cuánto hago por hora?", ctx().copy(shift = shift))
+        assertTrue(answer, answer.contains("tarifas"))
+        assertTrue(answer, answer.contains("Cobros vinculados: 1 viajes, \$7.600"))
+        assertTrue(answer, answer.contains("No es ganancia neta"))
+    }
+
     @Test fun billetera_persisteYResumePorDiaLocal() = runBlocking {
+        val legacyMoney = """[{"id":"old-entry","at":1,"kind":"INCOME","amountArs":2.0,"category":"TRIP_INCOME"}]"""
+        assertNull(MoneyLedgerRepository.decode(legacyMoney).single().tripHistoryId)
         val repo = MoneyLedgerRepository(store("money"))
         val zone = ZoneId.of("America/Argentina/Buenos_Aires")
         val day = LocalDate.of(2026, 11, 21)
@@ -175,6 +314,8 @@ class DataAndCopilotTest {
         assertEquals(Intent.POR_HORA, CopilotEngine.intentOf("¿Cuánto estoy haciendo por hora?"))
         assertEquals(Intent.DONDE_ESPERAR, CopilotEngine.intentOf("¿Dónde me conviene esperar ahora?"))
         assertEquals(Intent.EVENTOS, CopilotEngine.intentOf("¿Qué eventos pueden generar demanda esta noche?"))
+        assertEquals(Intent.PAROS, CopilotEngine.intentOf("¿Hay paro de colectivos?"))
+        assertEquals(Intent.MEJOR_HORA, CopilotEngine.intentOf("¿Cuál es mi mejor hora?"))
         assertEquals(Intent.CERCA_CASA, CopilotEngine.intentOf("¿Qué zona me queda mejor para terminar cerca de casa?"))
         assertEquals(Intent.DESCONOCIDA, CopilotEngine.intentOf("hola"))
     }
@@ -256,5 +397,22 @@ class DataAndCopilotTest {
         val answer = CopilotEngine.answer("¿por qué?", ctx(evaluation))
         assertTrue(answer, answer.contains("Bruto por km"))
         assertFalse(answer, answer.contains("4,9/5"))
+    }
+
+    @Test fun copiloto_usaElRadarLocalAntesQueElServidor() {
+        val now = java.time.LocalDateTime.of(2026, 11, 25, 22, 40).atZone(java.time.ZoneId.of("America/Argentina/Buenos_Aires")).toInstant().toEpochMilli()
+        val partido = ar.driverai.bridge.intel.DemandSignal(
+            "p1", ar.driverai.bridge.intel.SignalKind.EVENTO_DEPORTIVO, ar.driverai.bridge.intel.SignalOrigin.API_PUBLICA,
+            "Boca vs Independiente Rivadavia", "la_boca", now - 100 * 60_000L, null, 0.67, 0.75, "TheSportsDB", null, now,
+        )
+        val radar = ar.driverai.bridge.intel.DemandRadar.forecast(ar.driverai.bridge.intel.Cities.AMBA, listOf(partido), now)
+        val c = ctx().copy(radar = radar, now = now)
+        val d = CopilotEngine.answer("¿dónde espero?", c)
+        assertTrue(d, d.startsWith("Radar local: La Boca"))
+        val ev = CopilotEngine.answer("eventos esta noche", c)
+        assertTrue(ev, ev.contains("Boca vs Independiente Rivadavia"))
+        assertTrue(CopilotEngine.answer("¿hay paro?", c).contains("No tengo paros"))
+        val mh = CopilotEngine.answer("¿cuál es mi mejor hora?", c.copy(bestHours = listOf(Triple(8, 25000.0, 12))))
+        assertTrue(mh, mh.contains("08 h") && mh.contains("12 ofertas"))
     }
 }

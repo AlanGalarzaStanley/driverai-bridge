@@ -2,6 +2,8 @@ package ar.driverai.bridge
 
 import android.content.Intent
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +19,9 @@ import androidx.test.uiautomator.Until
 import ar.driverai.bridge.capture.DriverAccessibilityService
 import ar.driverai.bridge.engine.DataSource
 import ar.driverai.bridge.engine.DriverSettings
+import ar.driverai.bridge.engine.OfferData
+import ar.driverai.bridge.engine.OfferEvaluator
+import ar.driverai.bridge.engine.Reading
 import ar.driverai.bridge.engine.Verdict
 import ar.driverai.bridge.ui.MainActivity
 import ar.driverai.bridge.ui.SimulatorActivity
@@ -44,8 +49,9 @@ class AppInstrumentedTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before fun setUp(): Unit = runBlocking {
-        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, dailyTargetArs = null) }
+        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, dailyTargetArs = null, onboardingDismissed = true, peakAlerts = false) }
         DriverAiApp.graph.overlay.hideAll()
+        DriverAiApp.graph.historyRepo.clear()
         DriverAiApp.graph.walletRepo.clear()
         DriverAiApp.graph.vehicleRepo.clearAll()
     }
@@ -60,24 +66,41 @@ class AppInstrumentedTest {
         return cond()
     }
 
-    @Test fun inicioAbre() {
+    @Test fun inicioAbre_simpleYEnfocado() {
         compose.onNodeWithTag("status").assertExists()
-        compose.onNodeWithTag("tab_evaluar").assertExists()
         compose.onNodeWithTag("tab_billetera").assertExists()
-        compose.onNodeWithTag("tab_vehiculo").assertExists()
-        compose.onNodeWithTag("home_wallet").assertExists()
-        compose.onNodeWithTag("home_vehicle").assertExists()
-        compose.onNodeWithText("Briefing del turno").assertExists()
-        compose.onNodeWithText("Todavía no hay una consulta guardada. Al iniciar el turno podés consultar el contexto disponible.").assertExists()
+        compose.onNodeWithTag("tab_radar").assertExists()
+        assertTrue("4 pestañas, sin Oferta", compose.onAllNodesWithTag("tab_evaluar").fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithTag("home_radar").assertExists()
+        compose.onNodeWithTag("home_ai").assertExists()
+        compose.onNodeWithTag("home_wallet").performScrollTo().assertExists()
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo().assertExists()
+        // El contexto heredado del servidor ya no está en Inicio: vive en los detalles del Radar.
+        assertTrue(compose.onAllNodesWithText("Briefing del turno").fetchSemanticsNodes().isEmpty())
+        shot("inicio")
+    }
+
+    @Test fun primerosPasos_seMuestranYSeOcultan() {
+        runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, peakAlerts = false) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("home_first_steps").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("step_thresholds").performClick()
+        compose.onNodeWithTag("qs_price").performTextInput("1500")
+        compose.onNodeWithTag("qs_consumption").performTextInput("8")
+        compose.onNodeWithTag("qs_perhour").performTextInput("12000")
+        compose.onNodeWithTag("qs_save").performClick()
+        assertTrue(waitFor(3000) { DriverAiApp.graph.settings.value.minGrossPerKm == 360.0 })
+        assertEquals(12000.0, DriverAiApp.graph.settings.value.minGrossPerHour!!, 0.0)
+        compose.onNodeWithTag("first_steps_hide").performScrollTo().performClick()
+        assertTrue(waitFor(3000) { DriverAiApp.graph.settings.value.onboardingDismissed })
     }
 
     @Test fun evaluacionManual_conviene() {
-        compose.onNodeWithTag("tab_evaluar").performClick()
-        compose.onNodeWithTag("in_fare").performTextInput("8000")
-        compose.onNodeWithTag("in_pkm").performTextInput("2")
-        compose.onNodeWithTag("in_pmin").performTextInput("5")
-        compose.onNodeWithTag("in_tkm").performTextInput("8")
-        compose.onNodeWithTag("in_tmin").performTextInput("20")
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("in_fare").performTextReplacement("8000")
+        compose.onNodeWithTag("in_pkm").performTextReplacement("2")
+        compose.onNodeWithTag("in_pmin").performTextReplacement("5")
+        compose.onNodeWithTag("in_tkm").performTextReplacement("8")
+        compose.onNodeWithTag("in_tmin").performTextReplacement("20")
         compose.onNodeWithTag("btn_evaluate").performScrollTo().performClick()
         compose.onNodeWithTag("verdict").performScrollTo().assertTextContains("CONVIENE")
         compose.onNodeWithTag("metrics_gross").assertTextContains("$800", substring = true)
@@ -94,7 +117,7 @@ class AppInstrumentedTest {
         assertTrue(waitFor(3000) { DriverAiApp.graph.settings.value.minGrossPerHour == 15000.0 })
     }
 
-    @Test fun objetivoDiario_yCopilotoConPromptExterno() {
+    @Test fun objetivoDiario_yCopilotoAbreDatosConIA() {
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
         compose.onNodeWithTag("set_daily_target").performScrollTo().performTextInput("15000")
@@ -104,25 +127,20 @@ class AppInstrumentedTest {
 
         compose.onNodeWithTag("tab_inicio").performClick()
         compose.onNodeWithTag("home_daily_income").assertExists()
-        compose.onNodeWithText("Meta \$15.000 · 0 %").assertExists()
+        compose.onNodeWithText("Meta \$15.000 · 0 %").performScrollTo().assertExists()
         compose.onNodeWithTag("home_open_copilot").performScrollTo().performClick()
         compose.onNodeWithText("Respuestas locales por reglas").assertExists()
         compose.onNodeWithTag("external_report").performClick()
-        compose.onNodeWithText("DriverAI no hizo la búsqueda. Copiá este pedido y pegalo en una IA externa con navegación.").assertExists()
-        compose.onNodeWithTag("copy_external_prompt").performClick()
-        compose.onNodeWithText("Copiado").assertExists()
-        val clipboard = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        val copiedPrompt = clipboard.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-        assertTrue("El prompt copiado conserva la meta diaria", copiedPrompt.contains("Objetivo de ingresos registrado"))
-        compose.onNodeWithText("Volver al chat").performClick()
-        compose.onNodeWithTag("copilot_back").performClick()
+        compose.onNodeWithTag("ai_copy").assertExists()
+        compose.onNodeWithTag("ai_back").performClick()
         compose.onNodeWithTag("status").assertExists()
     }
 
     @Test fun ajustes_rechazanUmbralRatingNoFinito() {
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
-        compose.onNodeWithTag("set_min_passenger_rating").performTextInput("NaN")
+        compose.onNodeWithTag("settings_advanced").performScrollTo().performClick()
+        compose.onNodeWithTag("set_min_passenger_rating").performScrollTo().performTextInput("NaN")
         compose.onNodeWithTag("btn_save").performScrollTo().performClick()
 
         compose.onNodeWithTag("settings_msg").assertTextContains("Valores inválidos", substring = true)
@@ -139,6 +157,44 @@ class AppInstrumentedTest {
         shot("tarjeta-demo")
         close.click()
         assertTrue("tarjeta cerrada", waitFor(3000) { !DriverAiApp.graph.overlay.isCardVisible })
+    }
+
+    @Test fun tarjetaCompacta_confirmaAceptacionYActualizaEstimacionSinCrearIngreso() = runBlocking {
+        val tripId = "compact-overlay-acceptance"
+        val at = System.currentTimeMillis()
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        DriverAiApp.graph.historyRepo.add(evaluation, at, DataSource.MANUAL, id = tripId)
+        val record = ar.driverai.bridge.capture.EvalRecord(evaluation, at, DataSource.MANUAL, emptyList(), historyId = tripId)
+        DriverAiApp.graph.overlay.showEvaluation(record, compact = true)
+        assertTrue("tarjeta compacta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
+
+        val accept = device.wait(
+            Until.findObject(By.desc("Confirmar que acepté este viaje. Se agregará como estimación pendiente en Billetera, no como ingreso real.")),
+            5000,
+        )
+        assertNotNull("CTA de aceptación accesible en modo compacto", accept)
+        accept.click()
+
+        val accepted = kotlinx.coroutines.withTimeout(5_000L) {
+            DriverAiApp.graph.historyRepo.entries.first { entries ->
+                entries.any { it.id == tripId && it.tripStatus == ar.driverai.bridge.data.TripStatus.ACCEPTED }
+            }.single { it.id == tripId }
+        }
+        assertEquals(ar.driverai.bridge.data.TripStatus.ACCEPTED, accepted.tripStatus)
+        val pending = ar.driverai.bridge.data.PendingTripEstimateSummary.from(DriverAiApp.graph.historyRepo.entries.first())
+        assertEquals(1, pending.tripCount)
+        assertEquals(8000.0, pending.offeredFareArs, 0.0)
+        assertTrue("aceptar no crea movimiento de ingreso", DriverAiApp.graph.walletRepo.entries.first().isEmpty())
+        assertNotNull("la tarjeta confirma el resultado guardado", device.wait(Until.findObject(By.textContains("Aceptación guardada.")), 3000))
+
+        compose.onNodeWithTag("tab_billetera").performClick()
+        compose.onNodeWithTag("wallet_pending_trip_estimate").assertExists()
+        compose.onNodeWithTag("wallet_pending_trip_amount").assertExists()
+        compose.onNodeWithText("Aceptado · falta completar el viaje", substring = true).assertExists()
+        assertTrue("estimación separada del balance", DriverAiApp.graph.walletRepo.entries.first().isEmpty())
     }
 
     @Test fun accesibilidad_simulador_extremoAExtremo() {
@@ -162,6 +218,10 @@ class AppInstrumentedTest {
         assertEquals(Verdict.CONVIENE, rec.evaluation.verdict) // 8540 / 10,5 km = 813/km ≥ 500
         assertTrue("tarjeta visible sobre la app", waitFor(5000) { DriverAiApp.graph.overlay.isCardVisible })
         assertNotNull(device.wait(Until.findObject(By.desc("Tarjeta DriverAI")), 3000))
+        val cardSummary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
+        assertTrue("veredicto destacado en resumen", cardSummary.contains("CONVIENE"))
+        assertTrue("métrica económica visible", cardSummary.contains("BRUTO / KM"))
+        assertTrue("distancia de recogida visible", cardSummary.contains("HASTA PASAJERO"))
         shot("simulador-tarjeta")
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
@@ -190,8 +250,127 @@ class AppInstrumentedTest {
         assertEquals(2500.0, summary.expensesArs, 0.0)
     }
 
+    @Test fun historial_completaViajeYRegistraCobroVinculadoEnBilletera() = runBlocking {
+        val tripId = "instrumented-trip-lifecycle"
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        DriverAiApp.graph.historyRepo.add(evaluation, System.currentTimeMillis(), DataSource.MANUAL, id = tripId)
+
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tab_historial").performClick()
+        compose.onNodeWithText("La acepté").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Viaje completado").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Corregir estado").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("La acepté").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("La acepté").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Viaje completado").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("tab_billetera").performClick()
+        compose.onNodeWithTag("wallet_pending_trip_estimate").assertExists()
+        compose.onNodeWithTag("wallet_pending_trip_amount").assertExists()
+        assertTrue("aceptar no crea un movimiento de dinero", DriverAiApp.graph.walletRepo.entries.first().isEmpty())
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tab_historial").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Viaje completado").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Viaje completado").performScrollTo().performClick()
+        compose.onNodeWithTag("trip_actual_km").performTextInput("9,4")
+        compose.onNodeWithTag("trip_actual_minutes").performTextInput("31")
+        compose.onNodeWithTag("trip_save_completed").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Registrar cobro real").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Registrar cobro real").performScrollTo().performClick()
+        compose.onNodeWithTag("trip_actual_income").performTextInput("7.600,50")
+        compose.onNodeWithTag("trip_save_income").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Ingreso cobrado y vinculado:", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        val recordedTrip = DriverAiApp.graph.historyRepo.entries.first().single { it.id == tripId }
+        val walletEntry = DriverAiApp.graph.walletRepo.entries.first().single()
+        assertEquals(ar.driverai.bridge.data.TripStatus.PAID, recordedTrip.tripStatus)
+        assertEquals(9.4, recordedTrip.actualDistanceKm!!, 1e-9)
+        assertEquals(31.0, recordedTrip.actualDurationMin!!, 0.0)
+        assertEquals(7600.5, recordedTrip.actualIncomeArs!!, 1e-9)
+        assertEquals(tripId, walletEntry.tripHistoryId)
+        assertEquals(7600.5, walletEntry.amountArs, 1e-9)
+
+        compose.onNodeWithTag("tab_billetera").performClick()
+        compose.onNodeWithText("Vinculado al diario. Corregilo desde Actividad de ofertas.").performScrollTo().assertExists()
+        assertTrue("un cobro vinculado no se borra desde Billetera", compose.onAllNodesWithText("Borrar").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun historial_borrarRequiereConfirmacionYPermiteCancelar() = runBlocking {
+        val tripId = "history-delete-confirmation"
+        val evaluation = OfferEvaluator.evaluate(
+            OfferData(Reading.manual(8000.0), Reading.manual(2.0), Reading.manual(5.0), Reading.manual(8.0), Reading.manual(20.0)),
+            DriverSettings(minFare = 1.0),
+        )
+        DriverAiApp.graph.historyRepo.add(evaluation, System.currentTimeMillis(), DataSource.MANUAL, id = tripId)
+
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tab_historial").performClick()
+        compose.onNodeWithText("Borrar historial de ofertas").performClick()
+        compose.onNodeWithText("¿Borrar todo el historial?").assertExists()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals("cancelar conserva el historial", 1, DriverAiApp.graph.historyRepo.entries.first().size)
+
+        compose.onNodeWithText("Borrar historial de ofertas").performClick()
+        compose.onNodeWithText("Borrar historial", substring = false).performClick()
+        assertTrue("el historial se borra solo tras confirmar", waitFor(5_000) {
+            runBlocking { DriverAiApp.graph.historyRepo.entries.first().isEmpty() }
+        })
+    }
+
+    @Test fun radar_muestraPronosticoYFuentes() {
+        compose.onNodeWithTag("tab_radar").performClick()
+        assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
+        compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_details").performScrollTo().performClick()
+        compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
+        compose.onNodeWithText("Briefing del turno").performScrollTo().assertExists()
+    }
+
+    @Test fun informeIA_pegarRevisarYCargarAlRadar() = runBlocking {
+        DriverAiApp.graph.intelRepo.clearAi()
+        val start = java.time.ZonedDateTime.now(java.time.ZoneId.of("America/Argentina/Buenos_Aires")).plusHours(2).withSecond(0).withNano(0)
+        val answer = "```json\n{\"ciudad\":\"amba\",\"senales\":[{\"tipo\":\"partido\",\"titulo\":\"River vs Boca\",\"lugar\":\"Monumental\",\"zona\":\"nunez\",\"inicio\":\"$start\",\"intensidad\":\"alta\",\"confianza\":\"alta\",\"fuente\":\"AFA\",\"url\":\"https://www.afa.com.ar\"}],\"resumen\":\"Superclásico\"}\n```"
+        compose.onNodeWithTag("home_ai").performScrollTo().performClick()
+        compose.onNodeWithTag("ai_guide").assertExists()
+        compose.onNodeWithTag("ai_copy").performClick()
+        compose.onNodeWithText("Copiado").assertExists()
+        compose.onNodeWithTag("ai_answer").performScrollTo().performTextInput(answer)
+        compose.onNodeWithTag("ai_check").performScrollTo().performClick()
+        compose.onNodeWithTag("ai_import").performScrollTo().performClick()
+        compose.onNodeWithText("INFORME CARGADO").assertExists()
+        assertTrue(waitFor(3000) { DriverAiApp.graph.radar.cache.value.aiSignals.size == 1 })
+        assertEquals(ar.driverai.bridge.intel.SignalOrigin.IA_EXTERNA, DriverAiApp.graph.radar.cache.value.aiSignals.single().origin)
+        shot("informe-ia")
+        DriverAiApp.graph.intelRepo.clearAi()
+    }
+
+    @Test fun compartirTextoDesdeOtraApp_abreInformeIA() {
+        compose.activityRule.scenario.onActivity { a ->
+            a.startActivity(Intent(Intent.ACTION_SEND).setClass(a, MainActivity::class.java).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "sin json"))
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("ai_error").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("ai_back").performClick()
+    }
+
     @Test fun vehiculo_guardaKilometrosYRecordatorio() {
-        compose.onNodeWithTag("tab_vehiculo").performClick()
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tab_vehiculo").performScrollTo().performClick()
         compose.onNodeWithTag("odo_start").performTextReplacement("1000")
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
