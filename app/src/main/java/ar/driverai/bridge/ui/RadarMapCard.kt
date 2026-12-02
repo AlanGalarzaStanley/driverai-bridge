@@ -76,10 +76,16 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
                     }
                     setBackgroundColor(android.graphics.Color.rgb(14, 22, 28))
+                    tag = html
                     loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
                 }
             },
-            update = { it.loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null) },
+            update = { view ->
+                if (view.tag != html) {
+                    view.tag = html
+                    view.loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
+                }
+            },
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MapLegend("Alta", Color(0xFFEF4444))
