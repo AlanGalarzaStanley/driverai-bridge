@@ -336,7 +336,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
         compose.onNodeWithText("Mapa de oportunidades").assertExists()
-        compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
         shot("radar-mapa-visible")
         // Detecta el fallo anterior: el WebView podía estar vacío aunque el título y los controles existieran.
         val radarCapture = BitmapFactory.decodeFile(java.io.File(ctx.filesDir, "radar-mapa-visible.png").absolutePath)
@@ -350,10 +350,10 @@ class AppInstrumentedTest {
         for (y in top until bottom) {
             for (x in left until right) {
                 val pixel = radarCapture.getPixel(x, y)
-                // Fondo vacío del WebView: RGB(14,22,28). Un mapa debe introducir píxeles distintos.
-                if (kotlin.math.abs(android.graphics.Color.red(pixel) - 14) > 3 ||
-                    kotlin.math.abs(android.graphics.Color.green(pixel) - 22) > 3 ||
-                    kotlin.math.abs(android.graphics.Color.blue(pixel) - 28) > 3) {
+                // Cuenta contenido dibujado (calles, río, zonas), no el fondo plano del mapa.
+                if (android.graphics.Color.red(pixel) > 35 ||
+                    android.graphics.Color.green(pixel) > 45 ||
+                    android.graphics.Color.blue(pixel) > 50) {
                     renderedPixels++
                 }
             }
