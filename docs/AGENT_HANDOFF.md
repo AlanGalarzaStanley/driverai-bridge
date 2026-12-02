@@ -1,3 +1,13 @@
+## Estado posterior a la integración del Radar visual — 2026-12-01
+
+- PR #13 «Radar visual: mapa de calor y eventos por horario» se integró por squash en `feature/v2-necesaria`: commit `c0878abd85ef7b5372f76ecc40c95519877b83f1`. No se modificó `main`.
+- CI run [123](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46783273950), intento 2: compilación, pruebas unitarias, lint, contrato backend y emulador pasaron. Instrumentación: `OK (17 tests)`. El primer intento tuvo un timeout aislado en una prueba de tarjeta compacta no relacionada con el mapa; el reintento pasó.
+- APK debug generado desde la candidata de integración: versión `0.1.0-f870eed`, versionCode 123, 46,454,768 bytes; SHA-256 `8956e589a84a8046351d75c31eb36dd9e4fd5b61420aaeef5cec6e67a769849e`. Artefacto [driverai-debug-apk-123](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46783273950/artifacts/15557364004).
+- El Radar ahora usa mapa OpenStreetMap/Leaflet con zonas coloreadas por índice relativo, selector de tiempo y marcadores de eventos. El índice sigue siendo una estimación heurística, no demanda medida. La ubicación de barrios es aproximada y el mapa requiere Internet.
+- Pendiente obligatorio antes de ampliar el piloto: prueba física en un Android real con Uber, validando permisos, lectura, tarjeta flotante, batería y que el mapa cargue con conexión real. El APK es de depuración, no un release de producción.
+
+---
+
 ## Cambio en curso — Radar visual con mapa (2026-12-01)
 
 - Rama: `feature/radar-map-ux`, basada en `feature/v2-necesaria`; todavía no fusionada ni validada por CI.
