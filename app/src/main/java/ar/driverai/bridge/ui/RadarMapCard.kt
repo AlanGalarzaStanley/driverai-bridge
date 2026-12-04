@@ -49,7 +49,8 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
         val (from, to) = DemandRadar.impactWindow(signal)
         selectedTime < to && selectedTime + forecast.slotMinutes * 60_000L > from
     }
-    var selectedSignalIndex by remember { mutableIntStateOf(-1) }
+    var selectedSignalIndex by remember(activeSignals) { mutableIntStateOf(-1) }
+    val unmappedSignalCount = activeSignals.count { RadarMapGeo.venuePoint(it.venueId, it.zoneId) == null }
 
     Section("Mapa de oportunidades") {
         Text("Una vista rápida de dónde podría haber más actividad. No garantiza viajes ni ganancias.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -138,6 +139,14 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 paint.color = android.graphics.Color.LTGRAY
                 canvas.nativeCanvas.drawText("Río de la Plata", w * .68f, h * .15f, paint)
             }
+        }
+        if (unmappedSignalCount > 0) {
+            Text(
+                "\$unmappedSignalCount señal(es) activa(s) sin ubicación cartografiable. No se ocultan sin aviso.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.testTag("radar_unmapped_signals"),
+            )
         }
         activeSignals.getOrNull(selectedSignalIndex)?.let { signal ->
             Column(Modifier.fillMaxWidth()) {
