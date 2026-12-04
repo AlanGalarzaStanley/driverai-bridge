@@ -129,15 +129,50 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 paint.textSize = 9.dp.toPx()
                 paint.color = android.graphics.Color.LTGRAY
                 canvas.nativeCanvas.drawText("Vista esquemática · no son calles en tiempo real", 10.dp.toPx(), 32.dp.toPx(), paint)
-                windows.forEach { zone ->
+                // Etiquetar solo las zonas con mayor índice evita que los nombres se amontonen
+                // en el centro del AMBA. Cada etiqueta busca una posición libre alrededor del punto.
+                val labelRects = mutableListOf<android.graphics.RectF>()
+                windows.sortedByDescending { it.index }.take(5).forEach { zone ->
                     val point = RadarMapGeo.zonePoint(zone.zoneId) ?: return@forEach
                     val pos = xy(point)
+                    val label = zone.zoneName.take(13)
+                    paint.textSize = 10.dp.toPx()
+                    val textWidth = paint.measureText(label)
+                    val padX = 6.dp.toPx()
+                    val padY = 4.dp.toPx()
+                    val labelWidth = textWidth + padX * 2
+                    val labelHeight = paint.textSize + padY * 2
+                    val gap = 9.dp.toPx()
+                    val candidates = listOf(
+                        pos.x + gap to pos.y - labelHeight - gap,
+                        pos.x + gap to pos.y + gap,
+                        pos.x - labelWidth - gap to pos.y - labelHeight - gap,
+                        pos.x - labelWidth - gap to pos.y + gap,
+                        pos.x - labelWidth / 2 to pos.y - labelHeight - 18.dp.toPx(),
+                        pos.x - labelWidth / 2 to pos.y + 18.dp.toPx()
+                    )
+                    val bounds = android.graphics.RectF(2f, 2f, w - 2f, h - 2f)
+                    val chosen = candidates.asSequence().map { (x, y) ->
+                        android.graphics.RectF(
+                            x.coerceIn(bounds.left, (bounds.right - labelWidth).coerceAtLeast(bounds.left)),
+                            y.coerceIn(bounds.top, (bounds.bottom - labelHeight).coerceAtLeast(bounds.top)),
+                            x.coerceIn(bounds.left, (bounds.right - labelWidth).coerceAtLeast(bounds.left)) + labelWidth,
+                            y.coerceIn(bounds.top, (bounds.bottom - labelHeight).coerceAtLeast(bounds.top)) + labelHeight
+                        )
+                    }.firstOrNull { candidate -> labelRects.none { android.graphics.RectF.intersects(it, candidate) } }
+                        ?: return@forEach
+                    labelRects += chosen
+                    val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.argb(220, 8, 19, 27)
+                    }
+                    canvas.nativeCanvas.drawRoundRect(chosen, 7.dp.toPx(), 7.dp.toPx(), bgPaint)
                     paint.color = android.graphics.Color.WHITE
-                    paint.textSize = 9.dp.toPx()
-                    canvas.nativeCanvas.drawText(zone.zoneName.take(16), pos.x + 5.dp.toPx(), pos.y - 5.dp.toPx(), paint)
+                    paint.textSize = 10.dp.toPx()
+                    canvas.nativeCanvas.drawText(label, chosen.left + padX, chosen.bottom - padY - 1.dp.toPx(), paint)
                 }
                 paint.color = android.graphics.Color.LTGRAY
-                canvas.nativeCanvas.drawText("Río de la Plata", w * .68f, h * .15f, paint)
+                paint.textSize = 9.dp.toPx()
+                canvas.nativeCanvas.drawText("Río de la Plata", w * .60f, h * .13f, paint)
             }
         }
         if (unmappedSignalCount > 0) {
