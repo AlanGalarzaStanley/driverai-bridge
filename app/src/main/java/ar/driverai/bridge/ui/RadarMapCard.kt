@@ -69,7 +69,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
         // Mapa esquemático nativo: siempre se dibuja, incluso sin conexión o WebView.
         // Coordenadas y valores provienen del pronóstico actual; no simulan calles en tiempo real.
         Canvas(
-            modifier = Modifier.fillMaxWidth().height(320.dp)
+            modifier = Modifier.fillMaxWidth().height(260.dp)
                 .background(Color(0xFF111E27))
                 .testTag("radar_map_canvas")
                 .pointerInput(activeSignals, windows) {
@@ -134,7 +134,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 // Etiquetar solo las zonas con mayor índice evita que los nombres se amontonen
                 // en el centro del AMBA. Cada etiqueta busca una posición libre alrededor del punto.
                 val labelRects = mutableListOf<android.graphics.RectF>()
-                windows.sortedByDescending { it.index }.take(5).forEach { zone ->
+                windows.sortedByDescending { it.index }.take(4).forEach { zone ->
                     val point = RadarMapGeo.zonePoint(zone.zoneId) ?: return@forEach
                     val pos = xy(point)
                     val label = zone.zoneName.take(13)
@@ -174,7 +174,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 }
                 paint.color = android.graphics.Color.LTGRAY
                 paint.textSize = 9.dp.toPx()
-                canvas.nativeCanvas.drawText("Río de la Plata", w * .60f, h * .13f, paint)
+                canvas.nativeCanvas.drawText("Río de la Plata", w * .67f, h * .12f, paint)
             }
         }
         if (unmappedSignalCount > 0) {
