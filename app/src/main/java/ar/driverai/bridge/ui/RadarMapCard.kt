@@ -97,9 +97,11 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 val x = w * i / 7f
                 drawLine(Color(0xFF38515E), Offset(x, 0f), Offset(x, h), strokeWidth = 2f)
             }
-            drawLine(Color(0xFF1D6074), Offset(w * .78f, -10f), Offset(w * .70f, h * .22f), strokeWidth = 18f)
-            drawLine(Color(0xFF1D6074), Offset(w * .70f, h * .22f), Offset(w * .80f, h * .55f), strokeWidth = 18f)
-            drawLine(Color(0xFF1D6074), Offset(w * .80f, h * .55f), Offset(w * .66f, h + 10f), strokeWidth = 18f)
+            // El río se mantiene junto al borde oriental para no tapar los puntos del AMBA.
+            drawLine(Color(0xFF1D6074), Offset(w * .88f, -10f), Offset(w * .84f, h * .24f), strokeWidth = 12f)
+            drawLine(Color(0xFF1D6074), Offset(w * .84f, h * .24f), Offset(w * .89f, h * .50f), strokeWidth = 12f)
+            drawLine(Color(0xFF1D6074), Offset(w * .89f, h * .50f), Offset(w * .82f, h * .76f), strokeWidth = 12f)
+            drawLine(Color(0xFF1D6074), Offset(w * .82f, h * .76f), Offset(w * .78f, h + 10f), strokeWidth = 12f)
             drawLine(Color(0xFF617D8B), Offset(w * .08f, h * .88f), Offset(w * .88f, h * .08f), strokeWidth = 2f)
             drawLine(Color(0xFF617D8B), Offset(w * .05f, h * .65f), Offset(w * .92f, h * .32f), strokeWidth = 2f)
             fun xy(point: RadarGeoPoint): Offset = Offset(
