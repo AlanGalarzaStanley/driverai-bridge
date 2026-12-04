@@ -1,6 +1,7 @@
 package ar.driverai.bridge
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -334,7 +335,30 @@ class AppInstrumentedTest {
     @Test fun radar_muestraPronosticoYFuentes() {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
-        compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
+        compose.onNodeWithText("Mapa de oportunidades").assertExists()
+        compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
+        shot("radar-mapa-visible")
+        // Detecta el fallo anterior: el WebView podía estar vacío aunque el título y los controles existieran.
+        val radarCapture = BitmapFactory.decodeFile(java.io.File(ctx.filesDir, "radar-mapa-visible.png").absolutePath)
+        assertNotNull("captura del Radar generada", radarCapture)
+        radarCapture!!
+        var renderedPixels = 0
+        val left = (radarCapture.width * 0.10).toInt()
+        val right = (radarCapture.width * 0.90).toInt()
+        val top = (radarCapture.height * 0.36).toInt()
+        val bottom = (radarCapture.height * 0.86).toInt()
+        for (y in top until bottom) {
+            for (x in left until right) {
+                val pixel = radarCapture.getPixel(x, y)
+                // Cuenta contenido dibujado (calles, río, zonas), no el fondo plano del mapa.
+                if (android.graphics.Color.red(pixel) > 35 ||
+                    android.graphics.Color.green(pixel) > 45 ||
+                    android.graphics.Color.blue(pixel) > 50) {
+                    renderedPixels++
+                }
+            }
+        }
+        assertTrue("el mapa debe dibujar contenido visible; no alcanza con mostrar el contenedor", renderedPixels > 500)
         compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
