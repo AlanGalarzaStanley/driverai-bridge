@@ -113,7 +113,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 drawCircle(tint, radius = 4.dp.toPx(), center = pos)
             }
             activeSignals.forEach { signal ->
-                val point = signal.venueId?.let { venueGeo[it] } ?: zoneGeo[signal.zoneId] ?: return@forEach
+                val point = RadarMapGeo.venuePoint(signal.venueId, signal.zoneId) ?: return@forEach
                 val pos = xy(point)
                 drawCircle(Color.White, radius = 7.dp.toPx(), center = pos)
                 drawCircle(Color(0xFFA855F7), radius = 5.dp.toPx(), center = pos)
@@ -129,7 +129,7 @@ internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) 
                 paint.color = android.graphics.Color.LTGRAY
                 canvas.nativeCanvas.drawText("Vista esquemática · no son calles en tiempo real", 10.dp.toPx(), 32.dp.toPx(), paint)
                 windows.forEach { zone ->
-                    val point = zoneGeo[zone.zoneId] ?: return@forEach
+                    val point = RadarMapGeo.zonePoint(zone.zoneId) ?: return@forEach
                     val pos = xy(point)
                     paint.color = android.graphics.Color.WHITE
                     paint.textSize = 9.dp.toPx()
