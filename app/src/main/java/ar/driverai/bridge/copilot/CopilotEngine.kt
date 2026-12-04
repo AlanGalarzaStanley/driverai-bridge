@@ -9,7 +9,6 @@ import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.ReasonKind
 import ar.driverai.bridge.engine.Verdict
 import ar.driverai.bridge.intel.RadarForecast
-import ar.driverai.bridge.intel.ZoneWindow
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
 import java.text.SimpleDateFormat
