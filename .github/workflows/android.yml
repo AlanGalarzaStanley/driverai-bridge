@@ -50,8 +50,17 @@ jobs:
       - name: Escaneo de secretos (falla si hay claves privadas en el repo)
         run: |
           set -e
-          if git grep -nE '(service_role|SUPABASE_SERVICE|gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----|eyJhbGciOiJIUzI1NiIs[A-Za-z0-9._-]{40,})' -- ':!.github/workflows/android.yml' ':!docs/*'; then
+          # 1) Valores de claves: prohibidos en TODO el repo (app, servidor, scripts).
+          if git grep -nE '(gsk_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|-----BEGIN (RSA |EC )?PRIVATE KEY-----|eyJhbGciOiJIUzI1NiIs[A-Za-z0-9._-]{40,})' -- ':!.github/workflows/android.yml' ':!docs/*'; then
             echo "::error::Posible secreto encontrado"; exit 1
+          fi
+          # 2) La app (cliente) nunca debe mencionar el rol de servicio. Las funciones Edge en supabase/ sí lo leen
+          #    del entorno del servidor (Deno.env), que no viaja en el APK.
+          if git grep -nE '(service_role|SUPABASE_SERVICE)' -- ':!.github/workflows/android.yml' ':!docs/*' ':!supabase/*'; then
+            echo "::error::Referencia al rol de servicio fuera del servidor"; exit 1
+          fi
+          if git grep -nE 'SUPABASE_SERVICE_ROLE_KEY' -- 'supabase/*' | grep -v 'Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")'; then
+            echo "::error::La clave de servicio solo puede leerse con Deno.env.get"; exit 1
           fi
           if git ls-files | grep -E '\.(jks|keystore)$'; then echo "::error::Keystore en el repo"; exit 1; fi
 

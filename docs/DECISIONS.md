@@ -79,3 +79,7 @@
 - **Hallazgo:** con la clave pública (anon) se pueden leer y escribir `conductores` (nombre, teléfono, PIN), `turnos`, `viajes_historicos` y otras tablas; y ejecutar `buscar_conductor_por_telefono`.
 - **Propuesta:** `supabase/migrations/20261206_driverai_cerrar_tablas_privadas.sql` (RLS sin políticas en tablas privadas, lectura pública en tablas de referencia, revocar ejecución anon). Verificado que todas las funciones `driverai-*` usan `service_role` y que la web publicada no consulta Supabase.
 - **Estado:** **no aplicada**; requiere autorización específica del propietario por tocar tablas en producción.
+
+### D-F5-05 · Escáner de secretos en dos niveles
+- **Problema:** la corrida 157 falló porque el escáner prohibía la palabra `service_role` en todo el repo, y la función `driverai-copiloto` (servidor) la necesita para leer la clave de Groq.
+- **Decisión:** los patrones de **valores** de claves (Groq, OpenAI, JWT, claves privadas) siguen prohibidos en todo el repo; los **nombres** del rol de servicio siguen prohibidos fuera de `supabase/`; y dentro de `supabase/` la clave de servicio solo puede aparecer como `Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")`. La regla sobre el cliente no se debilita.
