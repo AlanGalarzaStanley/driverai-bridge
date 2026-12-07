@@ -225,6 +225,7 @@ fun SettingsScreen() {
             else { scope.launch { g.settingsRepo.update(upd) }; msg = "Guardado." }
         }, modifier = Modifier.fillMaxWidth().height(56.dp).testTag("btn_save")) { Text("Guardar ajustes") }
         msg?.let { Text(it, modifier = Modifier.testTag("settings_msg")) }
+        BackupSection(onRestored = { loaded = false })
     }
     if (quick) QuickSetupDialog(onDismiss = { quick = false; loaded = false })
 }
