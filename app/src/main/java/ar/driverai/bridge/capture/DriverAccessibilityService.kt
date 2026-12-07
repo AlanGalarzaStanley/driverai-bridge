@@ -31,10 +31,10 @@ internal fun shouldRetryAccessibilityScan(retryCount: Int, maxRetries: Int, rece
     retryCount < maxRetries && (recentUiChange || offerHints)
 
 internal fun shouldAttemptOcrFallback(windowChanged: Boolean, contentChanged: Boolean, offerHints: Boolean): Boolean =
-    windowChanged || contentChanged || offerHints
+    ScanPolicy.ocrReason(windowChanged, contentChanged, offerHints, offerOnScreen = false) != null
 
 internal fun shouldClearDetectedOffer(offerOnScreen: Boolean, windowChanged: Boolean, offerFound: Boolean): Boolean =
-    offerOnScreen && windowChanged && !offerFound
+    !offerFound && ScanPolicy.shouldClearOffer(offerOnScreen, windowChanged, contentChanged = false, offerHints = false, consecutiveMisses = 0)
 
 class DriverAccessibilityService : AccessibilityService() {
 
@@ -49,6 +49,11 @@ class DriverAccessibilityService : AccessibilityService() {
     private var windowChangedSinceScan = false
     private var contentChangedSinceScan = false
     private var lastWindowSummary = ""
+    /** Primer evento desde el último escaneo: base para medir la latencia evento→decisión. */
+    private var firstEventAt: Long? = null
+    /** Escaneos seguidos sin oferta mientras una tarjeta seguía mostrada. */
+    private var missesWithOfferShown = 0
+    private var treeTruncated = false
     /** Texto efímero del evento: nunca se persiste ni se envía fuera del teléfono. */
     private val pendingEventTexts = linkedSetOf<String>()
     private val scanRunnable = Runnable { scanPending = false; scan() }
@@ -97,6 +102,7 @@ class DriverAccessibilityService : AccessibilityService() {
         }
         pendingEventPackage = pkg
         lastTargetPackage = pkg
+        if (firstEventAt == null) firstEventAt = System.currentTimeMillis()
         event.text.orEmpty().forEach { addEventText(it.toString()) }
         event.contentDescription?.toString()?.let(::addEventText)
         val urgentChange = event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
@@ -118,25 +124,34 @@ class DriverAccessibilityService : AccessibilityService() {
         }
         val root = rootInActiveWindow
         val rootPackage = root?.packageName?.toString()
+        treeTruncated = false
+        val activeWindowId = root?.windowId
         val treeTexts = buildList {
-            if (root != null && rootPackage == eventPackage) addAll(collectTexts(root, requireVisible = true))
+            // Primero las ventanas superpuestas de la app (las tarjetas de solicitud suelen estar arriba).
+            addAll(collectFromOtherWindows(eventPackage, skipWindowId = activeWindowId))
+            if (root != null && rootPackage == eventPackage) addAll(collect(root, requireVisible = true))
             // En algunos equipos viejos isVisibleToUser es falso aunque el texto esté en pantalla.
-            if (isEmpty() && root != null && rootPackage == eventPackage) {
-                addAll(collectTexts(root, requireVisible = false))
+            // Desde el segundo reintento se suma el texto no visible de la ventana activa.
+            if ((isEmpty() || retryCount >= HIDDEN_TEXT_RETRY) && root != null && rootPackage == eventPackage) {
+                addAll(collect(root, requireVisible = false))
             }
-            addAll(collectFromOtherWindows(eventPackage))
         }.distinct()
         val texts = AccessibleTextSnapshot.select(eventPackage, rootPackage, eventTexts, treeTexts)
+        val observedAt = firstEventAt
+        firstEventAt = null
         DriverAiApp.graph.pipeline.noteScan(
             "app=${eventPackage.substringAfterLast('.')} raiz=${rootPackage == eventPackage} " +
-                "textosArbol=${treeTexts.size} textosEvento=${eventTexts.size} $lastWindowSummary",
+                "textosArbol=${treeTexts.size} textosEvento=${eventTexts.size} arbolTruncado=$treeTruncated " +
+                "reintento=$retryCount $lastWindowSummary",
         )
         val found = texts.isNotEmpty() && DriverAiApp.graph.pipeline.onScreenText(
             texts,
             DataSource.ACCESSIBILITY,
             RidePlatform.fromPackage(eventPackage),
+            observedAt,
         )
-        val hints = !found && looksLikeOfferHint(texts.ifEmpty { eventTexts })
+        val incomplete = !found && DriverAiApp.graph.pipeline.lastRecognition.value == ar.driverai.bridge.engine.OfferTextParser.Recognition.INCOMPLETA
+        val hints = !found && (incomplete || looksLikeOfferHint(texts.ifEmpty { eventTexts }))
         finishScan(found = found, offerHints = hints)
     }
 
@@ -144,6 +159,7 @@ class DriverAccessibilityService : AccessibilityService() {
         if (found) {
             offerOnScreen = true
             retryCount = 0
+            missesWithOfferShown = 0
             windowChangedSinceScan = false
             contentChangedSinceScan = false
             return
@@ -154,41 +170,35 @@ class DriverAccessibilityService : AccessibilityService() {
             scheduleScan(RESCAN_DELAY_MS)
             return
         }
-        if (offerHints) {
-            windowChangedSinceScan = false
-            contentChangedSinceScan = false
-            maybeOcrAssist()
-            // No marcamos offerOnScreen: el OCR confirmará o no.
-            return
-        }
-        // Algunas tarjetas actualizan el contenido sin crear una ventana nueva ni exponer sus textos.
-        // Si hubo un cambio visible y la captura está autorizada, el OCR local sirve de respaldo.
-        val shouldAssist = shouldAttemptOcrFallback(windowChangedSinceScan, contentChangedSinceScan, offerHints)
-        val shouldClearPreviousOffer = shouldClearDetectedOffer(offerOnScreen, windowChangedSinceScan, offerFound = false)
+        val windowChanged = windowChangedSinceScan
+        val contentChanged = contentChangedSinceScan
         windowChangedSinceScan = false
         contentChangedSinceScan = false
-        if (shouldAssist) maybeOcrAssist()
-        if (shouldClearPreviousOffer) {
+        if (offerOnScreen) missesWithOfferShown++ else missesWithOfferShown = 0
+        // Ocultar la tarjeta anterior también cuando la app reemplaza la oferta dentro de la misma ventana.
+        if (ScanPolicy.shouldClearOffer(offerOnScreen, windowChanged, contentChanged, offerHints, missesWithOfferShown)) {
             offerOnScreen = false
+            missesWithOfferShown = 0
             DriverAiApp.graph.pipeline.onOfferGone()
         } else if (!offerOnScreen) {
             DriverAiApp.graph.pipeline.setStatus(PipelineStatus.SIN_OFERTA)
         }
+        // OCR local de respaldo solo con un motivo concreto y con espera creciente si no encuentra nada.
+        ScanPolicy.ocrReason(windowChanged, contentChanged, offerHints, offerOnScreen)?.let(::maybeOcrAssist)
     }
 
     /**
      * Solo si el conductor ya autorizó la captura de pantalla (botón LEER OFERTA visible).
-     * No pide permisos nuevos ni captura en bucle: una vez cada [OCR_ASSIST_COOLDOWN_MS].
+     * No pide permisos nuevos ni captura en bucle: la decide [OcrAssistGate].
      */
-    private fun maybeOcrAssist() {
-        val now = System.currentTimeMillis()
-        if (now - lastOcrAssistAt < OCR_ASSIST_COOLDOWN_MS) return
+    private fun maybeOcrAssist(reason: OcrReason) {
         val capture = ScreenCaptureService.instance ?: return
-        lastOcrAssistAt = now
-        // Ocultar overlays un instante para no contaminar el OCR.
+        if (!DriverAiApp.graph.pipeline.ocrGate.tryAcquire(System.currentTimeMillis(), reason)) return
+        lastOcrAssistAt = System.currentTimeMillis()
+        // Ocultar solo la burbuja/tarjeta un instante para no contaminar el OCR.
         DriverAiApp.graph.overlay.hideCard()
         handler.postDelayed({
-            capture.captureOnce()
+            capture.captureOnce(manual = false)
         }, 120)
     }
 
@@ -208,24 +218,33 @@ class DriverAccessibilityService : AccessibilityService() {
         return hasStrongCta || (hasMoney && (hasCta || hasTimeDist)) || (hasCta && hasTimeDist)
     }
 
-    private fun collectFromOtherWindows(eventPackage: String): List<String> {
+    /**
+     * Ventanas de la misma app distintas de la activa, de la capa superior a la inferior.
+     * Antes se recorría también la ventana activa sin filtrar visibilidad, lo que mezclaba texto oculto
+     * (listas, historial) con la tarjeta y consumía el presupuesto de nodos.
+     */
+    private fun collectFromOtherWindows(eventPackage: String, skipWindowId: Int?): List<String> {
         lastWindowSummary = ""
-        if (Build.VERSION.SDK_INT < 21) return emptyList()
         val out = ArrayList<String>()
         val windows = try { windows } catch (_: Exception) { null } ?: return emptyList()
         val types = ArrayList<Int>()
-        for (w in windows) {
+        for (w in windows.sortedByDescending { it.layer }) {
             // Cualquier tipo de ventana de la app (incluidas las superpuestas), salvo el teclado.
             if (w.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+            if (skipWindowId != null && w.id == skipWindowId) continue
             val root = try { w.root } catch (_: Exception) { null } ?: continue
             val pkg = root.packageName?.toString()
             if (pkg != eventPackage) continue
             types += w.type
-            out += collectTexts(root, requireVisible = false)
+            val visible = collect(root, requireVisible = true)
+            out += visible.ifEmpty { collect(root, requireVisible = false) }
         }
-        lastWindowSummary = "ventanas=${types.size} tipos=${types.joinToString(",")}"
+        lastWindowSummary = "ventanasExtra=${types.size} tipos=${types.joinToString(",")}"
         return out
     }
+
+    private fun collect(root: AccessibilityNodeInfo, requireVisible: Boolean): List<String> =
+        collectTextsWithBudget(root, requireVisible).also { if (it.second) treeTruncated = true }.first
 
     private fun scheduleScan(delayMs: Long) {
         handler.removeCallbacks(scanRunnable)
@@ -247,6 +266,8 @@ class DriverAccessibilityService : AccessibilityService() {
         scanPending = false
         if (instance === this) instance = null
         DriverAiApp.graph.overlay.hideAll()
+        // Permiso revocado o servicio detenido por el sistema: la app lo muestra como «Permiso pendiente».
+        DriverAiApp.graph.pipeline.setStatus(PipelineStatus.PERMISO_PENDIENTE)
         super.onDestroy()
     }
 
@@ -257,7 +278,8 @@ class DriverAccessibilityService : AccessibilityService() {
         private const val IDLE_INTERVAL_MS = 700L
         private const val RESCAN_DELAY_MS = 180L
         private const val MAX_RETRIES = 4
-        private const val MAX_NODES = 1500
+        private const val HIDDEN_TEXT_RETRY = 2
+        private const val MAX_NODES = 2500
         private const val MAX_EVENT_TEXTS = 100
         private const val MAX_EVENT_TEXT_CHARS = 400
         private const val OCR_ASSIST_COOLDOWN_MS = 4_000L
@@ -275,7 +297,11 @@ class DriverAccessibilityService : AccessibilityService() {
             return if (BuildConfig.SIMULATOR_WATCH) apps + ctx.packageName else apps
         }
 
-        fun collectTexts(root: AccessibilityNodeInfo, requireVisible: Boolean = true): List<String> {
+        fun collectTexts(root: AccessibilityNodeInfo, requireVisible: Boolean = true): List<String> =
+            collectTextsWithBudget(root, requireVisible).first
+
+        /** @return textos y si se cortó por el límite de nodos (se informa en el diagnóstico). */
+        fun collectTextsWithBudget(root: AccessibilityNodeInfo, requireVisible: Boolean = true): kotlin.Pair<List<String>, Boolean> {
             val out = ArrayList<String>()
             val queue = ArrayDeque<AccessibilityNodeInfo>()
             queue.add(root)
@@ -289,7 +315,7 @@ class DriverAccessibilityService : AccessibilityService() {
                 }
                 for (i in 0 until n.childCount) n.getChild(i)?.let { queue.add(it) }
             }
-            return out
+            return out to queue.isNotEmpty()
         }
 
         fun isEnabled(ctx: Context): Boolean {

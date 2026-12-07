@@ -85,6 +85,14 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     @Volatile var offersDetected = 0L; private set
 
     @Volatile private var lastScanInfo: String = ""
+    @Volatile var duplicatesSuppressed = 0L; private set
+    /** Compuerta del OCR automático (compartida por accesibilidad y captura). */
+    val ocrGate = OcrAssistGate()
+    /** Latencia evento→decisión de ofertas automáticas (en memoria). */
+    val latency = LatencyStats()
+    /** Últimas lecturas anonimizadas, para el diagnóstico exportable. */
+    val traces = ReadingTraceLog()
+    private var lastOffer: OfferData? = null
 
     /** Anota qué vio el lector en el último escaneo (solo cantidades y tipos de ventana, nunca texto). */
     fun noteScan(info: String) { lastScanInfo = info }
@@ -121,36 +129,52 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     private fun diagnosticField(reading: Reading, format: (Double) -> String) =
         DiagnosticField(reading.value?.let(format), (reading.confidence * 100).roundToInt())
 
-    /** @return true si se reconoció una oferta (nueva o repetida). */
-    fun onScreenText(fragments: List<String>, source: DataSource, platform: RidePlatform? = null): Boolean {
+    /**
+     * @param observedAt momento del primer evento de la app de viajes que originó esta lectura (para latencia).
+     * @return true si se reconoció una oferta (nueva o repetida).
+     */
+    fun onScreenText(
+        fragments: List<String>,
+        source: DataSource,
+        platform: RidePlatform? = null,
+        observedAt: Long? = null,
+    ): Boolean {
+        val t0 = clock()
         scans++
         _status.value = PipelineStatus.LEYENDO
         val parsed = OfferTextParser.parse(fragments, source)
+        val resolvedPlatform = platform ?: RidePlatform.guessFromText(fragments)
+        fun trace(outcome: String, latencyMs: Long? = null) = traces.add(
+            ReadingTrace(
+                at = t0, source = source, platform = resolvedPlatform?.name, recognition = parsed.recognition,
+                rule = parsed.rule, foundFields = parsed.foundFields, missingFields = parsed.missingFields,
+                reasons = parsed.missing, fragmentCount = fragments.size, processingMs = clock() - t0,
+                latencyMs = latencyMs, scanInfo = if (source == DataSource.ACCESSIBILITY) lastScanInfo else ocrGate.summary(),
+                outcome = outcome,
+            ),
+        )
+        if (source == DataSource.OCR) ocrGate.onResult(parsed.isLikelyOffer)
         if (!parsed.isLikelyOffer) {
             val why = parsed.missing.joinToString("; ")
             recordDiagnostic(source, fragments, parsed.offer, if (why.isEmpty()) "NO ENTENDÍ LA OFERTA" else "NO ENTENDÍ LA OFERTA: $why")
+            trace(if (parsed.recognition == OfferTextParser.Recognition.INCOMPLETA) "incompleta_sin_decision" else "ignorada")
+            _lastRecognition.value = parsed.recognition
             _status.value = PipelineStatus.SIN_OFERTA
             return false
         }
+        _lastRecognition.value = parsed.recognition
         val o = parsed.offer
-        val resolvedPlatform = platform ?: RidePlatform.guessFromText(fragments)
-        val sig = listOf(
-            resolvedPlatform?.name,
-            o.product,
-            o.fare.value,
-            o.tripKm.value,
-            o.tripMin.value,
-            o.pickupKm.value,
-            o.pickupMin.value,
-            o.passengerRating.value,
-        ).joinToString("|")
         val now = clock()
-        if (sig == lastSignature && now - lastSignatureAt < DEDUPE_MS) {
+        val previous = lastOffer
+        if (previous != null && now - lastSignatureAt < DEDUPE_MS && OfferDedupe.isSameOffer(previous, o, lastSignature, resolvedPlatform?.name)) {
+            duplicatesSuppressed++
+            lastSignatureAt = now
             recordDiagnostic(source, fragments, parsed.offer, _last.value?.evaluation?.verdict?.label ?: "REVISAR")
+            trace("duplicado_ignorado")
             _status.value = PipelineStatus.RESULTADO
             return true
         }
-        lastSignature = sig; lastSignatureAt = now
+        lastSignature = resolvedPlatform?.name; lastSignatureAt = now; lastOffer = o
         offersDetected++
         _status.value = PipelineStatus.CALCULANDO
         val settings = g.settings.value
@@ -158,9 +182,15 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         recordDiagnostic(source, fragments, parsed.offer, eval.verdict.label)
         // El texto de direcciones se usa solo aquí, en memoria, para obtener una zona aproximada.
         val destination = if (settings.showDestinationDemand) destinationFor(fragments, eval, now) else null
+        val latencyMs = observedAt?.let { clock() - it }?.also(latency::add)
+        trace("decision_${eval.verdict.name}", latencyMs)
         publish(EvalRecord(eval, now, source, parsed.notes, platform = resolvedPlatform, destination = destination), showOverlay = true)
         return true
     }
+
+    private val _lastRecognition = MutableStateFlow<OfferTextParser.Recognition?>(null)
+    /** Último resultado del reconocimiento (sirve para pedir OCR cuando la oferta llegó incompleta). */
+    val lastRecognition: StateFlow<OfferTextParser.Recognition?> = _lastRecognition.asStateFlow()
 
     fun onOfferGone() {
         if (_status.value == PipelineStatus.RESULTADO) _status.value = PipelineStatus.SIN_OFERTA
@@ -198,6 +228,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     }
 
     companion object {
+        /** Ventana en la que la misma oferta (por accesibilidad u OCR) no genera otro registro ni aviso. */
         const val DEDUPE_MS = 90_000L
         const val OFFER_GONE_HIDE_MS = 8_000L
 
@@ -206,5 +237,24 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             Verdict.NO_CONVIENE -> "No conviene."
             Verdict.REVISAR -> "Revisar la oferta."
         }
+    }
+}
+
+/**
+ * Igualdad tolerante entre dos lecturas de la misma tarjeta. El OCR y la accesibilidad pueden diferir
+ * en decimales o en un campo faltante; eso no debe crear dos registros ni dos avisos.
+ * Exige misma app (si se conoce), misma tarifa y, si ambos tienen km de viaje, diferencia ≤ 0,3 km.
+ */
+object OfferDedupe {
+    fun isSameOffer(previous: OfferData, current: OfferData, previousPlatform: String?, currentPlatform: String?): Boolean {
+        if (previousPlatform != null && currentPlatform != null && previousPlatform != currentPlatform) return false
+        val f1 = previous.fare.value ?: return false
+        val f2 = current.fare.value ?: return false
+        if (kotlin.math.abs(f1 - f2) > 0.5) return false
+        fun close(a: Double?, b: Double?, tol: Double) = a == null || b == null || kotlin.math.abs(a - b) <= tol
+        return close(previous.tripKm.value, current.tripKm.value, 0.3) &&
+            close(previous.tripMin.value, current.tripMin.value, 1.0) &&
+            close(previous.pickupKm.value, current.pickupKm.value, 0.3) &&
+            close(previous.pickupMin.value, current.pickupMin.value, 1.0)
     }
 }

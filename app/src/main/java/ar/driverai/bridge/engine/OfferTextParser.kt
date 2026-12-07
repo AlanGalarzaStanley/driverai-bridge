@@ -11,13 +11,37 @@ object OfferTextParser {
 
     data class Amount(val value: Double, val confidence: Double)
 
+    /** Resultado del reconocimiento: nunca se completan datos faltantes. */
+    enum class Recognition(val label: String) {
+        /** Tarifa + tiempo/distancia del viaje + contexto de solicitud (o tarjeta rotulada completa). */
+        OFERTA("Oferta reconocida"),
+        /** Hay indicios claros de solicitud, pero faltan datos para decidir: corresponde «Revisar». */
+        INCOMPLETA("Oferta incompleta"),
+        /** No parece una tarjeta de solicitud (mapa, historial, ganancias, menús). */
+        NO_ES_OFERTA("No es una oferta"),
+    }
+
     data class ParseResult(
         val offer: OfferData,
         val isLikelyOffer: Boolean,
         val notes: List<String>,
         /** Por qué no se reconoció como oferta (vacío si se reconoció). Texto corto, solo para diagnóstico. */
         val missing: List<String> = emptyList(),
-    )
+        val recognition: Recognition = if (isLikelyOffer) Recognition.OFERTA else Recognition.NO_ES_OFERTA,
+        /** Reglas que decidieron el resultado, para el diagnóstico exportable (sin texto de pantalla). */
+        val rule: String = "",
+    ) {
+        val foundFields: List<String> get() = buildList {
+            if (offer.fare.isPresent) add("tarifa")
+            if (offer.pickupMin.isPresent) add("min_recogida")
+            if (offer.pickupKm.isPresent) add("km_recogida")
+            if (offer.tripMin.isPresent) add("min_viaje")
+            if (offer.tripKm.isPresent) add("km_viaje")
+            if (offer.passengerRating.isPresent) add("calificacion")
+        }
+        val missingFields: List<String> get() =
+            listOf("tarifa", "min_recogida", "km_recogida", "min_viaje", "km_viaje").filterNot { it in foundFields }
+    }
 
     private val moneyRegex = Regex(
         """([+])?\s*(?:(?:ARS|\$)\s*(\d[\d.,]*)(\s*/\s*\w+)?|(\d[\d.,]*)\s*ARS\b(\s*/\s*\w+)?)""",
@@ -50,6 +74,13 @@ object OfferTextParser {
     private val tripKw = listOf("trip", "viaje", "recorrido", "destino", "con pasajero")
     private val requestContextRegex = Regex(
         """(?i)(?<![\p{L}\p{N}])(?:solicitud|request|nuevo viaje|new trip|aceptar|accept|toca para aceptar|tap to accept|acepta en|accept in|me interesa|ofrecer|ofrecé|tomar viaje|nuevo pedido|propon[eé]|propón)(?![\p{L}\p{N}])""",
+    )
+    /**
+     * Pantallas que muestran importes y km pero NO son una solicitud: ganancias, historial, resúmenes.
+     * Solo se aplican si no hay texto de solicitud (Aceptar / Me interesa / Solicitud…).
+     */
+    private val nonOfferContextRegex = Regex(
+        """(?i)(?<![\p{L}\p{N}])(?:ganancias|historial|mis viajes|tus viajes|viajes completados|actividad|resumen (?:semanal|del d[ií]a|de la semana)|esta semana|semana pasada|billetera|saldo|cartera|earnings|trip history|your trips|weekly summary|balance|retiro de fondos|pagos recibidos|detalles del viaje|viaje finalizado|calific[aá] (?:al|a tu) pasajero)(?![\p{L}\p{N}])""",
     )
     private val bonusKw = listOf("incluid", "incl.", "incluye", "promo", "bonif", "propina", "tip", "dinámica", "boost", "surge", "+")
     private val products = listOf(
@@ -272,13 +303,33 @@ object OfferTextParser {
         // está completa (tarifa + recogida + viaje, ambos rotulados por palabras clave) alcanza para reconocerla.
         val hasLabeledPickupAndTrip = pickup != null && trip != null && pickupConf >= 0.85 && tripConf >= 0.85
         val structural = source == DataSource.ACCESSIBILITY && hasLabeledPickupAndTrip
-        val likely = fare.isPresent && hasCoreTrip && (hasRequestContext || structural)
+        val nonOfferContext = !hasRequestContext && fragments.any { nonOfferContextRegex.containsMatchIn(it) }
+        val likely = fare.isPresent && hasCoreTrip && (hasRequestContext || (structural && !nonOfferContext))
+        val anyPair = pairs.isNotEmpty() || totalSummary != null
+        val recognition = when {
+            likely -> Recognition.OFERTA
+            nonOfferContext -> Recognition.NO_ES_OFERTA
+            // Hay texto de solicitud y al menos un dato económico o de recorrido: no decidir, revisar.
+            hasRequestContext && (fare.isPresent || anyPair) -> Recognition.INCOMPLETA
+            // Tarifa y tiempos rotulados como recogida/viaje pero sin botón visible ni rótulos completos.
+            fare.isPresent && hasCoreTrip -> Recognition.INCOMPLETA
+            else -> Recognition.NO_ES_OFERTA
+        }
+        val rule = when {
+            likely && hasRequestContext -> "tarifa+viaje+contexto_solicitud"
+            likely -> "estructural_recogida_y_viaje_rotulados"
+            nonOfferContext -> "pantalla_no_oferta(ganancias/historial)"
+            recognition == Recognition.INCOMPLETA && hasRequestContext -> "contexto_solicitud_con_datos_parciales"
+            recognition == Recognition.INCOMPLETA -> "tarifa+viaje_sin_boton_ni_rotulos"
+            else -> "sin_datos_de_oferta"
+        }
         val missing = if (likely) emptyList() else buildList {
+            if (nonOfferContext) add("parece una pantalla de ganancias o historial, no una solicitud")
             if (!fare.isPresent) add("no encontré la tarifa")
             if (!hasCoreTrip) add("no encontré tiempo y distancia del viaje")
-            if (fare.isPresent && hasCoreTrip && !hasRequestContext) add("no vi el texto del botón (Aceptar / Me interesa)")
+            if (fare.isPresent && hasCoreTrip && !hasRequestContext && !nonOfferContext) add("no vi el texto del botón (Aceptar / Me interesa)")
         }
-        return ParseResult(offer, likely, notes, missing)
+        return ParseResult(offer, likely, notes, missing, recognition, rule)
     }
 
     private fun toKm(v: Double, unit: String): Double = when (unit.lowercase()) {
