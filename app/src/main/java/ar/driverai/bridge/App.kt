@@ -71,6 +71,7 @@ class AppGraph(val app: DriverAiApp) {
     val walletRepo = MoneyLedgerRepository(app.driverStore)
     val vehicleRepo = VehicleRecordsRepository(app.driverStore)
     val api = DriverAiApi(BuildConfig.BACKEND_BASE_URL)
+    val remoteCopilot = ar.driverai.bridge.copilot.RemoteCopilotClient(BuildConfig.BACKEND_BASE_URL)
     val strategic = StrategicRepository(api)
     val weather = LocalWeatherRepository()
     val shiftBriefing = ShiftBriefingRepository(app.driverStore)

@@ -216,7 +216,7 @@ class RadarMapLayoutTest {
     @Test fun selectorDeFranjaConHoraReal() {
         val slots = (0 until 12).map { t0 + it * 30 * 60_000L }
         val c = RadarTimeChoices.from(slots) { "h${(it - t0) / 60_000L}" }
-        assertEquals(listOf("Ahora · h0", "Próxima hora · h60", "Más tarde · h180"), c.map { it.label })
+        assertEquals(listOf("Ahora · h0", "En 1 hora · h60", "Más tarde · h180"), c.map { it.label })
         val solo = RadarTimeChoices.from(listOf(t0)) { "x" }
         assertEquals(t0, solo[0].slotStart); assertNull(solo[1].slotStart); assertNull(solo[2].slotStart)
     }

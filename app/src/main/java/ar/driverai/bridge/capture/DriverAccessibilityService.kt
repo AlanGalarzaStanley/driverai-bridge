@@ -182,6 +182,9 @@ class DriverAccessibilityService : AccessibilityService() {
             DriverAiApp.graph.pipeline.onOfferGone()
         } else if (!offerOnScreen) {
             DriverAiApp.graph.pipeline.setStatus(PipelineStatus.SIN_OFERTA)
+        } else if (ScanPolicy.shouldConfirmMiss(offerOnScreen, contentChanged, offerHints, missesWithOfferShown)) {
+            contentChangedSinceScan = true
+            scheduleScan(ScanPolicy.CONFIRM_MISS_DELAY_MS)
         }
         // OCR local de respaldo solo con un motivo concreto y con espera creciente si no encuentra nada.
         ScanPolicy.ocrReason(windowChanged, contentChanged, offerHints, offerOnScreen)?.let(::maybeOcrAssist)
@@ -235,6 +238,9 @@ class DriverAccessibilityService : AccessibilityService() {
             val root = try { w.root } catch (_: Exception) { null } ?: continue
             val pkg = root.packageName?.toString()
             if (pkg != eventPackage) continue
+            // Con el simulador (mismo paquete que DriverAI) no hay que leer la propia tarjeta flotante:
+            // sus importes parecen indicios de oferta y la tarjeta nunca se ocultaría.
+            if (pkg == packageName && w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             types += w.type
             val visible = collect(root, requireVisible = true)
             out += visible.ifEmpty { collect(root, requireVisible = false) }

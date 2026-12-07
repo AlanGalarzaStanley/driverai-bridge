@@ -135,7 +135,12 @@ internal fun RadarMapCard(
                     selected = c.key == choice.key,
                     enabled = c.slotStart != null,
                     onClick = { choiceKey = c.key },
-                    label = { Text(c.label, style = MaterialTheme.typography.labelSmall, maxLines = 2) },
+                    label = {
+                        Column(Modifier.padding(vertical = 4.dp)) {
+                            Text(c.title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                            Text(c.time ?: "sin datos", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                        }
+                    },
                     modifier = Modifier.weight(1f).testTag("radar_time_${c.key}"),
                 )
             }
@@ -237,7 +242,7 @@ private fun ZoneSheet(z: RadarMapLayout.ZoneMark, activeSignals: List<DemandSign
         SheetLine(RadarSheetText.INDICE_AVISO, muted = true)
         SheetLine("Motivo principal: ${w.topReason?.label ?: "patrón horario general"}")
         w.topReason?.sourceName?.let { SheetLine("Fuente: $it", muted = true) }
-        SheetLine("Confianza: ${confidenceLabel(w.confidence)} (${(w.confidence * 100).toInt()}%)")
+        SheetLine("Confianza ${confidenceLabel(w.confidence).removePrefix("confianza ")} (${(w.confidence * 100).toInt()}%)")
         val zoneEvents = activeSignals.filter { s -> (s.zoneId ?: city.venue(s.venueId)?.zoneId) == w.zoneId }
         if (zoneEvents.isEmpty()) SheetLine("Sin eventos cargados en esta zona para la franja.", muted = true)
         else SheetLine("Eventos: " + zoneEvents.joinToString(" · ") { it.title })
@@ -270,7 +275,7 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
             SheetLine(RadarSheetText.CAPACIDAD_AVISO, muted = true)
         }
         s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
-        SheetLine("Confianza: ${confidenceLabel(s.confidence)} (${(s.confidence * 100).toInt()}%)")
+        SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
         SheetLine("Fuente: ${s.sourceName} · ${s.origin.label}", muted = true)
         SheetLine("Actualizado: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
         Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))

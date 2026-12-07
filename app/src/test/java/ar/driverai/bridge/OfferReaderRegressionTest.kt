@@ -197,6 +197,11 @@ class OfferReaderRegressionTest {
         assertTrue(ScanPolicy.shouldClearOffer(true, windowChanged = true, contentChanged = false, offerHints = false, consecutiveMisses = 0))
         assertFalse("con indicios puede ser la misma tarjeta a medias", ScanPolicy.shouldClearOffer(true, true, true, offerHints = true, consecutiveMisses = 5))
         assertFalse(ScanPolicy.shouldClearOffer(false, true, true, false, 5))
+        // Lectura de confirmación: sin nuevos eventos, la tarjeta no queda colgada.
+        assertTrue(ScanPolicy.shouldConfirmMiss(offerOnScreen = true, contentChanged = true, offerHints = false, consecutiveMisses = 1))
+        assertFalse("con indicios se espera", ScanPolicy.shouldConfirmMiss(true, true, offerHints = true, consecutiveMisses = 1))
+        assertFalse("ya se ocultó", ScanPolicy.shouldConfirmMiss(true, true, false, consecutiveMisses = 2))
+        assertFalse(ScanPolicy.shouldConfirmMiss(false, true, false, 1))
     }
 
     // ---------- Latencia y diagnóstico ----------

@@ -124,7 +124,13 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, java.time.ZoneId.systemDefault())
                         .mapNotNull { (h, b) -> b.avgGrossPerHour?.let { Triple(h, it, b.offers) } },
                 )
-                val answer = CopilotEngine.answer(clean, copilotContext)
+                val local = CopilotEngine.answer(clean, copilotContext)
+                val answer = if (settings.remoteCopilotEnabled) {
+                    when (val r = g.remoteCopilot.ask(ar.driverai.bridge.copilot.RemoteCopilotContract.fromContext(clean, copilotContext, local))) {
+                        is ar.driverai.bridge.copilot.RemoteCopilotResult.Ok -> ar.driverai.bridge.copilot.RemoteCopilotContract.render(r.answer)
+                        is ar.driverai.bridge.copilot.RemoteCopilotResult.Unavailable -> "IA no disponible (${r.reason}). Respuesta local: $local"
+                    }
+                } else local
                 CopilotConversation.append(CopilotMessage(false, answer))
                 if (settings.voiceEnabled) g.tts.speak(answer, settings.voiceVolume)
             } catch (_: Exception) {

@@ -78,11 +78,13 @@ class RadarMapInstrumentedTest {
         signalsUsed = emptyList(), warnings = emptyList(),
     )
 
+    // Horarios elegidos para que la ventana de impacto (salida del público: fin −10 min … fin +70 min)
+    // cubra la franja "Ahora". Partido: 110 min desde t0−100 → termina t0+10. Show: termina t0+20.
     private val signals = listOf(
-        DemandSignal("ev_bomb", SignalKind.EVENTO_DEPORTIVO, SignalOrigin.API_PUBLICA, "Boca vs Racing", "la_boca", t0 - 60 * 60_000L,
+        DemandSignal("ev_bomb", SignalKind.EVENTO_DEPORTIVO, SignalOrigin.API_PUBLICA, "Boca vs Racing", "la_boca", t0 - 100 * 60_000L,
             null, 0.9, 0.8, "Fuente de prueba", null, t0, "bombonera", 54_000),
         DemandSignal("ev_luna", SignalKind.EVENTO_SHOW, SignalOrigin.CONDUCTOR, "Show Luna Park", "microcentro", t0 - 30 * 60_000L,
-            t0 + 90 * 60_000L, 0.6, 0.7, "Cargada por vos", null, t0, "luna_park", 8_000),
+            t0 + 20 * 60_000L, 0.6, 0.7, "Cargada por vos", null, t0, "luna_park", 8_000),
     )
 
     private fun setMap(f: RadarForecast, s: List<DemandSignal>) {

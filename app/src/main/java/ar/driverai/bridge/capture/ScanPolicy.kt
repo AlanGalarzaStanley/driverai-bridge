@@ -97,6 +97,16 @@ object ScanPolicy {
         offerOnScreen && !offerHints && (windowChanged || (contentChanged && consecutiveMisses >= MISSES_TO_CLEAR))
 
     const val MISSES_TO_CLEAR = 2
+
+    /**
+     * Tras una lectura sin oferta (y sin indicios) con la tarjeta visible, se programa una lectura de
+     * confirmación aunque la app no emita más eventos: así la tarjeta no queda colgada esperando un
+     * cambio de pantalla que nunca llega.
+     */
+    fun shouldConfirmMiss(offerOnScreen: Boolean, contentChanged: Boolean, offerHints: Boolean, consecutiveMisses: Int): Boolean =
+        offerOnScreen && contentChanged && !offerHints && consecutiveMisses in 1 until MISSES_TO_CLEAR
+
+    const val CONFIRM_MISS_DELAY_MS = 1_200L
 }
 
 /** Latencias medidas en el teléfono: desde el primer evento de la app hasta la decisión publicada. */

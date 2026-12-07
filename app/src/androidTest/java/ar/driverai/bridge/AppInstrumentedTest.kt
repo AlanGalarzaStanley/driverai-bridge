@@ -1,5 +1,6 @@
 package ar.driverai.bridge
 
+import androidx.compose.ui.semantics.getOrNull
 import android.content.Intent
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -83,6 +84,8 @@ class AppInstrumentedTest {
     @Test fun primerosPasos_seMuestranYSeOcultan() {
         runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, peakAlerts = false) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("home_first_steps").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("step_test_reader").assertExists()
+        shot("onboarding")
         compose.onNodeWithTag("step_thresholds").performClick()
         compose.onNodeWithTag("qs_price").performTextInput("1500")
         compose.onNodeWithTag("qs_consumption").performTextInput("8")
@@ -130,6 +133,15 @@ class AppInstrumentedTest {
         compose.onNodeWithText("Meta \$15.000 · 0 %").performScrollTo().assertExists()
         compose.onNodeWithTag("home_open_copilot").performScrollTo().performClick()
         compose.onNodeWithText("Respuestas locales por reglas").assertExists()
+        assertFalse(DriverAiApp.graph.settings.value.remoteCopilotEnabled)
+        compose.onNodeWithTag("copilot_input").performTextInput("¿Cómo voy hoy?")
+        compose.onNodeWithTag("copilot_send").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("respuesta del copiloto") {
+                it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("copilot_answer_") == true
+            }).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("copiloto")
         compose.onNodeWithTag("external_report").performClick()
         compose.onNodeWithTag("ai_copy").assertExists()
         compose.onNodeWithTag("ai_back").performClick()

@@ -139,6 +139,13 @@ fun SettingsScreen() {
             Text(if (advanced) "Ocultar ajustes avanzados" else "Ajustes avanzados")
         }
         if (advanced) {
+            Section("Copiloto con IA (prueba)") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Usar IA en el servidor", Modifier.weight(1f))
+                    Switch(saved.remoteCopilotEnabled, { v -> scope.launch { g.settingsRepo.update { it.copy(remoteCopilotEnabled = v) } } }, modifier = Modifier.testTag("set_remote_copilot"))
+                }
+                Text("Apagado: responde el copiloto local. Encendido: se envía tu pregunta y datos resumidos (zona, última oferta, ingresos anotados hoy, Radar). Nunca capturas ni datos de pasajeros. Si el servidor no responde, sigue el local.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
             Section("Margen") {
                 num("Margen mínimo (%)", margin, "set_margin") { margin = it }
                 Text("Porcentaje de la tarifa que debe quedar después del costo variable.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
