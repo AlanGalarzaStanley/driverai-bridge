@@ -185,6 +185,14 @@ class RadarMapInstrumentedTest {
         setMap(forecast(withWindows = false), emptyList())
         compose.onNodeWithText(RadarMapStatus.SIN_DATOS).assertExists()
         assertTrue(layout().zones.isEmpty())
+        // Sin datos igual se ve la base del mapa (costa y agua): no debe quedar un rectángulo vacío.
+        val rio = layout().frame.project(RadarGeoPoint(-34.60, -58.25))
+        compose.waitUntil(5_000) {
+            val img = compose.onNodeWithTag("radar_map_canvas").captureToImage().toPixelMap()
+            colorNear(img[rio.x.toInt(), rio.y.toInt()], RadarColors.water)
+        }
+        device.waitForIdle()
+        Thread.sleep(300) // la captura de UiAutomator lee la pantalla compuesta, que puede ir un cuadro atrás
         shot("radar-sin-datos")
     }
 
