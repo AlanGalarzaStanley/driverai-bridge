@@ -128,7 +128,8 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     )
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                         Text(item.first, style = MaterialTheme.typography.titleSmall)
-                        SectionCaption(item.second)
+                        // Solo se explica la etapa actual, para que el botón principal quede a la vista.
+                        if (step == guideStep) SectionCaption(item.second)
                     }
                 }
             }

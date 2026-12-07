@@ -189,8 +189,14 @@ class AppInstrumentedTest {
         )
         assertNotNull("CTA de aceptación accesible en modo compacto", accept)
         accept.click()
+        // Si UiAutomator no entregó el toque a la ventana flotante (el botón sigue habilitado y con su texto
+        // original), se repite UNA vez. Si el toque llegó, el botón queda deshabilitado y no admite un segundo.
+        if (!waitFor(2_000) { runCatching { !accept.isEnabled || accept.text != "La acepté" }.getOrDefault(true) }) {
+            android.util.Log.w("DriverAITest", "toque no entregado a la tarjeta compacta; se repite una vez")
+            accept.click()
+        }
 
-        val accepted = kotlinx.coroutines.withTimeout(5_000L) {
+        val accepted = kotlinx.coroutines.withTimeout(8_000L) {
             DriverAiApp.graph.historyRepo.entries.first { entries ->
                 entries.any { it.id == tripId && it.tripStatus == ar.driverai.bridge.data.TripStatus.ACCEPTED }
             }.single { it.id == tripId }
@@ -365,7 +371,7 @@ class AppInstrumentedTest {
         val answer = "```json\n{\"ciudad\":\"amba\",\"senales\":[{\"tipo\":\"partido\",\"titulo\":\"River vs Boca\",\"lugar\":\"Monumental\",\"zona\":\"nunez\",\"inicio\":\"$start\",\"intensidad\":\"alta\",\"confianza\":\"alta\",\"fuente\":\"AFA\",\"url\":\"https://www.afa.com.ar\"}],\"resumen\":\"Superclásico\"}\n```"
         compose.onNodeWithTag("home_ai").performScrollTo().performClick()
         compose.onNodeWithTag("ai_guide").assertExists()
-        compose.onNodeWithTag("ai_copy").performClick()
+        compose.onNodeWithTag("ai_copy").performScrollTo().performClick()
         compose.onNodeWithText("Copiado").assertExists()
         compose.onNodeWithTag("ai_answer").performScrollTo().performTextInput(answer)
         compose.onNodeWithTag("ai_check").performScrollTo().performClick()

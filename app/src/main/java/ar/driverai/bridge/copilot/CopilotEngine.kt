@@ -59,7 +59,7 @@ object CopilotEngine {
         val q = fold(query)
         return when {
             q.contains("objetivo") || q.contains("meta diaria") -> Intent.OBJETIVO
-            q.contains("resumen") || q.contains("jornada") || q.contains("mi dia") || q.contains("hoy") && q.contains("como va") -> Intent.RESUMEN_JORNADA
+            q.contains("resumen") || q.contains("jornada") || q.contains("mi dia") || q.contains("como voy") || q.contains("hoy") && q.contains("como va") -> Intent.RESUMEN_JORNADA
             q.contains("por que") || q.contains("porque") || q.contains("motivo") -> Intent.POR_QUE
             q.contains("por hora") || q.contains("estoy haciendo") || q.contains("llevo") || q.contains("cuanto hice") -> Intent.POR_HORA
             q.contains("casa") || q.contains("terminar") -> Intent.CERCA_CASA

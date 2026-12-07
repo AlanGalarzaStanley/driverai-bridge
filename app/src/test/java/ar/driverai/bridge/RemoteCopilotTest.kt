@@ -58,4 +58,8 @@ class RemoteCopilotTest {
         val url = server.url("/").toString(); server.shutdown()
         assertTrue(RemoteCopilotClient(url).ask(CopilotRemoteRequest(pregunta = "x")) is RemoteCopilotResult.Unavailable)
     }
+
+    @Test fun comoVoyHoy_esResumenDeJornada() {
+        assertEquals(ar.driverai.bridge.copilot.Intent.RESUMEN_JORNADA, ar.driverai.bridge.copilot.CopilotEngine.intentOf("¿Cómo voy hoy?"))
+    }
 }

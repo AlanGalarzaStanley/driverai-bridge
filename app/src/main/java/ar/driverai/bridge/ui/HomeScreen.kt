@@ -285,7 +285,7 @@ private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onRead
             Text("PRIMEROS PASOS", style = MaterialTheme.typography.labelSmall, color = AccentMint, fontWeight = FontWeight.Bold)
             Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             StepRow(1, "Cargá tus mínimos", "Con tu costo de combustible calculamos cuánto pedir por km.", done[0], onThresholds, "step_thresholds")
-            StepRow(2, "Elegí cómo leer las ofertas", "OCR es el camino simple. La lectura automática queda como opción avanzada.", done[1], onReading, "step_reading")
+            StepRow(2, "Elegí cómo leer las ofertas", "Lectura por captura es lo más simple. La automática es opcional.", done[1], onReading, "step_reading")
             StepRow(3, "Probá el lector", if (BuildConfig.SIMULATOR_WATCH) "Abrí una oferta de prueba y fijate que aparezca la tarjeta. Se marca solo." else "Se marca solo cuando la app lea tu primera oferta.", done[2], if (BuildConfig.SIMULATOR_WATCH) onTestReader else onReading, "step_test_reader")
             StepRow(4, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[3], onAi, "step_ai")
             TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Ocultar") }

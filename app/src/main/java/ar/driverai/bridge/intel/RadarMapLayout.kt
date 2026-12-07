@@ -341,7 +341,7 @@ object RadarMapLayout {
     }
 }
 
-/** Opciones del selector de franja: Ahora / En 1 hora / Más tarde, con hora real. */
+/** Opciones del selector de franja: Ahora / En 1 h / Después, con hora real. */
 object RadarTimeChoices {
     data class Choice(val key: String, val title: String, val time: String?, val slotStart: Long?) {
         val label: String get() = if (time == null) title else "$title · $time"
@@ -355,8 +355,8 @@ object RadarTimeChoices {
         val later = atLeast(3 * 60 * 60_000L) ?: sorted.lastOrNull()?.takeIf { next != null && it > next }
         return listOf(
             Choice("ahora", "Ahora", first?.let(format), first),
-            Choice("proxima", "En 1 hora", next?.let(format), next),
-            Choice("mas_tarde", "Más tarde", later?.let(format), later),
+            Choice("proxima", "En 1 h", next?.let(format), next),
+            Choice("mas_tarde", "Después", later?.let(format), later),
         )
     }
 }

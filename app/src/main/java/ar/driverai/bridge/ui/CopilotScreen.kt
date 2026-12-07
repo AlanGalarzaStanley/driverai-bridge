@@ -163,7 +163,7 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text("Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
-                    Text("Este chat no invoca un LLM desde Android. Usa la evaluación y el contexto disponible; si falta información, lo indica.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(if (settings.remoteCopilotEnabled) "IA en el servidor activada (prueba). Si no responde, contesta el copiloto local." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
             if (CopilotConversation.messages.isEmpty()) {
