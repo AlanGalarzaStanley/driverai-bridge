@@ -27,7 +27,7 @@ Cada fase se revisa buscando lo que puede salir mal antes de darla por cerrada. 
 
 ## F4 — Onboarding
 - Paso "Probá el lector" se marca solo con una lectura automática real, no al tocar el botón.
-- Abierto: la guía del informe IA externa tiene 3 pasos visibles (copiar, pegar en tu IA, pegar respuesta + revisar + cargar); el blueprint pide 6. Se cubren las mismas acciones agrupadas; no se agregaron pasos vacíos.
+- Guía del informe IA externa: pasó de 3 a 6 pasos cortos (copiar pedido, pegar en tu IA, copiar respuesta, pegar en DriverAI, revisar, cargar). Los pasos se marcan de a pares según la etapa real de la pantalla; no se inventa progreso.
 
 ## F5 — Copiloto con IA
 - Cliente y función escritos; apagado por defecto; sin claves en la app. **No desplegado ni probado con un modelo real.** Pruebas solo con servidor de prueba local.
