@@ -56,6 +56,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import ar.driverai.bridge.BuildConfig
 import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.R
 import ar.driverai.bridge.capture.DriverAccessibilityService
@@ -144,12 +145,13 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             StatusPill(if (reading) "LECTOR ACTIVO" else "LECTOR APAGADO", if (reading) Green else Amber)
         }
 
-        val stepsDone = listOf(settings.hasEconomicThreshold, reading, AiReport.isFresh(cache.aiImportedAt, now))
+        val stepsDone = listOf(settings.hasEconomicThreshold, reading, settings.readerVerifiedAt != null, AiReport.isFresh(cache.aiImportedAt, now))
         if (!settings.onboardingDismissed && stepsDone.any { !it }) {
             FirstStepsCard(
                 done = stepsDone,
                 onThresholds = { dialog = "quick" },
                 onReading = { dialog = "reading" },
+                onTestReader = { activity.startActivity(android.content.Intent(activity, SimulatorActivity::class.java)) },
                 onAi = { onNavigate("ia") },
                 onHide = { scope.launch { g.settingsRepo.update { it.copy(onboardingDismissed = true) } } },
             )
@@ -264,7 +266,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
 }
 
 @Composable
-private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onReading: () -> Unit, onAi: () -> Unit, onHide: () -> Unit) {
+private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onReading: () -> Unit, onTestReader: () -> Unit, onAi: () -> Unit, onHide: () -> Unit) {
     Box(
         Modifier.fillMaxWidth().padding(vertical = 7.dp)
             .clip(RoundedCornerShape(DriverRadius.hero))
@@ -281,10 +283,11 @@ private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onRead
         )
         Column(Modifier.padding(18.dp)) {
             Text("PRIMEROS PASOS", style = MaterialTheme.typography.labelSmall, color = AccentMint, fontWeight = FontWeight.Bold)
-            Text("Listo en 3 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             StepRow(1, "Cargá tus mínimos", "Con tu costo de combustible calculamos cuánto pedir por km.", done[0], onThresholds, "step_thresholds")
             StepRow(2, "Elegí cómo leer las ofertas", "OCR es el camino simple. La lectura automática queda como opción avanzada.", done[1], onReading, "step_reading")
-            StepRow(3, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[2], onAi, "step_ai")
+            StepRow(3, "Probá el lector", if (BuildConfig.SIMULATOR_WATCH) "Abrí una oferta de prueba y fijate que aparezca la tarjeta. Se marca solo." else "Se marca solo cuando la app lea tu primera oferta.", done[2], if (BuildConfig.SIMULATOR_WATCH) onTestReader else onReading, "step_test_reader")
+            StepRow(4, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[3], onAi, "step_ai")
             TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Ocultar") }
         }
     }

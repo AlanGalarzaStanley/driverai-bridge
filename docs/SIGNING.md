@@ -23,7 +23,7 @@ secretos (`.github/workflows/android.yml`, paso “Firma estable del piloto”) 
 
 ## Cambio de firma debug → estable
 La primera instalación con firma estable **sí** pide desinstalar la versión debug anterior. Antes: exportar la copia
-de seguridad desde la app (Más → Datos → Exportar) y volver a importarla después.
+de seguridad desde la app (Más › Ajustes y umbrales › Copia de seguridad › Exportar) y volver a importarla después.
 
 ## Versión
 - `versionName` = `0.2.0-piloto-<sha corto del commit>`.

@@ -1,0 +1,50 @@
+# Kit de validación física del lector (≈ 2 minutos por app)
+
+Este kit es la **única** forma de pasar una app de “probado en emulador” a “probado en teléfono real”.
+Las pruebas de CI usan el simulador interno de Driver AI: **no prueban Uber, DiDi, Cabify ni inDrive reales**.
+Mientras no haya hojas de resultado completas, ninguna app se declara validada.
+
+## Antes de empezar (una vez por teléfono, 3 min)
+1. Instalar el APK identificado (nombre y SHA-256 en el resumen de la corrida de CI).
+2. En Driver AI: **Inicio › Primeros pasos** → cargar mínimos y elegir lectura (captura/OCR o automática).
+3. Paso **Probá el lector** con la oferta de prueba: debe aparecer la tarjeta. Si no aparece, no seguir: exportar el diagnóstico (abajo).
+4. Anotar: modelo del teléfono, versión de Android, versión de la app de viajes (Ajustes › Apps), modo de lectura.
+
+## Prueba por app (≈ 2 min, con la app de viajes en línea y SIN aceptar nada por Driver AI)
+| Paso | Qué hacer | Qué anotar |
+|---|---|---|
+| 1 | Esperar o provocar una oferta real. | Hora (HH:mm). |
+| 2 | Mirar si aparece la tarjeta de Driver AI. | Sí / No / Tardó (segundos aprox.). |
+| 3 | Comparar los números de la tarjeta con los de la oferta. | Precio ✔/✘, km recogida ✔/✘, min recogida ✔/✘, km viaje ✔/✘, min viaje ✔/✘. |
+| 4 | Si la tarjeta dice **Revisar**: ¿faltaba de verdad algún dato en pantalla? | Revisar correcto / Revisar de más. |
+| 5 | Dejar que la oferta desaparezca (aceptarla o rechazarla **vos, en la app de viajes**). | ¿La tarjeta se ocultó? ¿Apareció dos veces? |
+| 6 | Abrir pantallas que **no** son ofertas: Ganancias, Historial/Actividad, Mapa. | ¿Apareció alguna tarjeta falsa? |
+| 7 | **Más › Chequeo y permisos › Diagnóstico del lector › Compartir**. | Adjuntar el texto. |
+
+Repetir 3 ofertas por app si es posible (mínimo 1). Driver AI nunca toca la app de viajes: aceptar o rechazar lo hace siempre el conductor.
+
+## Qué contiene el diagnóstico exportado (y qué no)
+- Sí: app y versión de Driver AI, permisos (accesibilidad, superposición, captura), latencia p50/p95, motivo de cada lectura
+  (oferta / incompleta / no es oferta), regla del parser, campos encontrados y faltantes, si se usó OCR y por qué,
+  duplicados suprimidos, errores.
+- No: capturas, texto de pantalla, direcciones, nombres, teléfonos ni ubicación.
+
+## Hoja de resultado (copiar una por app y teléfono)
+```
+App: Uber | DiDi | Cabify | inDrive      Versión app: ____     Teléfono/Android: ____
+Modo de lectura: automática | captura    APK SHA-256 (8 primeros): ____   Fecha: ____
+Oferta 1: tarjeta Sí/No · tiempo __ s · precio ✔/✘ · rec km ✔/✘ · rec min ✔/✘ · viaje km ✔/✘ · viaje min ✔/✘ · Revisar correcto/de más · se ocultó Sí/No · duplicada Sí/No
+Oferta 2: ...
+Oferta 3: ...
+Pantallas que no son ofertas (Ganancias/Historial/Mapa): tarjeta falsa Sí/No
+Diagnóstico adjunto: Sí/No
+```
+
+## Criterio para marcar “probado en teléfono real”
+- Al menos 3 ofertas reales de esa app en al menos 1 teléfono, con hoja completa y diagnóstico adjunto.
+- Tarjeta en ≥ 2 de 3 ofertas, precio correcto en todas las que mostró tarjeta, 0 tarjetas falsas en pantallas que no son ofertas.
+- Si falla, se registra igual: el resultado negativo también es evidencia y guía la corrección del parser.
+
+## Registro
+Guardar cada hoja en `docs/evidencia-fisica/AAAA-MM-DD-<app>-<telefono>.md` (sin capturas con datos personales).
+Actualizar la tabla de estado por capacidad en `docs/AGENT_HANDOFF.md` solo con hojas existentes.

@@ -224,6 +224,9 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         } else if (showOverlay) {
             g.overlay.showEvaluation(rec, s.overlayCompact)
         }
+        if (rec.source != DataSource.MANUAL && s.readerVerifiedAt == null) {
+            g.scope.launch { g.settingsRepo.update { if (it.readerVerifiedAt == null) it.copy(readerVerifiedAt = rec.at) else it } }
+        }
         if (s.voiceEnabled && s.speakVerdicts && rec.source != DataSource.MANUAL) g.tts.speak(shortSpeech(rec.evaluation), s.voiceVolume)
     }
 
