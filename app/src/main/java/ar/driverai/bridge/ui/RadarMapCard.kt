@@ -3,6 +3,8 @@ package ar.driverai.bridge.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -131,18 +132,25 @@ internal fun RadarMapCard(
         SectionCaption("Dónde podría haber más pedidos. Driver AI recomienda; vos decidís.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             choices.forEach { c ->
-                FilterChip(
-                    selected = c.key == choice.key,
-                    enabled = c.slotStart != null,
-                    onClick = { choiceKey = c.key },
-                    label = {
-                        Column(Modifier.padding(vertical = 4.dp)) {
-                            Text(c.title, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                            Text(c.time ?: "sin datos", style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
-                    },
-                    modifier = Modifier.weight(1f).testTag("radar_time_${c.key}"),
-                )
+                val sel = c.key == choice.key
+                val enabled = c.slotStart != null
+                // Chip propio con poco relleno: FilterChip recortaba "Después" en pantallas de 320 dp.
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (sel) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.8f else 0.3f)),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected = sel, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab) { choiceKey = c.key }
+                        .testTag("radar_time_${c.key}"),
+                ) {
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val alpha = if (enabled) 1f else 0.5f
+                        Text(c.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+                        Text(c.time ?: "sin datos", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
+                    }
+                }
             }
         }
         Canvas(

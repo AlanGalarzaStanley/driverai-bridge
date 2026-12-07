@@ -1,3 +1,39 @@
+# Handoff — candidata de piloto `release/piloto-2026-12-06` (2026-12-06)
+
+- **Rama:** `release/piloto-2026-12-06`, desde `feature/v2-necesaria` `88301a1`. **PR #17** (borrador) contra `feature/v2-necesaria`. `main` no se tocó; no hubo force push.
+- **Integra:** `fix/radar-final-polish` `cc7176b` (= PR #15/#16). PR #14 queda cubierta (su aviso de eventos sin ubicación se reimplementó). `fix/lectura-cobro-firma` no se integró (código superado; solo se rescataron los nombres de secretos de firma).
+- **Evidencia exacta del APK:** en la descripción de la PR #17 (commit, corrida, artefacto, tamaño, SHA-256, versión, firma).
+- **Decisiones:** [`DECISIONS.md`](DECISIONS.md) (D-F0-01 … D-F4-01). **Revisión hostil:** [`REVIEW_LOG.md`](REVIEW_LOG.md).
+
+## Estado por capacidad
+Niveles: 1 Implementado · 2 Probado en CI/emulador · 3 Probado en teléfono real · 4 Validado en campo.
+
+| Capacidad | Nivel | Evidencia / falta |
+|---|---|---|
+| Lectura de ofertas (simulador, accesibilidad) | 2 | `accesibilidad_simulador_extremoAExtremo`, batería `OfferReaderRegressionTest`. Falta Uber/DiDi/Cabify/inDrive reales. |
+| Lectura por captura (OCR) | 1 | Controlada por motivo y espera; sin prueba instrumentada con MediaProjection real. |
+| Estados oferta / incompleta / no es oferta → "Revisar" | 2 | Pruebas unitarias del parser. |
+| Cálculo económico y veredicto | 2 | `OfferEvaluatorTest`, `evaluacionManual_conviene`. |
+| Oferta → Tomada → Terminada → Cobrada; solo cobro confirmado cuenta | 2 | `tarjetaCompacta_…SinCrearIngreso`, `historial_completaViajeYRegistraCobro…`. |
+| Sin duplicados | 2 | `deduplicacion_mismaOfertaNoSeRepite`. |
+| Copia de seguridad exportar/importar/deshacer | 2 (JVM) | `BackupTest` (6). La pantalla no tiene prueba instrumentada con selector de archivos. |
+| Diagnóstico exportable anonimizado | 2 (JVM) | `DiagnosticTextSanitizerTest`, `OfferReaderRegressionTest`. |
+| Radar: mapa, niveles, fichas, selector, sin datos | 2 | `RadarMapInstrumentedTest` (5, píxeles dentro del lienzo) + `RadarMapLayoutTest` (19). Coordenadas aproximadas. |
+| Primeros pasos con "Probá el lector" | 2 | `primerosPasos_seMuestranYSeOcultan` + captura. |
+| Informe IA externa en 6 pasos | 2 | `informeIA_pegarRevisarYCargarAlRadar`. |
+| Firma estable | 1 | Script + secretos documentados; sin secretos cargados aún. |
+| Copiloto local por reglas | 2 | Captura `copiloto`. |
+| Copiloto con IA en servidor | 1 | Cliente y función escritos, apagado por defecto, **no desplegado**; pruebas solo con servidor de prueba. |
+
+Nada está en nivel 3 ni 4: **no hubo pruebas en teléfono real ni en la calle.**
+
+## Próximo agente
+1. No integrar a `main`. Revisar y, si corresponde, fusionar la PR #17 en `feature/v2-necesaria`.
+2. Ejecutar el kit [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) con el propietario y cargar resultados reales (sin inventar).
+3. Activar firma estable antes de repartir a 5–10 conductores.
+
+---
+
 ## Estado posterior a la integración del Radar visual — 2026-12-01
 
 - PR #13 «Radar visual: mapa de calor y eventos por horario» se integró por squash en `feature/v2-necesaria`: commit `c0878abd85ef7b5372f76ecc40c95519877b83f1`. No se modificó `main`.

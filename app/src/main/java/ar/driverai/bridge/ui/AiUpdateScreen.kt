@@ -223,7 +223,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     enabled = r.signals.isNotEmpty(),
                     onClick = {
                         g.radar.importAi(r)
-                        message = "Listo: ${r.signals.size} señales cargadas al radar."
+                        message = if (r.signals.size == 1) "Listo: 1 señal cargada al Radar." else "Listo: ${r.signals.size} señales cargadas al Radar."
                         guideStep = 4
                         preview = null
                         answer = ""
