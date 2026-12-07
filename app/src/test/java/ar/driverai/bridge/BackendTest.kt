@@ -128,4 +128,19 @@ class LiveBackendContractTest {
         assertNotNull(pv.decision)
         assertNotNull(pv.zona_recomendada)
     }
+
+    /** Copiloto con IA real (Groq vía driverai-copiloto). Valida el contrato v1, no el contenido. */
+    @Test fun copilotoReal_cumpleContrato() = runBlocking {
+        Assume.assumeTrue(System.getenv("LIVE_BACKEND") == "1")
+        val client = ar.driverai.bridge.copilot.RemoteCopilotClient(BuildConfig.BACKEND_BASE_URL)
+        val req = ar.driverai.bridge.copilot.CopilotRemoteRequest(
+            pregunta = "¿Cómo voy hoy?",
+            observados = mapOf("ingresos_anotados_hoy_ars" to "18000", "objetivo_diario_ars" to "60000"),
+        )
+        val r = client.ask(req)
+        assertTrue("El copiloto real no cumplió el contrato: $r", r is ar.driverai.bridge.copilot.RemoteCopilotResult.Ok)
+        val ok = r as ar.driverai.bridge.copilot.RemoteCopilotResult.Ok
+        assertTrue(ok.answer.confianza in ar.driverai.bridge.copilot.RemoteCopilotContract.CONFIDENCE)
+        assertTrue(ok.answer.recomendacion.isNotBlank())
+    }
 }

@@ -60,3 +60,22 @@
 ### D-F4-01 · Paso “Probá el lector” en primeros pasos
 - **Decisión:** 4 pasos; el nuevo abre la oferta de prueba y se marca solo cuando el lector automático reconoce una oferta (`readerVerifiedAt`).
 - **Por qué:** el conductor confirma que el lector funciona en su teléfono antes de salir a trabajar.
+
+### D-F5-01 · Copiloto con IA en el backend real (Groq)
+- **Decisión:** desplegar `driverai-copiloto` usando la misma clave de Groq que ya usa `driverai-reporte` (leída en el servidor desde `system_config`) y el mismo modelo `openai/gpt-oss-120b`. Activarlo por defecto en la app con respaldo local.
+- **Motivo:** el propietario pidió conectar la app al backend real con Groq y autorizó explícitamente el despliegue. Reutilizar la clave existente evita pedir secretos nuevos.
+- **Resguardos:** límite diario por instalación (80) y total (1500); validación del contrato en servidor y en la app; prompt que prohíbe inventar demanda o ingresos y tratar el índice como cantidad; se puede apagar en Ajustes avanzados.
+
+### D-F5-02 · Firma estable del piloto
+- **Decisión:** clave RSA 2048 generada en el entorno del agente, cargada como secretos `DRIVERAI_*` de GitHub (autorización explícita del propietario). Copia de respaldo entregada al propietario fuera del repositorio.
+- **Consecuencia:** quien tenga instalada una build con firma debug debe desinstalarla una vez (exportando antes la copia de seguridad). Desde esta build, las actualizaciones se instalan encima.
+
+### D-F5-03 · Distribución a los 10 conductores
+- **Decisión:** pre-release de GitHub `piloto-2026-12-06` marcada como pre-release y "piloto, no producción", con el APK validado por CI (mismo SHA-256 que probó el emulador).
+- **Motivo:** los artefactos de Actions exigen cuenta de GitHub; un conductor no la tiene. El propietario autorizó la pre-release sabiendo que el repositorio es público.
+- **No es** una release de producción ni distribución pública: no se marca como "latest", no se anuncia, y el texto lo aclara.
+
+### D-F5-04 · Seguridad de tablas existentes (pendiente)
+- **Hallazgo:** con la clave pública (anon) se pueden leer y escribir `conductores` (nombre, teléfono, PIN), `turnos`, `viajes_historicos` y otras tablas; y ejecutar `buscar_conductor_por_telefono`.
+- **Propuesta:** `supabase/migrations/20261206_driverai_cerrar_tablas_privadas.sql` (RLS sin políticas en tablas privadas, lectura pública en tablas de referencia, revocar ejecución anon). Verificado que todas las funciones `driverai-*` usan `service_role` y que la web publicada no consulta Supabase.
+- **Estado:** **no aplicada**; requiere autorización específica del propietario por tocar tablas en producción.

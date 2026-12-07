@@ -71,7 +71,12 @@ class AppGraph(val app: DriverAiApp) {
     val walletRepo = MoneyLedgerRepository(app.driverStore)
     val vehicleRepo = VehicleRecordsRepository(app.driverStore)
     val api = DriverAiApi(BuildConfig.BACKEND_BASE_URL)
-    val remoteCopilot = ar.driverai.bridge.copilot.RemoteCopilotClient(BuildConfig.BACKEND_BASE_URL)
+    /** Identificador anónimo y aleatorio de esta instalación: solo sirve para el límite diario del copiloto con IA. */
+    val installId: String by lazy {
+        val prefs = app.getSharedPreferences("driverai_install", android.content.Context.MODE_PRIVATE)
+        prefs.getString("id", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("id", it).apply() }
+    }
+    val remoteCopilot = ar.driverai.bridge.copilot.RemoteCopilotClient(BuildConfig.BACKEND_BASE_URL, installId = { installId })
     val strategic = StrategicRepository(api)
     val weather = LocalWeatherRepository()
     val shiftBriefing = ShiftBriefingRepository(app.driverStore)

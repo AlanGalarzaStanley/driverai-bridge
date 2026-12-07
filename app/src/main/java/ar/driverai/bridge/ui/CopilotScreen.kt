@@ -162,8 +162,8 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text("Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
-                    Text(if (settings.remoteCopilotEnabled) "IA en el servidor activada (prueba). Si no responde, contesta el copiloto local." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
+                    Text(if (settings.remoteCopilotEnabled) "Usa tus datos resumidos, sin capturas ni pasajeros. Si la IA no responde, contesta el local. Se apaga en Ajustes." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
             if (CopilotConversation.messages.isEmpty()) {

@@ -121,6 +121,9 @@ class AppInstrumentedTest {
     }
 
     @Test fun objetivoDiario_yCopilotoAbreDatosConIA() {
+        // Esta prueba valida el copiloto local (sin red): se apaga la IA del servidor de forma explícita.
+        kotlinx.coroutines.runBlocking { DriverAiApp.graph.settingsRepo.update { it.copy(remoteCopilotEnabled = false) } }
+        assertTrue(waitFor(3000) { !DriverAiApp.graph.settings.value.remoteCopilotEnabled })
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
         compose.onNodeWithTag("set_daily_target").performScrollTo().performTextInput("15000")

@@ -100,6 +100,8 @@ object RemoteCopilotContract {
 
 class RemoteCopilotClient(
     private val baseUrl: String,
+    /** Id anónimo de instalación (límite de uso por conductor en el servidor). Nunca el teléfono ni el nombre. */
+    private val installId: () -> String? = { null },
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(18, TimeUnit.SECONDS).build(),
 ) {
@@ -108,7 +110,9 @@ class RemoteCopilotClient(
     suspend fun ask(req: CopilotRemoteRequest): RemoteCopilotResult = withContext(Dispatchers.IO) {
         val body = AppJson.encodeToString(CopilotRemoteRequest.serializer(), req)
         val http = Request.Builder().url(baseUrl.trimEnd('/') + "/driverai-copiloto")
-            .post(body.toRequestBody(jsonType)).header("Accept", "application/json").build()
+            .post(body.toRequestBody(jsonType)).header("Accept", "application/json")
+            .apply { installId()?.take(64)?.let { header("X-DriverAI-Install", it) } }
+            .build()
         try {
             client.newCall(http).execute().use { resp ->
                 if (resp.code == 404) return@withContext RemoteCopilotResult.Unavailable("El copiloto con IA no está activado en el servidor")

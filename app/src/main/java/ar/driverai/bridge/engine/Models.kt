@@ -101,7 +101,7 @@ data class DriverSettings(
     /** Primera vez que el lector automático reconoció una oferta en este teléfono (prueba del onboarding). */
     val readerVerifiedAt: Long? = null,
     /** Copiloto con IA en servidor (P3). Apagado por defecto; solo funciona si la función está desplegada. */
-    val remoteCopilotEnabled: Boolean = false,
+    val remoteCopilotEnabled: Boolean = true,
 ) {
     val hasPickupLimit: Boolean get() = maxPickupKm != null || maxPickupMin != null
 

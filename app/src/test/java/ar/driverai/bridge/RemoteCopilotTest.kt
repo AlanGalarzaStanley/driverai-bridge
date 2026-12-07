@@ -37,6 +37,19 @@ class RemoteCopilotTest {
         assertFalse(req.headers.names().any { it.equals("Authorization", true) })
     }
 
+    @Test fun idDeInstalacion_seEnviaSoloComoCabecera() = runBlocking {
+        server.enqueue(MockResponse().setBody(valid))
+        val c = RemoteCopilotClient(server.url("/functions/v1/").toString(), installId = { "abc-123" })
+        assertTrue(c.ask(CopilotRemoteRequest(pregunta = "x")) is RemoteCopilotResult.Ok)
+        val req = server.takeRequest()
+        assertEquals("abc-123", req.getHeader("X-DriverAI-Install"))
+        assertFalse(req.body.readUtf8().contains("abc-123"))
+    }
+
+    @Test fun porDefecto_laIAEstaActivadaConRespaldoLocal() {
+        assertTrue(ar.driverai.bridge.engine.DriverSettings().remoteCopilotEnabled)
+    }
+
     @Test fun funcionNoDesplegada_esNoDisponible() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(404))
         val r = client.ask(CopilotRemoteRequest(pregunta = "hola"))

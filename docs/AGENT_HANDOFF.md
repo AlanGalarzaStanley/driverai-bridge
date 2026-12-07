@@ -21,16 +21,16 @@ Niveles: 1 Implementado · 2 Probado en CI/emulador · 3 Probado en teléfono re
 | Radar: mapa, niveles, fichas, selector, sin datos | 2 | `RadarMapInstrumentedTest` (5, píxeles dentro del lienzo) + `RadarMapLayoutTest` (19). Coordenadas aproximadas. |
 | Primeros pasos con "Probá el lector" | 2 | `primerosPasos_seMuestranYSeOcultan` + captura. |
 | Informe IA externa en 6 pasos | 2 | `informeIA_pegarRevisarYCargarAlRadar`. |
-| Firma estable | 1 | Script + secretos documentados; sin secretos cargados aún. |
+| Firma estable | 2 | Clave del piloto creada y cargada como secretos de GitHub (2026-12-06); CI firma app y pruebas con ella. Huella en `docs/SIGNING.md`. |
 | Copiloto local por reglas | 2 | Captura `copiloto`. |
-| Copiloto con IA en servidor | 1 | Cliente y función escritos, apagado por defecto, **no desplegado**; pruebas solo con servidor de prueba. |
+| Copiloto con IA en servidor | 2 | Desplegado con Groq `openai/gpt-oss-120b`, activado por defecto con respaldo local y límite diario; contrato probado en vivo en CI. Sin prueba en teléfono real. |
 
 Nada está en nivel 3 ni 4: **no hubo pruebas en teléfono real ni en la calle.**
 
 ## Próximo agente
 1. No integrar a `main`. Revisar y, si corresponde, fusionar la PR #17 en `feature/v2-necesaria`.
 2. Ejecutar el kit [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) con el propietario y cargar resultados reales (sin inventar).
-3. Activar firma estable antes de repartir a 5–10 conductores.
+3. Firma estable: activada (2026-12-06).
 
 ---
 

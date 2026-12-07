@@ -139,7 +139,7 @@ fun SettingsScreen() {
             Text(if (advanced) "Ocultar ajustes avanzados" else "Ajustes avanzados")
         }
         if (advanced) {
-            Section("Copiloto con IA (prueba)") {
+            Section("Copiloto con IA") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Usar IA en el servidor", Modifier.weight(1f))
                     Switch(saved.remoteCopilotEnabled, { v -> scope.launch { g.settingsRepo.update { it.copy(remoteCopilotEnabled = v) } } }, modifier = Modifier.testTag("set_remote_copilot"))

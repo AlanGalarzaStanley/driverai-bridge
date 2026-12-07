@@ -1,8 +1,9 @@
 # Piloto con flota — candidata `release/piloto-2026-12-06`
 
 ## Build candidata (2026-12-06)
+- **Descarga para conductores (sin cuenta de GitHub):** pre-release [`piloto-2026-12-06`](https://github.com/AlanGalarzaStanley/driverai-bridge/releases/tag/piloto-2026-12-06), archivo `driverai-piloto.apk`. Compartir el enlace solo con los conductores del piloto.
 - **APK:** artefacto `driverai-debug-apk-<run>` de la última corrida verde de la [PR #17](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/17). La descripción de la PR tiene el enlace, commit, número de corrida, tamaño y SHA-256 exactos (un documento no puede contener la huella del commit que lo incluye).
-- **Versión:** `0.2.0-piloto-<sha7>`; versionCode = número de corrida de CI. Firma debug mientras no se carguen los secretos de [`SIGNING.md`](SIGNING.md).
+- **Versión:** `0.2.0-piloto-<sha7>`; versionCode = número de corrida de CI. Firma estable del piloto (huella en [`SIGNING.md`](SIGNING.md)): las próximas versiones se instalan encima sin perder datos.
 - Cada APK trae `build-info.txt` con commit, corrida, versión, permisos y SHA-256; el job del emulador prueba ese mismo archivo (mismo SHA-256).
 - **Estado:** candidata para piloto controlado. **No** es release de producción. Probada en CI y emulador; **no probada todavía en teléfono real ni en la calle.**
 - Con firma debug, instalar una build futura firmada con la clave del piloto obliga a desinstalar: exportá antes la copia de seguridad (Más › Ajustes y umbrales › Copia de seguridad).
@@ -16,7 +17,7 @@
 
 ## Antes de entregar a 5–10 conductores
 - [ ] Kit de [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) completo en al menos 1 teléfono con Uber (y DiDi/Cabify/inDrive si se usan).
-- [ ] Firma estable activada ([`SIGNING.md`](SIGNING.md)), para actualizar sin perder datos.
+- [x] Firma estable activada ([`SIGNING.md`](SIGNING.md)), para actualizar sin perder datos.
 - [ ] Consentimiento leído y aceptado por cada conductor (texto abajo).
 - [ ] Canal de soporte definido.
 
@@ -51,7 +52,7 @@ Ningún número de esta tabla existe todavía: se miden durante el piloto.
 - **SHA-256 del APK:** `8956e589a84a8046351d75c31eb36dd9e4fd5b61420aaeef5cec6e67a769849e`.
 - **CI run 123, intento 2:** compilación, pruebas unitarias, lint, contrato backend y 17 pruebas instrumentadas en emulador pasaron. El primer intento tuvo un timeout aislado en una prueba de tarjeta compacta; el reintento pasó. La validación automatizada no sustituye una prueba de Uber en teléfono físico.
 - **Mejora incluida:** Radar visual con mapa geográfico, zonas coloreadas según el índice relativo, selector temporal y eventos consultables. El índice no es demanda medida ni garantía de viajes; barrios aproximados y conexión requerida para cargar el mapa.
-- **Estado:** candidato para piloto controlado, no release de producción. Firma debug; una build firmada con otra clave puede requerir desinstalar la anterior y perder los datos locales.
+- **Estado:** candidato para piloto controlado, no release de producción. Firma estable del piloto desde la corrida posterior a 156; quien tenga una build anterior (firma debug) debe desinstalarla una vez, exportando antes la copia de seguridad.
 - **Límite de despliegue:** empezar con 1–2 conductores, consentimiento informado y ofertas observadas; no ampliar a 5–10 hasta validar lectura real, falsos positivos, batería, permisos y carga del mapa. No compartir capturas con datos personales ni habilitar sincronización de diarios.
 # Piloto con flota (hasta 50 autos)
 
@@ -59,7 +60,7 @@ Ningún número de esta tabla existe todavía: se miden durante el piloto.
 
 ## Claves, permisos y distribución del piloto
 
-- Para el motor económico local, el OCR local y el flujo actual de Radar con informe externo copiado/pegado **no hace falta cargar una API key de Groq, OpenAI ni otra IA**. El copiloto conversacional actual responde con reglas locales; todavía no invoca un LLM.
+- El copiloto con IA usa Groq desde el servidor (ver [`COPILOTO_IA.md`](COPILOTO_IA.md)); el conductor no carga ninguna clave. Si la IA no responde, contesta el copiloto local. Se apaga en Ajustes avanzados.
 - La app tiene configurada la URL pública de las funciones existentes de Supabase. El cliente actual no usa una clave privada en el APK; la prueba de contrato confirma que los endpoints actuales responden sin autorización. Eso no equivale a una arquitectura privada para datos de flota: no enviar datos personales ni habilitar sincronización de diarios hasta diseñar autenticación, autorización, límites de uso y retención.
 - No agregar nunca una clave de administrador/service-role, token secreto de proveedor o clave privada dentro del código, APK o Ajustes. Un secreto incluido en una app Android puede extraerse. Si se incorpora un LLM más adelante, la clave debe quedar en un backend protegido y la app debe llamar a ese backend con controles de acceso y cuotas.
 - La lectura automática por Accesibilidad es opcional. Para empezar el piloto, usar OCR por captura si la configuración avanzada de Android resulta engorrosa. Confirmar en cada teléfono que el permiso de captura fue aceptado y que el botón flotante aparece.
@@ -85,7 +86,7 @@ Ningún número de esta tabla existe todavía: se miden durante el piloto.
 5. Hacer una oferta de prueba con **Inicio › Probar una oferta a mano**.
 
 ## Consentimiento (texto sugerido)
-> "Vas a usar DriverAI en modo piloto. La app lee las ofertas que aparecen en tu pantalla solo para recomendarte; **no acepta ni rechaza nada** y no envía capturas, nombres, teléfonos ni direcciones. Tus datos quedan en tu teléfono. Una vez por semana te pedimos que compartas el resumen desde Informes; podés revisar el texto antes de enviarlo y dejar de participar cuando quieras."
+> "Vas a usar DriverAI en modo piloto. La app lee las ofertas que aparecen en tu pantalla solo para recomendarte; **no acepta ni rechaza nada** y no envía capturas, nombres, teléfonos ni direcciones. Tus datos quedan en tu teléfono. Si le preguntás algo al Copiloto, se envía tu pregunta con un resumen (zona, última oferta, lo que anotaste hoy y el Radar) a un servidor con IA; podés apagarlo en Ajustes. Una vez por semana te pedimos que compartas el resumen desde Informes; podés revisar el texto antes de enviarlo y dejar de participar cuando quieras."
 
 ## Resumen semanal (sin servidor)
 - En **Más › Informes › Resumen para tu flota**, el conductor toca **Compartir** (semana actual o "Semana pasada") y lo envía por WhatsApp o correo al responsable.

@@ -5,7 +5,10 @@ Android identifica a una app por su firma. Si la próxima versión viene con otr
 desinstalar, y al desinstalar se borran historial y billetera. Con una **firma estable** se instala encima y no se pierde nada.
 
 ## Estado actual
-- Sin secretos cargados, la CI firma con la clave **debug del runner**, que puede cambiar entre corridas.
+- **Activada el 2026-12-06.** Secretos `DRIVERAI_KEYSTORE_BASE64`, `DRIVERAI_KEYSTORE_PASSWORD`, `DRIVERAI_KEY_ALIAS` (`driverai`) y `DRIVERAI_KEY_PASSWORD` cargados en GitHub.
+- Certificado SHA-256 de la firma del piloto: `f0ef2221dce58ce343865043d5c83534ee8ab156000fa7a89a545b6464c03ede`. Toda build que no muestre esta huella no es del piloto.
+- El propietario tiene la copia de respaldo (archivo `.jks` + contraseña). Si se pierde, no se pueden publicar actualizaciones que se instalen encima: habría que desinstalar en cada teléfono.
+- Sin secretos (por ejemplo, en forks), la CI firma con la clave **debug del runner**, que puede cambiar entre corridas.
 - El resumen de cada corrida (pestaña *Summary* de Actions) muestra `Firma:` y `Certificado SHA-256:`. Si dos
   corridas muestran el mismo certificado, se puede instalar una encima de la otra.
 

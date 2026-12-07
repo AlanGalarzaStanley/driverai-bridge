@@ -1,78 +1,116 @@
-// Driver AI — copiloto con IA (contrato v1). NO desplegada todavía: ver docs/COPILOTO_IA.md.
-// Las claves del proveedor viven solo como secretos de Supabase; nunca en la app.
-// Variables: COPILOTO_PROVIDER (openai | anthropic), COPILOTO_MODEL, COPILOTO_API_KEY.
+// Driver AI — copiloto con IA (contrato v1).
+// La clave del proveedor NO está en la app: se lee en el servidor desde system_config (GROQ_API_KEY),
+// igual que driverai-reporte. Proveedor intercambiable por variables de entorno.
+// Límite de uso diario por cliente y total (tabla driverai_copiloto_uso) para acotar costos.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
 
-type Req = {
-  version?: number;
-  pregunta?: string;
-  observados?: Record<string, string>;
-  calculos?: Record<string, string>;
-  respuestaLocal?: string | null;
-};
+const LIMITE_CLIENTE = Number(Deno.env.get("COPILOTO_LIMITE_CLIENTE") ?? "80");
+const LIMITE_TOTAL = Number(Deno.env.get("COPILOTO_LIMITE_TOTAL") ?? "1500");
+const PROVIDER = Deno.env.get("COPILOTO_PROVIDER") ?? "groq";
+const MODEL = Deno.env.get("COPILOTO_MODEL") ?? "openai/gpt-oss-120b";
 
-const SYSTEM = `Sos el copiloto de un conductor de apps en AMBA. Respondé en español rioplatense, breve.
-Usá SOLO los datos recibidos. No inventes demanda, eventos ni ingresos. El índice del Radar es relativo, no una predicción de viajes.
-Nunca digas que aceptaste o rechazaste un viaje: el conductor decide.
-Devolvé SOLO JSON: {"observados":[],"calculos":[],"inferencias":[],"recomendacion":"","confianza":"alta|media|baja","fuentes":[]}.
-"observados" y "calculos" deben copiar datos recibidos; lo que deduzcas va en "inferencias".`;
+const SYSTEM = `Sos el copiloto de un conductor de apps de viaje en AMBA. Español rioplatense, frases cortas, sin vueltas.
+Reglas:
+- Usá SOLO los datos recibidos. No inventes demanda, eventos, tarifas ni ingresos.
+- El índice del Radar es relativo (0-100, compara zonas entre sí). No digas "alta demanda" ni cantidades de viajes: decí "índice más alto que..." o "mejor ubicada en el Radar".
+- La confianza nunca es "alta" si la recomendación depende solo del Radar: usá "media" o "baja".
+- Los ingresos solo cuentan si el conductor los anotó como cobrados.
+- Nunca digas que aceptaste o rechazaste un viaje: el conductor decide.
+- Si faltan datos para responder, decilo y bajá la confianza.
+Respondé SOLO con JSON válido, sin texto extra:
+{"observados":[],"calculos":[],"inferencias":[],"recomendacion":"","confianza":"alta|media|baja","fuentes":[]}
+- "observados" y "calculos": copiá los datos recibidos que usaste, en formato "nombre: valor" (máx. 3 cada uno). No los dejes vacíos si recibiste datos.
+- "inferencias": lo que deducís (máx. 3).
+- "recomendacion": 1 o 2 oraciones, máximo 300 caracteres.
+- "fuentes": de dónde salen los datos (ej. "Radar local", "Billetera", "última oferta").`;
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const HEADERS = { "Content-Type": "application/json" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 
-async function callProvider(provider: string, model: string, key: string, user: string): Promise<string> {
-  if (provider === "anthropic") {
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model, max_tokens: 500, system: SYSTEM, messages: [{ role: "user", content: user }] }),
-    });
-    if (!r.ok) throw new Error(`proveedor ${r.status}`);
-    const d = await r.json();
-    return d.content?.[0]?.text ?? "";
-  }
-  const r = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model, max_tokens: 500, response_format: { type: "json_object" },
-      messages: [{ role: "system", content: SYSTEM }, { role: "user", content: user }],
-    }),
-  });
-  if (!r.ok) throw new Error(`proveedor ${r.status}`);
-  const d = await r.json();
-  return d.choices?.[0]?.message?.content ?? "";
+function sb() {
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 }
 
-function valid(a: any): boolean {
-  return a && typeof a.recomendacion === "string" && a.recomendacion.trim().length > 0 &&
-    ["alta", "media", "baja"].includes(String(a.confianza).toLowerCase());
+async function providerKey(): Promise<string> {
+  const env = Deno.env.get("COPILOTO_API_KEY");
+  if (env) return env;
+  const { data } = await sb().from("system_config").select("value").eq("key", "GROQ_API_KEY").single();
+  return (data?.value as string) ?? "";
+}
+
+async function clientId(req: Request): Promise<string> {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocido";
+  const inst = (req.headers.get("x-driverai-install") ?? "").slice(0, 64);
+  const raw = new TextEncoder().encode(`${inst || ip}|driverai`);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", raw));
+  return Array.from(h.slice(0, 12)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function callProvider(key: string, user: string, jsonMode = true): Promise<string> {
+  const url = PROVIDER === "openai" ? "https://api.openai.com/v1/chat/completions" : "https://api.groq.com/openai/v1/chat/completions";
+  const body: Record<string, unknown> = {
+    model: MODEL, max_tokens: 900, temperature: 0.2,
+    messages: [{ role: "system", content: SYSTEM }, { role: "user", content: user }],
+  };
+  if (jsonMode) body.response_format = { type: "json_object" };
+  if (PROVIDER === "groq" && MODEL.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
+  const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) {
+    const detalle = (await r.text()).slice(0, 300).replace(/gsk_[A-Za-z0-9]+/g, "[clave]");
+    throw new Error(`proveedor ${r.status}: ${detalle}`);
+  }
+  const d = await r.json();
+  return d?.choices?.[0]?.message?.content ?? "";
+}
+
+function clean(a: any) {
+  const list = (v: unknown) => Array.isArray(v) ? v.filter((x) => typeof x === "string").map((x) => x.slice(0, 160)).slice(0, 3) : [];
+  return {
+    observados: list(a.observados), calculos: list(a.calculos), inferencias: list(a.inferencias),
+    recomendacion: String(a.recomendacion ?? "").trim().slice(0, 400),
+    confianza: String(a.confianza ?? "").toLowerCase(),
+    fuentes: list(a.fuentes),
+  };
 }
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Usá POST" }, 405);
-  const provider = Deno.env.get("COPILOTO_PROVIDER") ?? "";
-  const model = Deno.env.get("COPILOTO_MODEL") ?? "";
-  const key = Deno.env.get("COPILOTO_API_KEY") ?? "";
-  if (!provider || !model || !key) return json({ ok: false, error: "Copiloto con IA sin configurar en el servidor" });
-
-  let body: Req;
+  let body: any;
   try { body = await req.json(); } catch { return json({ ok: false, error: "JSON inválido" }, 400); }
-  const pregunta = (body.pregunta ?? "").toString().slice(0, 300).trim();
+  const pregunta = String(body?.pregunta ?? "").slice(0, 300).trim();
   if (!pregunta) return json({ ok: false, error: "Falta la pregunta" }, 400);
 
+  const permitido = await sb().rpc("driverai_copiloto_contar", { p_cliente: await clientId(req), p_limite_cliente: LIMITE_CLIENTE, p_limite_total: LIMITE_TOTAL });
+  if (permitido.error) return json({ ok: false, error: "Límite de uso no disponible" });
+  if (permitido.data !== true) return json({ ok: false, error: "Límite diario de consultas con IA alcanzado" });
+
+  const key = await providerKey();
+  if (!key) return json({ ok: false, error: "Copiloto con IA sin configurar en el servidor" });
+
+  const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v)) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).slice(0, 15).map(([k, x]) => [k.slice(0, 40), String(x).slice(0, 120)])) : {};
   const user = JSON.stringify({
     pregunta,
-    observados: body.observados ?? {},
-    calculos: body.calculos ?? {},
-    respuestaLocal: body.respuestaLocal ?? null,
+    observados: obj(body.observados),
+    calculos: obj(body.calculos),
+    respuestaLocal: body.respuestaLocal ? String(body.respuestaLocal).slice(0, 600) : null,
   });
   try {
-    const text = await callProvider(provider, model, key, user);
-    const parsed = JSON.parse(text.replace(/^```json\s*|```$/g, ""));
-    if (!valid(parsed)) return json({ ok: false, error: "El modelo no cumplió el formato" });
-    return json({ ok: true, proveedor: provider, modelo: model, respuesta: parsed });
+    let text: string;
+    try {
+      text = await callProvider(key, user);
+    } catch (e) {
+      // Reintento único sin modo JSON estricto (algunos modelos fallan la validación del proveedor).
+      console.error("copiloto: primer intento", String(e).slice(0, 300));
+      text = await callProvider(key, user, false);
+    }
+    const m = text.match(/\{[\s\S]*\}/);
+    const a = clean(m ? JSON.parse(m[0]) : {});
+    if (!a.recomendacion || !["alta", "media", "baja"].includes(a.confianza)) return json({ ok: false, error: "El modelo no cumplió el formato" });
+    return json({ ok: true, proveedor: PROVIDER, modelo: MODEL, respuesta: a });
   } catch (e) {
-    // No se reenvían detalles del proveedor (podrían incluir datos de la cuenta).
+    // Al cliente no se le reenvían detalles del proveedor; quedan solo en los logs del servidor.
+    console.error("copiloto:", String(e).slice(0, 400));
     return json({ ok: false, error: "No se pudo consultar el modelo" });
   }
 });

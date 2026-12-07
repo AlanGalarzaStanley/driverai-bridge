@@ -32,3 +32,10 @@ Cada fase se revisa buscando lo que puede salir mal antes de darla por cerrada. 
 ## F5 — Copiloto con IA
 - Cliente y función escritos; apagado por defecto; sin claves en la app. **No desplegado ni probado con un modelo real.** Pruebas solo con servidor de prueba local.
 - Riesgo: función pública sin límite de uso → costo. Documentado en `COPILOTO_IA.md`.
+
+## F6 — Backend real, firma estable y distribución (2026-12-06)
+- `driverai-copiloto` desplegado (v3) con Groq `openai/gpt-oss-120b`; 4/4 consultas reales `ok:true`. Prompt corregido tras ver "alta demanda" con confianza alta sobre el índice relativo.
+- Migración `driverai_copiloto_uso` aplicada (límite diario). Advisor: solo aviso informativo esperado (RLS sin políticas, a propósito).
+- Hallazgo de seguridad previo: tablas de conductores accesibles con la clave pública. Migración propuesta, no aplicada (falta autorización específica). Ver D-F5-04.
+- Firma estable: app y APK de pruebas firmados con la misma clave (verificado con apksigner localmente).
+- Local: 229 pruebas unitarias, 0 fallas; contrato en vivo (2 pruebas) OK; lint 0 errores.
