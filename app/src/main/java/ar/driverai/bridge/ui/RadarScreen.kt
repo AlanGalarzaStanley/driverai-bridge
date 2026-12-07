@@ -52,12 +52,8 @@ import java.util.Locale
 private val hhmm = SimpleDateFormat("HH:mm", Locale("es", "AR"))
 private val dayHhmm = SimpleDateFormat("EEE d/M HH:mm", Locale("es", "AR"))
 
-internal fun levelColor(l: DemandLevel): Color = when (l) {
-    DemandLevel.MUY_ALTA -> DriverPalette.mint
-    DemandLevel.ALTA -> DriverPalette.success.copy(alpha = 0.85f)
-    DemandLevel.MEDIA -> DriverPalette.warning
-    DemandLevel.BAJA -> DriverPalette.textMuted
-}
+/** Misma paleta que el mapa: un nivel tiene un solo color en toda la app. */
+internal fun levelColor(l: DemandLevel): Color = RadarColors.of(l)
 
 internal fun confidenceLabel(c: Double): String = when {
     c >= 0.65 -> "confianza alta"
@@ -75,6 +71,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     val city = Cities.byId(settings.cityId)
     var showAdd by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
+    var showPlan by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { g.radar.refreshIfStale() }
 
@@ -89,7 +86,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         if (f == null) {
             Section("Calculando", Modifier.testTag("radar_loading")) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         } else {
-            RadarMapCard(f, IntelRepository.allSignals(cache))
+            RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
             val now = f.now()
             val top = now.firstOrNull()
             Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
@@ -114,8 +111,12 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                 }
             }
 
+            TextButton(onClick = { showPlan = !showPlan }, modifier = Modifier.fillMaxWidth().testTag("radar_plan_toggle")) {
+                Text(if (showPlan) "Ocultar plan del día" else "Ver plan del día")
+            }
+            if (showPlan) PlanDelDiaSection(onOpenAi = onOpenAi)
+
             if (details) {
-                PlanDelDiaSection(onOpenAi = onOpenAi)
 
                 Section("Top zonas en esta franja") {
                     now.take(3).forEachIndexed { i, w -> ZoneRow(i + 1, w) }

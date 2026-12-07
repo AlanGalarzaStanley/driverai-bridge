@@ -3,12 +3,52 @@ package ar.driverai.bridge.intel
 /** Coordenadas aproximadas para la vista esquemática offline del Radar. No son navegación ni cartografía en tiempo real. */
 data class RadarGeoPoint(val lat: Double, val lon: Double)
 
+/**
+ * Única fuente de geografía del Radar (zonas, recintos, costa). Todo dibujo y prueba del mapa
+ * usa estos datos; no hay una segunda implementación (ver docs/DECISIONS.md, D-F2-01).
+ */
 object RadarMapGeo {
-    // Ventana que incluye AMBA, Ezeiza y La Plata sin aplastar La Plata contra el borde.
-    const val MIN_LON = -58.70
-    const val MAX_LON = -57.90
-    const val NORTH_LAT = -34.42
-    const val SOUTH_LAT = -34.98
+    // Encuadre núcleo: CABA y primer cordón. Lo que queda afuera se muestra en el borde con dirección.
+    const val CORE_NORTH = -34.50
+    const val CORE_SOUTH = -34.74
+    const val CORE_WEST = -58.56
+    const val CORE_EAST = -58.20
+
+    /** Costa del Río de la Plata de norte a sur (aproximada, suficiente para un mapa esquemático). */
+    val coast: List<RadarGeoPoint> = listOf(
+        RadarGeoPoint(-34.420, -58.535), // hacia San Isidro / Tigre (fuera del encuadre)
+        RadarGeoPoint(-34.500, -58.472), // Olivos
+        RadarGeoPoint(-34.543, -58.443), // Ciudad Universitaria
+        RadarGeoPoint(-34.5575, -58.4165), // Aeroparque
+        RadarGeoPoint(-34.585, -58.368), // Retiro
+        RadarGeoPoint(-34.606, -58.352), // Puerto Madero
+        RadarGeoPoint(-34.652, -58.322), // Dock Sud
+        RadarGeoPoint(-34.720, -58.232), // Quilmes
+        RadarGeoPoint(-34.800, -58.110), // hacia Berazategui / La Plata (fuera del encuadre)
+    )
+
+    /** Polígono de agua: la costa cerrada hacia el este, más allá de cualquier encuadre posible. */
+    val water: List<RadarGeoPoint> = coast + listOf(
+        RadarGeoPoint(-35.20, -57.40),
+        RadarGeoPoint(-34.00, -57.40),
+        RadarGeoPoint(-34.00, -58.535),
+    )
+
+    fun isWater(p: RadarGeoPoint): Boolean {
+        var inside = false
+        var j = water.size - 1
+        for (i in water.indices) {
+            val a = water[i]; val b = water[j]
+            if ((a.lat > p.lat) != (b.lat > p.lat) &&
+                p.lon < (b.lon - a.lon) * (p.lat - a.lat) / (b.lat - a.lat) + a.lon
+            ) inside = !inside
+            j = i
+        }
+        return inside
+    }
+
+    fun isInCore(p: RadarGeoPoint): Boolean =
+        p.lat <= CORE_NORTH && p.lat >= CORE_SOUTH && p.lon >= CORE_WEST && p.lon <= CORE_EAST
 
     val zoneGeo: Map<String, RadarGeoPoint> = mapOf(
         "microcentro" to RadarGeoPoint(-34.604, -58.382),
@@ -16,7 +56,7 @@ object RadarMapGeo {
         "retiro" to RadarGeoPoint(-34.592, -58.375),
         "recoleta" to RadarGeoPoint(-34.589, -58.393),
         "palermo" to RadarGeoPoint(-34.573, -58.423),
-        "aeroparque" to RadarGeoPoint(-34.558, -58.416),
+        "aeroparque" to RadarGeoPoint(-34.562, -58.423),
         "belgrano" to RadarGeoPoint(-34.562, -58.456),
         "nunez" to RadarGeoPoint(-34.545, -58.449),
         "villa_urquiza" to RadarGeoPoint(-34.571, -58.488),
@@ -64,16 +104,26 @@ object RadarMapGeo {
         "la_rural" to RadarGeoPoint(-34.5830, -58.3930),
         "tecnopolis" to RadarGeoPoint(-34.5630, -58.5070),
         "costa_salguero" to RadarGeoPoint(-34.5770, -58.3970),
+        // Coordenadas aproximadas (±500 m) de estadios; suficientes para un mapa esquemático.
+        "duco" to RadarGeoPoint(-34.6435, -58.3966),
+        "lanus_stadium" to RadarGeoPoint(-34.7155, -58.3900),
+        "florencio_sola" to RadarGeoPoint(-34.7523, -58.3920),
+        "maradona_ajs" to RadarGeoPoint(-34.6064, -58.4762),
+        "vicente_lopez_stadium" to RadarGeoPoint(-34.5389, -58.4867),
+        "tigre_stadium" to RadarGeoPoint(-34.4553, -58.5525),
+        "unico_lp" to RadarGeoPoint(-34.9145, -57.9893),
+        "uno_lp" to RadarGeoPoint(-34.9135, -57.9389),
+        "bosque_lp" to RadarGeoPoint(-34.9118, -57.9440),
+        "defensa_stadium" to RadarGeoPoint(-34.8110, -58.2770),
+        "quilmes_stadium" to RadarGeoPoint(-34.7365, -58.2602),
+        "barracas_stadium" to RadarGeoPoint(-34.6447, -58.3740),
     )
 
     fun zonePoint(zoneId: String?): RadarGeoPoint? = zoneGeo[zoneId]
 
+    /** Punto propio del recinto, si existe. No cae al centro de la zona: eso lo decide quien dibuja. */
+    fun ownVenuePoint(venueId: String?): RadarGeoPoint? = venueId?.let(venueGeo::get)
+
     fun venuePoint(venueId: String?, zoneId: String?): RadarGeoPoint? =
-        venueId?.let(venueGeo::get) ?: zoneGeo[zoneId]
-
-    fun hasPointForVenue(venueId: String, zoneId: String?): Boolean =
-        venueGeo.containsKey(venueId) || zoneGeo.containsKey(zoneId)
-
-    fun isInsideMap(point: RadarGeoPoint): Boolean =
-        point.lat in SOUTH_LAT..NORTH_LAT && point.lon in MIN_LON..MAX_LON
+        ownVenuePoint(venueId) ?: zoneGeo[zoneId]
 }

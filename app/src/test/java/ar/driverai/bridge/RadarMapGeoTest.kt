@@ -20,10 +20,10 @@ class RadarMapGeoTest {
         assertTrue("recintos sin punto cartografiable: $missing", missing.isEmpty())
     }
 
-    @Test fun coordenadasCartografiablesQuedanDentroDeLaVentanaDelMapa() {
-        val points = RadarMapGeo.zoneGeo.values + RadarMapGeo.venueGeo.values
-        val outside = points.filterNot(RadarMapGeo::isInsideMap)
-        assertTrue("coordenadas fuera del encuadre: $outside", outside.isEmpty())
+    @Test fun lasZonasDelNucleoQuedanDentroDelEncuadreNucleo() {
+        val nucleo = listOf("microcentro", "palermo", "caballito", "liniers", "avellaneda", "lanus", "quilmes", "vicente_lopez")
+        val fuera = nucleo.filterNot { RadarMapGeo.isInCore(RadarMapGeo.zonePoint(it)!!) }
+        assertTrue("zonas núcleo fuera del encuadre: $fuera", fuera.isEmpty())
     }
 
     @Test fun aeropuertoYRecintosSinPuntoPropioCaenEnSuZonaCatalogada() {

@@ -1,7 +1,6 @@
 package ar.driverai.bridge
 
 import android.content.Intent
-import android.graphics.BitmapFactory
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -337,24 +336,11 @@ class AppInstrumentedTest {
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
         compose.onNodeWithText("Mapa de oportunidades").assertExists()
         compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
-        shot("radar-mapa-visible")
-        // Verifica contenido real del mapa, no solo la existencia del contenedor.
-        val radarCapture = BitmapFactory.decodeFile(java.io.File(ctx.filesDir, "radar-mapa-visible.png").absolutePath)
-        assertNotNull("captura del Radar generada", radarCapture)
-        radarCapture!!
-        var renderedPixels = 0
-        val left = (radarCapture.width * 0.10).toInt()
-        val right = (radarCapture.width * 0.90).toInt()
-        val top = (radarCapture.height * 0.36).toInt()
-        val bottom = (radarCapture.height * 0.86).toInt()
-        for (y in top until bottom) for (x in left until right) {
-            val pixel = radarCapture.getPixel(x, y)
-            if (android.graphics.Color.red(pixel) > 35 ||
-                android.graphics.Color.green(pixel) > 45 ||
-                android.graphics.Color.blue(pixel) > 50) renderedPixels++
-        }
-        assertTrue("el mapa debe dibujar calles, río y zonas visibles", renderedPixels > 500)
-        compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
+        // El contenido del mapa (colores, agua, toques, fichas) se verifica con datos fijos en
+        // RadarMapInstrumentedTest; acá se comprueba que la pantalla real lo integra con sus controles.
+        compose.onNodeWithTag("radar_map_legend").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_time_proxima").performScrollTo().assertExists()
+        shot("radar-pantalla")
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
         compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
