@@ -10,3 +10,76 @@
 ## 2026-11-27 — No auto-aceptar viajes
 
 - Sin cambios: la app nunca toca la UI de Uber/DiDi/Cabify/inDrive.
+
+## 2026-12-06 — Candidata piloto `release/piloto-2026-12-06`
+
+### D-F0-01 · Base e integración
+- **Decisión:** rama propia desde `feature/v2-necesaria` (`88301a1`) + merge `--no-ff` de `fix/radar-final-polish` (`cc7176b`, idéntica a `product/copiloto-unificado-2026-12-04`, PR #15/#16).
+- **Por qué:** era la línea más completa (copiloto unificado + mapa nativo) y ya pasaba unitarias; las otras ramas de Radar tenían el mismo `RadarMapGeo`.
+- **Descartado:** `fix/lectura-cobro-firma` (código anterior a v2, superado); solo se rescataron los nombres de secretos de firma. `fix/radar-map-visible-validation` (PR #14): su aviso de eventos sin ubicación se reimplementó dentro del Radar único.
+- **Consecuencia:** PR #14, #15 y #16 quedan cubiertas por esta PR; se pueden cerrar después de revisarla.
+
+### D-F1-01 · Tres estados de reconocimiento
+- **Decisión:** el parser devuelve OFERTA / INCOMPLETA / NO_ES_OFERTA, con regla y campos encontrados/faltantes. Pantallas de ganancias, historial y actividad sin contexto de pedido se descartan.
+- **Por qué:** distinguir “no hay oferta” de “hay oferta pero falta un dato” evita tanto tarjetas falsas como tarjetas con ceros inventados.
+- **Consecuencia:** INCOMPLETA muestra “Revisar” y puede justificar un OCR; NO_ES_OFERTA nunca.
+
+### D-F1-02 · OCR automático con motivo y espera creciente
+- **Decisión:** el OCR automático solo corre con motivo (indicios de oferta, ventana nueva, cambio de contenido) y duplica la espera tras cada intento sin oferta (hasta 60 s). El OCR automático no muestra avisos de error; el manual sí.
+- **Por qué:** antes se disparaba con cada cambio de contenido cada 4 s y mostraba errores en pantalla: batería y ruido.
+- **Descartado:** apagar el OCR automático (perdía ofertas que accesibilidad no ve).
+
+### D-F1-03 · Ocultar tarjeta cuando la oferta desaparece
+- **Decisión:** tras 2 lecturas sin oferta dentro de la misma ventana, se oculta la tarjeta.
+- **Por qué:** causa raíz del test intermitente del emulador (`accesibilidad_simulador_extremoAExtremo`): la tarjeta solo se limpiaba al cambiar de ventana y dependía del auto-ocultado de 25 s.
+
+### D-F2-01 · Un solo Radar, geografía en un solo lugar
+- **Decisión:** `RadarMapGeo` (datos) + `RadarMapLayout` (cálculo puro) + `RadarMapCard` (dibujo). El toque usa el mismo diseño calculado que el dibujo.
+- **Por qué:** permite probar en JVM proyección, agua, separación, etiquetas y toques, y elimina el mapa con grilla/diagonales falsas.
+- **Descartado:** WebView/Leaflet (requiere red, no se puede probar en CI, ya no está en esta base); “modo calles reales” (fuera de alcance del piloto).
+- **Consecuencia:** encuadre núcleo lat −34.50…−34.74, lon −58.56…−58.20; San Isidro, Morón, Lomas, Ezeiza y La Plata van al borde con flecha y valor.
+
+### D-F2-02 · Coordenadas de recintos aproximadas
+- **Decisión:** se agregaron 12 recintos sin coordenadas propias (Ducó, Lanús, Florencio Sola, Maradona AJ, Vicente López, Tigre, Único LP, UNO, Bosque, Defensa, Centenario, Barracas) con precisión aproximada (±500 m).
+- **Por qué:** sin ellas, sus eventos caían en el centro genérico de la zona.
+- **Riesgo:** no se verificaron contra una fuente cartográfica oficial. Es un mapa esquemático; verificar antes de usar para navegación (no es su función).
+
+### D-F2-03 · Paleta única de niveles
+- **Decisión:** Muy alta ≥80 rojo, Alta ≥60 naranja, Media ≥35 amarillo, Baja <35 azul en mapa, leyenda, fichas y listas.
+- **Descartado:** la paleta anterior (verde/menta para alto) que contradecía al mapa.
+
+### D-F3-01 · Copia de seguridad
+- **Decisión:** JSON versionado con SHA-256; reemplazo total en una transacción con copia previa para deshacer; no se exporta la clave deportiva.
+- **Descartado:** fusionar registros (riesgo de duplicar cobros).
+
+### D-F3-02 · Firma y binario validado
+- **Decisión:** firma estable opcional vía secretos `DRIVERAI_KEYSTORE_BASE64`, `DRIVERAI_KEYSTORE_PASSWORD`, `DRIVERAI_KEY_ALIAS`, `DRIVERAI_KEY_PASSWORD`; sin secretos, firma debug. El emulador prueba el mismo APK que compila el job build.
+- **Por qué:** antes el emulador recompilaba: el APK publicado no era exactamente el probado.
+- **Riesgo abierto:** con firma estable, confirmar en la primera corrida que el APK de pruebas instrumentadas se firma con la misma clave.
+
+### D-F4-01 · Paso “Probá el lector” en primeros pasos
+- **Decisión:** 4 pasos; el nuevo abre la oferta de prueba y se marca solo cuando el lector automático reconoce una oferta (`readerVerifiedAt`).
+- **Por qué:** el conductor confirma que el lector funciona en su teléfono antes de salir a trabajar.
+
+### D-F5-01 · Copiloto con IA en el backend real (Groq)
+- **Decisión:** desplegar `driverai-copiloto` usando la misma clave de Groq que ya usa `driverai-reporte` (leída en el servidor desde `system_config`) y el mismo modelo `openai/gpt-oss-120b`. Activarlo por defecto en la app con respaldo local.
+- **Motivo:** el propietario pidió conectar la app al backend real con Groq y autorizó explícitamente el despliegue. Reutilizar la clave existente evita pedir secretos nuevos.
+- **Resguardos:** límite diario por instalación (80) y total (1500); validación del contrato en servidor y en la app; prompt que prohíbe inventar demanda o ingresos y tratar el índice como cantidad; se puede apagar en Ajustes avanzados.
+
+### D-F5-02 · Firma estable del piloto
+- **Decisión:** clave RSA 2048 generada en el entorno del agente, cargada como secretos `DRIVERAI_*` de GitHub (autorización explícita del propietario). Copia de respaldo entregada al propietario fuera del repositorio.
+- **Consecuencia:** quien tenga instalada una build con firma debug debe desinstalarla una vez (exportando antes la copia de seguridad). Desde esta build, las actualizaciones se instalan encima.
+
+### D-F5-03 · Distribución a los 10 conductores
+- **Decisión:** pre-release de GitHub `piloto-2026-12-06` marcada como pre-release y "piloto, no producción", con el APK validado por CI (mismo SHA-256 que probó el emulador).
+- **Motivo:** los artefactos de Actions exigen cuenta de GitHub; un conductor no la tiene. El propietario autorizó la pre-release sabiendo que el repositorio es público.
+- **No es** una release de producción ni distribución pública: no se marca como "latest", no se anuncia, y el texto lo aclara.
+
+### D-F5-04 · Seguridad de tablas existentes (pendiente)
+- **Hallazgo:** con la clave pública (anon) se pueden leer y escribir `conductores` (nombre, teléfono, PIN), `turnos`, `viajes_historicos` y otras tablas; y ejecutar `buscar_conductor_por_telefono`.
+- **Propuesta:** `supabase/migrations/20261206_driverai_cerrar_tablas_privadas.sql` (RLS sin políticas en tablas privadas, lectura pública en tablas de referencia, revocar ejecución anon). Verificado que todas las funciones `driverai-*` usan `service_role` y que la web publicada no consulta Supabase.
+- **Estado:** **no aplicada**; requiere autorización específica del propietario por tocar tablas en producción.
+
+### D-F5-05 · Escáner de secretos en dos niveles
+- **Problema:** la corrida 157 falló porque el escáner prohibía la palabra `service_role` en todo el repo, y la función `driverai-copiloto` (servidor) la necesita para leer la clave de Groq.
+- **Decisión:** los patrones de **valores** de claves (Groq, OpenAI, JWT, claves privadas) siguen prohibidos en todo el repo; los **nombres** del rol de servicio siguen prohibidos fuera de `supabase/`; y dentro de `supabase/` la clave de servicio solo puede aparecer como `Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")`. La regla sobre el cliente no se debilita.

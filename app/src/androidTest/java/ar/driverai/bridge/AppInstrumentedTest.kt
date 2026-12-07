@@ -1,5 +1,6 @@
 package ar.driverai.bridge
 
+import androidx.compose.ui.semantics.getOrNull
 import android.content.Intent
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -83,6 +84,8 @@ class AppInstrumentedTest {
     @Test fun primerosPasos_seMuestranYSeOcultan() {
         runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, peakAlerts = false) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("home_first_steps").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("step_test_reader").assertExists()
+        shot("onboarding")
         compose.onNodeWithTag("step_thresholds").performClick()
         compose.onNodeWithTag("qs_price").performTextInput("1500")
         compose.onNodeWithTag("qs_consumption").performTextInput("8")
@@ -118,6 +121,9 @@ class AppInstrumentedTest {
     }
 
     @Test fun objetivoDiario_yCopilotoAbreDatosConIA() {
+        // Esta prueba valida el copiloto local (sin red): se apaga la IA del servidor de forma explícita.
+        kotlinx.coroutines.runBlocking { DriverAiApp.graph.settingsRepo.update { it.copy(remoteCopilotEnabled = false) } }
+        assertTrue(waitFor(3000) { !DriverAiApp.graph.settings.value.remoteCopilotEnabled })
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
         compose.onNodeWithTag("set_daily_target").performScrollTo().performTextInput("15000")
@@ -130,6 +136,15 @@ class AppInstrumentedTest {
         compose.onNodeWithText("Meta \$15.000 · 0 %").performScrollTo().assertExists()
         compose.onNodeWithTag("home_open_copilot").performScrollTo().performClick()
         compose.onNodeWithText("Respuestas locales por reglas").assertExists()
+        assertFalse(DriverAiApp.graph.settings.value.remoteCopilotEnabled)
+        compose.onNodeWithTag("copilot_input").performTextInput("¿Cómo voy hoy?")
+        compose.onNodeWithTag("copilot_send").performClick()
+        compose.waitUntil(8_000) {
+            compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("respuesta del copiloto") {
+                it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("copilot_answer_") == true
+            }).fetchSemanticsNodes().isNotEmpty()
+        }
+        shot("copiloto")
         compose.onNodeWithTag("external_report").performClick()
         compose.onNodeWithTag("ai_copy").assertExists()
         compose.onNodeWithTag("ai_back").performClick()
@@ -177,8 +192,14 @@ class AppInstrumentedTest {
         )
         assertNotNull("CTA de aceptación accesible en modo compacto", accept)
         accept.click()
+        // Si UiAutomator no entregó el toque a la ventana flotante (el botón sigue habilitado y con su texto
+        // original), se repite UNA vez. Si el toque llegó, el botón queda deshabilitado y no admite un segundo.
+        if (!waitFor(2_000) { runCatching { !accept.isEnabled || accept.text != "La acepté" }.getOrDefault(true) }) {
+            android.util.Log.w("DriverAITest", "toque no entregado a la tarjeta compacta; se repite una vez")
+            accept.click()
+        }
 
-        val accepted = kotlinx.coroutines.withTimeout(5_000L) {
+        val accepted = kotlinx.coroutines.withTimeout(8_000L) {
             DriverAiApp.graph.historyRepo.entries.first { entries ->
                 entries.any { it.id == tripId && it.tripStatus == ar.driverai.bridge.data.TripStatus.ACCEPTED }
             }.single { it.id == tripId }
@@ -334,8 +355,13 @@ class AppInstrumentedTest {
     @Test fun radar_muestraPronosticoYFuentes() {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
-        compose.onNodeWithTag("radar_map_webview").performScrollTo().assertExists()
-        compose.onNodeWithTag("radar_map_time_1").performScrollTo().assertExists()
+        compose.onNodeWithText("Mapa de oportunidades").assertExists()
+        compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
+        // El contenido del mapa (colores, agua, toques, fichas) se verifica con datos fijos en
+        // RadarMapInstrumentedTest; acá se comprueba que la pantalla real lo integra con sus controles.
+        compose.onNodeWithTag("radar_map_legend").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_time_proxima").performScrollTo().assertExists()
+        shot("radar-pantalla")
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
         compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
@@ -348,7 +374,7 @@ class AppInstrumentedTest {
         val answer = "```json\n{\"ciudad\":\"amba\",\"senales\":[{\"tipo\":\"partido\",\"titulo\":\"River vs Boca\",\"lugar\":\"Monumental\",\"zona\":\"nunez\",\"inicio\":\"$start\",\"intensidad\":\"alta\",\"confianza\":\"alta\",\"fuente\":\"AFA\",\"url\":\"https://www.afa.com.ar\"}],\"resumen\":\"Superclásico\"}\n```"
         compose.onNodeWithTag("home_ai").performScrollTo().performClick()
         compose.onNodeWithTag("ai_guide").assertExists()
-        compose.onNodeWithTag("ai_copy").performClick()
+        compose.onNodeWithTag("ai_copy").performScrollTo().performClick()
         compose.onNodeWithText("Copiado").assertExists()
         compose.onNodeWithTag("ai_answer").performScrollTo().performTextInput(answer)
         compose.onNodeWithTag("ai_check").performScrollTo().performClick()

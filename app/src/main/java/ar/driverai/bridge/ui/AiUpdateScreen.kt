@@ -101,14 +101,18 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         }
         SectionCaption("Tu IA de confianza busca en la web los eventos, paros y alertas de hoy. Vos pegás la respuesta y el radar se actualiza. DriverAI no envía tu ubicación ni tus datos.")
 
-        Section("Guía rápida · paso ${guideStep.coerceAtMost(3)} de 3", Modifier.fillMaxWidth().testTag("ai_guide")) {
+        Section("Guía rápida · 6 pasos", Modifier.fillMaxWidth().testTag("ai_guide")) {
+            // Cada par de pasos corresponde a una etapa de la pantalla (1: pedir, 2: traer, 3: revisar y cargar).
             val guideItems = listOf(
-                "1 · Pedí el informe" to "Copiá el pedido o tocá Enviar a mi IA.",
-                "2 · Volvé con la respuesta" to "En ChatGPT, Gemini u otra IA, esperá la respuesta. Volvé aquí y tocá Pegar; también podés compartirla directamente a DriverAI.",
-                "3 · Revisá y cargá" to "Comprobá las señales y los horarios. Después tocá Cargar al radar.",
+                "1 · Copiá el pedido" to "Tocá Copiar pedido (o Enviar a mi IA).",
+                "2 · Pegalo en tu IA" to "Abrí ChatGPT, Gemini u otra IA y pegalo.",
+                "3 · Copiá la respuesta" to "Esperá que termine y copiá todo el texto.",
+                "4 · Pegala en DriverAI" to "Volvé acá y tocá Pegar (o compartila a DriverAI).",
+                "5 · Revisá las señales" to "Mirá lugares y horarios. Si algo no cierra, no lo cargues.",
+                "6 · Cargá al Radar" to "Tocá Cargar al radar. Son señales orientativas, no viajes seguros.",
             )
             guideItems.forEachIndexed { index, item ->
-                val step = index + 1
+                val step = index / 2 + 1
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
                     StatusPill(
                         when {
@@ -124,7 +128,8 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     )
                     androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                         Text(item.first, style = MaterialTheme.typography.titleSmall)
-                        SectionCaption(item.second)
+                        // Solo se explica la etapa actual, para que el botón principal quede a la vista.
+                        if (step == guideStep) SectionCaption(item.second)
                     }
                 }
             }
@@ -132,7 +137,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 StatusPill("INFORME CARGADO", DriverPalette.success)
                 SectionCaption("Volvé al Radar para ver las señales importadas. Las señales de IA son orientativas: verificá fuente y horario.")
             } else {
-                SectionCaption("Siguiente paso ↓ ${guideStep}: ${guideItems[guideStep - 1].first.substringAfter("·").trim()}")
+                SectionCaption("Ahora: ${guideItems[(guideStep - 1) * 2].first.substringAfter("·").trim()}")
             }
         }
 
@@ -218,7 +223,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     enabled = r.signals.isNotEmpty(),
                     onClick = {
                         g.radar.importAi(r)
-                        message = "Listo: ${r.signals.size} señales cargadas al radar."
+                        message = if (r.signals.size == 1) "Listo: 1 señal cargada al Radar." else "Listo: ${r.signals.size} señales cargadas al Radar."
                         guideStep = 4
                         preview = null
                         answer = ""

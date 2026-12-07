@@ -59,7 +59,7 @@ object CopilotEngine {
         val q = fold(query)
         return when {
             q.contains("objetivo") || q.contains("meta diaria") -> Intent.OBJETIVO
-            q.contains("resumen") || q.contains("jornada") || q.contains("mi dia") || q.contains("hoy") && q.contains("como va") -> Intent.RESUMEN_JORNADA
+            q.contains("resumen") || q.contains("jornada") || q.contains("mi dia") || q.contains("como voy") || q.contains("hoy") && q.contains("como va") -> Intent.RESUMEN_JORNADA
             q.contains("por que") || q.contains("porque") || q.contains("motivo") -> Intent.POR_QUE
             q.contains("por hora") || q.contains("estoy haciendo") || q.contains("llevo") || q.contains("cuanto hice") -> Intent.POR_HORA
             q.contains("casa") || q.contains("terminar") -> Intent.CERCA_CASA
@@ -183,8 +183,42 @@ object CopilotEngine {
     }
 
     private fun donde(ctx: CopilotContext): String {
-        ctx.radar?.let { r -> radarDonde(r)?.let { local -> return local + serverHint(ctx) } }
+        ctx.radar?.let { r ->
+            radarDonde(r)?.let { local ->
+                val positioning = positioningContext(ctx, r)
+                return local + (positioning?.let { " $it" } ?: "") + serverHint(ctx)
+            }
+        }
         return dondeServidor(ctx)
+    }
+
+    /**
+     * Conecta el Radar al contexto operativo del conductor. No recomienda moverse por score solo:
+     * hasta tener ruteo y calibración económica, presenta una zona como candidata para comparar.
+     */
+    private fun positioningContext(ctx: CopilotContext, radar: RadarForecast): String? {
+        val selected = ctx.settings.currentZone?.takeIf { it.isNotBlank() } ?: return null
+        val slot = radar.now()
+        val current = slot.firstOrNull {
+            it.zoneId.equals(selected, ignoreCase = true) ||
+                it.zoneName.equals(selected, ignoreCase = true)
+        } ?: return null
+        val brief = UnifiedCopilotEngine.build(
+            UnifiedCopilotInput(currentZone = current, alternatives = slot.filter { it.zoneId != current.zoneId }),
+        )
+        val advice = brief.positioning
+        return when (advice.action) {
+            PositioningAction.STAY ->
+                "Comparación desde ${current.zoneName}: no hay ventaja suficiente para justificar cambiar solo por el índice."
+            PositioningAction.INSUFFICIENT_EVIDENCE ->
+                advice.candidateZoneName?.let { "No recomiendo moverte a $it: la confianza del Radar es insuficiente." }
+                    ?: "No recomiendo moverte: la evidencia es insuficiente."
+            PositioningAction.COMPARE_BEFORE_MOVING ->
+                "Candidata ${advice.candidateZoneName} (+${advice.indexAdvantage} puntos relativos), pero faltan tiempo y costo del traslado; no es una predicción de ingresos."
+            PositioningAction.CANDIDATE_TO_COMPARE ->
+                advice.explanation
+            PositioningAction.NO_BASELINE -> null
+        }
     }
 
     /** Agrega la recomendación del servidor como dato secundario y sin verificar. */

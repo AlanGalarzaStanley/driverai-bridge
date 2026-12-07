@@ -124,7 +124,13 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, java.time.ZoneId.systemDefault())
                         .mapNotNull { (h, b) -> b.avgGrossPerHour?.let { Triple(h, it, b.offers) } },
                 )
-                val answer = CopilotEngine.answer(clean, copilotContext)
+                val local = CopilotEngine.answer(clean, copilotContext)
+                val answer = if (settings.remoteCopilotEnabled) {
+                    when (val r = g.remoteCopilot.ask(ar.driverai.bridge.copilot.RemoteCopilotContract.fromContext(clean, copilotContext, local))) {
+                        is ar.driverai.bridge.copilot.RemoteCopilotResult.Ok -> ar.driverai.bridge.copilot.RemoteCopilotContract.render(r.answer)
+                        is ar.driverai.bridge.copilot.RemoteCopilotResult.Unavailable -> "IA no disponible (${r.reason}). Respuesta local: $local"
+                    }
+                } else local
                 CopilotConversation.append(CopilotMessage(false, answer))
                 if (settings.voiceEnabled) g.tts.speak(answer, settings.voiceVolume)
             } catch (_: Exception) {
@@ -156,8 +162,8 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text("Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
-                    Text("Este chat no invoca un LLM desde Android. Usa la evaluación y el contexto disponible; si falta información, lo indica.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
+                    Text(if (settings.remoteCopilotEnabled) "Usa tus datos resumidos, sin capturas ni pasajeros. Si la IA no responde, contesta el local. Se apaga en Ajustes." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
             if (CopilotConversation.messages.isEmpty()) {

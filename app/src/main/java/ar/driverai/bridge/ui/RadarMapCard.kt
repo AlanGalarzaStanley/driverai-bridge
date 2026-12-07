@@ -1,179 +1,376 @@
 package ar.driverai.bridge.ui
 
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import ar.driverai.bridge.intel.CityPack
+import ar.driverai.bridge.intel.DemandLevel
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
 import ar.driverai.bridge.intel.RadarForecast
+import ar.driverai.bridge.intel.RadarMapLayout
+import ar.driverai.bridge.intel.RadarMapStatus
+import ar.driverai.bridge.intel.RadarSheetText
+import ar.driverai.bridge.intel.RadarTimeChoices
 import ar.driverai.bridge.intel.ZoneWindow
+import java.text.NumberFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val mapClock = SimpleDateFormat("HH:mm", Locale("es", "AR"))
+private val esAR = Locale("es", "AR")
+private val mapClock = SimpleDateFormat("HH:mm", esAR)
+private val mapDayClock = SimpleDateFormat("d/M HH:mm", esAR)
 
-@Composable
-internal fun RadarMapCard(forecast: RadarForecast, signals: List<DemandSignal>) {
-    val slots = forecast.slotStarts()
-    var selectedIndex by remember(forecast.generatedAt, slots.size) { mutableIntStateOf(0) }
-    val index = selectedIndex.coerceIn(0, (slots.size - 1).coerceAtLeast(0))
-    val selectedTime = slots.getOrNull(index) ?: forecast.generatedAt
-    val windows = forecast.ranking(selectedTime)
-    val activeSignals = signals.filter { signal ->
-        val (from, to) = DemandRadar.impactWindow(signal)
-        selectedTime < to && selectedTime + forecast.slotMinutes * 60_000L > from
+/** Paleta única de niveles del Radar (mapa, leyenda, fichas y listas). */
+object RadarColors {
+    val muyAlta = Color(0xFFE53935)
+    val alta = Color(0xFFFB8C00)
+    val media = Color(0xFFFDD835)
+    val baja = Color(0xFF42A5F5)
+    val event = Color(0xFFE040FB)
+    val land = Color(0xFF1A252E)
+    val water = Color(0xFF0D3A52)
+    val coast = Color(0xFF4F8FB0)
+    fun of(l: DemandLevel): Color = when (l) {
+        DemandLevel.MUY_ALTA -> muyAlta
+        DemandLevel.ALTA -> alta
+        DemandLevel.MEDIA -> media
+        DemandLevel.BAJA -> baja
     }
-    val html = remember(windows, activeSignals, selectedTime) { radarMapHtml(windows, activeSignals) }
+}
 
-    Section("Mapa de oportunidades") {
-        Text("Una vista rápida de dónde podría haber más actividad. No garantiza viajes ni ganancias.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(0, 1, 2, 4).forEach { offset ->
-                val target = offset.coerceAtMost((slots.size - 1).coerceAtLeast(0))
-                val start = slots.getOrNull(target)
-                FilterChip(
-                    selected = target == index,
-                    onClick = { selectedIndex = target },
-                    label = { Text(if (start == null || target == 0) "Ahora" else "+${(start - (slots.firstOrNull() ?: start)) / 60_000L} min") },
-                    modifier = Modifier.testTag("radar_map_time_$offset"),
-                )
-            }
-        }
-        AndroidView(
-            modifier = Modifier.fillMaxWidth().height(320.dp).testTag("radar_map_webview"),
-            factory = { context ->
-                WebView(context).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = false
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    webChromeClient = WebChromeClient()
-                    webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = true
+/** Último diseño dibujado. Solo lo leen las pruebas instrumentadas para tocar puntos reales. */
+object RadarMapTestHook {
+    @Volatile var lastLayout: RadarMapLayout.Layout? = null
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun RadarMapCard(
+    forecast: RadarForecast,
+    signals: List<DemandSignal>,
+    city: CityPack,
+    driverZoneName: String?,
+    now: Long = System.currentTimeMillis(),
+) {
+    val slots = forecast.slotStarts()
+    val choices = RadarTimeChoices.from(slots) { mapClock.format(Date(it)) }
+    var choiceKey by remember(forecast.generatedAt) { mutableStateOf("ahora") }
+    val choice = choices.firstOrNull { it.key == choiceKey } ?: choices.first()
+    val selectedTime = choice.slotStart
+    val windows = selectedTime?.let(forecast::ranking).orEmpty()
+    val slotEnd = selectedTime?.let { it + forecast.slotMinutes * 60_000L }
+    val activeSignals = if (selectedTime == null || slotEnd == null) emptyList() else signals.filter { s ->
+        val (from, to) = DemandRadar.impactWindow(s)
+        selectedTime < to && slotEnd > from
+    }
+    val driverZoneId = city.zoneByName(driverZoneName)?.id ?: city.zone(driverZoneName)?.id
+    var selected by remember(forecast.generatedAt, choiceKey) { mutableStateOf<RadarMapLayout.Hit?>(null) }
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+    val density = LocalDensity.current.density
+    val textPaint = remember(density) {
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    }
+    val layout = remember(canvasSize, windows, activeSignals, selected, driverZoneId, density) {
+        if (canvasSize.width == 0) null else RadarMapLayout.build(
+            frame = RadarMapLayout.Frame(canvasSize.width.toFloat(), canvasSize.height.toFloat(), density),
+            windows = windows,
+            activeSignals = activeSignals,
+            city = city,
+            driverZoneId = driverZoneId,
+            selected = selected,
+            measure = { text, sizeDp -> textPaint.textSize = sizeDp * density; textPaint.measureText(text) },
+        ).also { RadarMapTestHook.lastLayout = it }
+    }
+    val currentLayout by rememberUpdatedState(layout)
+    val statuses = RadarMapStatus.messages(windows, activeSignals, layout?.unmapped?.size ?: 0, now)
+
+    Section("Mapa de oportunidades", Modifier.testTag("radar_map_section")) {
+        SectionCaption("Dónde podría haber más pedidos. Driver AI recomienda; vos decidís.")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            choices.forEach { c ->
+                val sel = c.key == choice.key
+                val enabled = c.slotStart != null
+                // Chip propio con poco relleno: FilterChip recortaba "Después" en pantallas de 320 dp.
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (sel) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.8f else 0.3f)),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(selected = sel, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab) { choiceKey = c.key }
+                        .testTag("radar_time_${c.key}"),
+                ) {
+                    Column(Modifier.padding(horizontal = 6.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val alpha = if (enabled) 1f else 0.5f
+                        Text(c.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+                        Text(c.time ?: "sin datos", style = MaterialTheme.typography.labelSmall, maxLines = 1,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
                     }
-                    setBackgroundColor(android.graphics.Color.rgb(14, 22, 28))
-                    tag = html
-                    loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
                 }
-            },
-            update = { view ->
-                if (view.tag != html) {
-                    view.tag = html
-                    view.loadDataWithBaseURL("https://www.openstreetmap.org/", html, "text/html", "UTF-8", null)
-                }
-            },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MapLegend("Alta", Color(0xFFEF4444))
-            MapLegend("Media", Color(0xFFF59E0B))
-            MapLegend("Baja", Color(0xFF3B82F6))
-        }
-        Text("Tocá los puntos violetas para ver eventos. Mapa y calles requieren conexión.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-        windows.firstOrNull()?.let { best ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("Para ${mapClock.format(Date(selectedTime))}: ${best.zoneName}", style = MaterialTheme.typography.titleMedium)
-                    Text(best.topReason?.label ?: "Patrón horario general", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                }
-                Text("${best.index}/100", style = MaterialTheme.typography.titleLarge, color = levelColor(best.level))
             }
+        }
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(300.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(RadarColors.land)
+                .onSizeChanged { canvasSize = it }
+                .testTag("radar_map_canvas")
+                .semantics { contentDescription = "Mapa esquemático del Radar con ${windows.size} zonas y ${activeSignals.size} señales" }
+                .pointerInput(Unit) {
+                    detectTapGestures { tap ->
+                        val l = currentLayout ?: return@detectTapGestures
+                        selected = l.hitTest(RadarMapLayout.Pt(tap.x, tap.y))
+                    }
+                },
+        ) {
+            val l = layout ?: return@Canvas
+            drawMap(l, selected, textPaint, density)
+        }
+        if (statuses.isNotEmpty()) {
+            Column(Modifier.testTag("radar_map_status"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                statuses.forEach { msg ->
+                    Text(
+                        msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (msg == RadarMapStatus.SIN_DATOS || msg.contains("sin ubicación")) MaterialTheme.colorScheme.error else DriverPalette.warning,
+                        modifier = Modifier.testTag("radar_status_text"),
+                    )
+                }
+            }
+        }
+        layout?.cityWide?.takeIf { it.isNotEmpty() }?.let { cw ->
+            SectionCaption("Toda la ciudad: " + cw.joinToString(" · ") { it.title })
+        }
+        FlowRow(Modifier.fillMaxWidth().testTag("radar_map_legend"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DemandLevel.entries.reversed().forEach { lvl ->
+                LegendDot("${lvl.label} ${RadarSheetText.levelThreshold(lvl)}", RadarColors.of(lvl))
+            }
+            LegendDiamond("Evento", filled = true)
+            LegendDiamond("Ubicación aprox.", filled = false)
+        }
+        SectionCaption(
+            if (selected == null) "Tocá una zona o un rombo para ver el detalle. Índice relativo, no viajes garantizados."
+            else "Tocá un lugar vacío del mapa para cerrar el detalle."
+        )
+        when (val s = selected) {
+            is RadarMapLayout.Hit.Zone -> layout?.zones?.firstOrNull { it.window.zoneId == s.zoneId }?.let { z ->
+                ZoneSheet(z, activeSignals, city) { selected = null }
+            }
+            is RadarMapLayout.Hit.Event -> layout?.events?.firstOrNull { it.signal.id == s.signalId }?.let { e ->
+                EventSheet(e, city) { selected = null }
+            }
+            null -> windows.firstOrNull()?.let { best -> BestZoneLine(best) }
         }
     }
 }
 
 @Composable
-private fun MapLegend(label: String, color: Color) {
-    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Canvas(Modifier.size(9.dp)) { drawCircle(color) }
+private fun BestZoneLine(best: ZoneWindow) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("Mejor estimada ${mapClock.format(Date(best.slotStart))}: ${best.zoneName}", style = MaterialTheme.typography.titleSmall)
+            Text(best.topReason?.label ?: "Patrón horario general", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        }
+        Text("${best.index}/100", style = MaterialTheme.typography.titleLarge, color = RadarColors.of(best.level))
+    }
+}
+
+@Composable
+private fun SheetBox(tag: String, title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
+            .padding(12.dp).testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose, modifier = Modifier.testTag("radar_sheet_close")) { Text("Cerrar") }
+        }
+        content()
+    }
+}
+
+@Composable
+private fun SheetLine(text: String, muted: Boolean = false) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = if (muted) TextMuted else MaterialTheme.colorScheme.onSurface)
+}
+
+@Composable
+private fun ZoneSheet(z: RadarMapLayout.ZoneMark, activeSignals: List<DemandSignal>, city: CityPack, onClose: () -> Unit) {
+    val w = z.window
+    SheetBox("radar_zone_sheet", w.zoneName + if (z.isDriverZone) " · tu zona" else "", onClose) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            StatusPill("${w.level.label} · ${w.index}/100", RadarColors.of(w.level))
+            Text("Franja ${mapClock.format(Date(w.slotStart))}–${mapClock.format(Date(w.slotEnd))}", style = MaterialTheme.typography.bodySmall)
+        }
+        SheetLine(RadarSheetText.INDICE_AVISO, muted = true)
+        SheetLine("Motivo principal: ${w.topReason?.label ?: "patrón horario general"}")
+        w.topReason?.sourceName?.let { SheetLine("Fuente: $it", muted = true) }
+        SheetLine("Confianza ${confidenceLabel(w.confidence).removePrefix("confianza ")} (${(w.confidence * 100).toInt()}%)")
+        val zoneEvents = activeSignals.filter { s -> (s.zoneId ?: city.venue(s.venueId)?.zoneId) == w.zoneId }
+        if (zoneEvents.isEmpty()) SheetLine("Sin eventos cargados en esta zona para la franja.", muted = true)
+        else SheetLine("Eventos: " + zoneEvents.joinToString(" · ") { it.title })
+        if (z.pinned) SheetLine("Zona fuera del encuadre: se muestra en el borde, hacia ${z.arrow}.", muted = true)
+        Text(RadarSheetText.zoneRecommendation(w), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+@Composable
+private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () -> Unit) {
+    val s = e.signal
+    val venue = city.venue(s.venueId)
+    val zone = city.zone(s.zoneId ?: venue?.zoneId)
+    SheetBox("radar_event_sheet", s.title, onClose) {
+        SheetLine(
+            when {
+                venue != null && e.placement == RadarMapLayout.Placement.EXACTA -> "Lugar: ${venue.name}${zone?.let { " · ${it.name}" }.orEmpty()}"
+                zone != null -> "Ubicación aproximada: centro de ${zone.name}"
+                else -> "Ubicación aproximada"
+            }
+        )
+        SheetLine("Tipo: ${s.kind.label}")
+        SheetLine("Inicio: ${mapDayClock.format(Date(s.startAt))}")
+        val (end, endOrigin) = RadarSheetText.endInfo(s)
+        SheetLine("Finalización: ${mapClock.format(Date(end))} ($endOrigin)")
+        val (from, to) = DemandRadar.impactWindow(s)
+        SheetLine("Impacto estimado en pedidos: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
+        (s.capacity ?: venue?.capacity)?.takeIf { it > 0 }?.let { cap ->
+            SheetLine("Capacidad del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+            SheetLine(RadarSheetText.CAPACIDAD_AVISO, muted = true)
+        }
+        s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
+        SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
+        SheetLine("Fuente: ${s.sourceName} · ${s.origin.label}", muted = true)
+        SheetLine("Actualizado: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+        Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        if (s.confidence < 0.45) SheetLine("Confianza baja: confirmá el horario antes de moverte.")
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(10.dp)) { drawCircle(color) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }
 
-private data class GeoPoint(val lat: Double, val lon: Double)
-private val zoneGeo = mapOf(
-    "microcentro" to GeoPoint(-34.604, -58.382), "puerto_madero" to GeoPoint(-34.612, -58.362),
-    "retiro" to GeoPoint(-34.592, -58.375), "recoleta" to GeoPoint(-34.589, -58.393),
-    "palermo" to GeoPoint(-34.573, -58.423), "aeroparque" to GeoPoint(-34.558, -58.416),
-    "belgrano" to GeoPoint(-34.562, -58.456), "nunez" to GeoPoint(-34.545, -58.449),
-    "villa_urquiza" to GeoPoint(-34.571, -58.488), "villa_crespo" to GeoPoint(-34.599, -58.436),
-    "almagro" to GeoPoint(-34.608, -58.421), "caballito" to GeoPoint(-34.620, -58.442),
-    "flores" to GeoPoint(-34.635, -58.463), "liniers" to GeoPoint(-34.643, -58.520),
-    "devoto" to GeoPoint(-34.600, -58.512), "san_telmo" to GeoPoint(-34.621, -58.373),
-    "la_boca" to GeoPoint(-34.634, -58.363), "avellaneda" to GeoPoint(-34.662, -58.365),
-    "lanus" to GeoPoint(-34.706, -58.392), "lomas" to GeoPoint(-34.761, -58.402),
-    "quilmes" to GeoPoint(-34.720, -58.255), "vicente_lopez" to GeoPoint(-34.526, -58.475),
-    "san_isidro" to GeoPoint(-34.470, -58.510), "moron" to GeoPoint(-34.650, -58.620),
-    "ezeiza" to GeoPoint(-34.822, -58.535), "la_plata" to GeoPoint(-34.920, -57.953),
-)
-
-private val venueGeo = mapOf(
-    "monumental" to GeoPoint(-34.5457, -58.4498),
-    "movistar_arena" to GeoPoint(-34.6034, -58.4420),
-    "bombonera" to GeoPoint(-34.6356, -58.3649),
-    "cilindro" to GeoPoint(-34.6673, -58.3681),
-    "libertadores" to GeoPoint(-34.6701, -58.3717),
-    "amalfitani" to GeoPoint(-34.6355, -58.5207),
-    "gasometro" to GeoPoint(-34.6524, -58.4400),
-    "luna_park" to GeoPoint(-34.6005, -58.3699),
-    "gran_rex" to GeoPoint(-34.6032, -58.3831),
-    "teatro_flores" to GeoPoint(-34.6352, -58.4621),
-    "aeroparque" to GeoPoint(-34.5592, -58.4156),
-    "ezeiza" to GeoPoint(-34.8222, -58.5353),
-    "puerto" to GeoPoint(-34.5940, -58.3660),
-)
-
-private fun radarMapHtml(windows: List<ZoneWindow>, signals: List<DemandSignal>): String {
-    val circles = windows.mapNotNull { w ->
-        val p = zoneGeo[w.zoneId] ?: return@mapNotNull null
-        val color = when { w.index >= 60 -> "#ef4444"; w.index >= 35 -> "#f59e0b"; else -> "#3b82f6" }
-        "L.circle([${p.lat},${p.lon}],{radius:850,color:'$color',fillColor:'$color',fillOpacity:${(0.12 + w.index / 180.0).coerceIn(0.14,0.62)},weight:2}).addTo(map).bindTooltip('${jsSafe(w.zoneName)} · ${w.index}/100');"
-    }.joinToString("\n")
-    val markers = signals.mapNotNull { s ->
-        val p = s.venueId?.let { venueGeo[it] } ?: zoneGeo[s.zoneId] ?: return@mapNotNull null
-        val title = htmlSafe(jsSafe(s.title))
-        val kind = htmlSafe(jsSafe(s.kind.label))
-        val (impactFrom, impactTo) = DemandRadar.impactWindow(s)
-        val time = "${mapClock.format(Date(impactFrom))}–${mapClock.format(Date(impactTo))}"
-        val details = htmlSafe(jsSafe(s.volumeDetails.orEmpty().ifBlank { s.sourceName }))
-        "L.circleMarker([${p.lat},${p.lon}],{radius:8,color:'#ffffff',weight:2,fillColor:'#a855f7',fillOpacity:1}).addTo(map).bindPopup('<b>$title</b><br>$kind<br>Impacto estimado: $time<br>$details<br><small>Confianza ${(s.confidence * 100).toInt()}% · no garantiza viajes</small>');"
-    }.joinToString("\n")
-    return """
-<!doctype html><html lang="es"><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>html,body,#map{height:100%;width:100%;margin:0;background:#0e161c;font-family:Arial,sans-serif}.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232b;color:#f8fafc}.leaflet-control-attribution{font-size:9px}.leaflet-tooltip{background:#17232b;color:#fff;border:0}</style></head>
-<body><div id="map"></div><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
-const map=L.map('map',{zoomControl:true,scrollWheelZoom:false}).setView([-34.61,-58.43],10);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'© OpenStreetMap contributors'}).addTo(map);
-$circles
-$markers
-L.control.scale({imperial:false}).addTo(map);
-</script></body></html>
-""".trimIndent()
+@Composable
+private fun LegendDiamond(label: String, filled: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(11.dp)) { drawDiamond(Offset(size.width / 2, size.height / 2), size.width / 2, filled, density) }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+    }
 }
 
-private fun jsSafe(s: String) = s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ")
-private fun htmlSafe(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("'", "&#39;")
+private fun DrawScope.drawDiamond(c: Offset, r: Float, filled: Boolean, dp: Float) {
+    val p = Path().apply {
+        moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close()
+    }
+    if (filled) drawPath(p, RadarColors.event)
+    else drawPath(p, RadarColors.land)
+    drawPath(p, if (filled) Color.White else RadarColors.event, style = Stroke(width = 1.5f * dp))
+}
+
+private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout.Hit?, paint: android.graphics.Paint, dp: Float) {
+    // Agua: polígono geográfico de la costa, no un adorno.
+    val water = Path().apply {
+        l.water.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
+        close()
+    }
+    drawPath(water, RadarColors.water)
+    for (i in 0 until l.coast.size - 1) {
+        drawLine(RadarColors.coast, Offset(l.coast[i].x, l.coast[i].y), Offset(l.coast[i + 1].x, l.coast[i + 1].y), strokeWidth = 1.5f * dp)
+    }
+    // Zonas: de menor a mayor índice para que las más altas queden arriba.
+    l.zones.forEach { z ->
+        val color = RadarColors.of(z.window.level)
+        val c = Offset(z.pos.x, z.pos.y)
+        if (!z.pinned) drawCircle(color.copy(alpha = 0.28f), radius = z.haloRadius, center = c)
+        drawCircle(color, radius = z.dotRadius, center = c)
+        if (z.isDriverZone) drawCircle(Color.White, radius = z.dotRadius + 5 * dp, center = c, style = Stroke(width = 2 * dp))
+        if (selected is RadarMapLayout.Hit.Zone && selected.zoneId == z.window.zoneId) {
+            drawCircle(Color.White, radius = z.dotRadius + 9 * dp, center = c, style = Stroke(width = 2.5f * dp))
+        }
+    }
+    // Eventos después de las zonas, como rombos.
+    l.events.forEach { e ->
+        val c = Offset(e.pos.x, e.pos.y)
+        if (e.pos.dist(e.anchor) > 2 * dp) drawLine(RadarColors.event.copy(alpha = 0.6f), Offset(e.anchor.x, e.anchor.y), c, strokeWidth = 1 * dp)
+        drawDiamond(c, e.size, filled = e.placement == RadarMapLayout.Placement.EXACTA, dp = dp)
+        if (selected is RadarMapLayout.Hit.Event && selected.signalId == e.signal.id) {
+            drawCircle(Color.White, radius = e.size + 6 * dp, center = c, style = Stroke(width = 2.5f * dp))
+        }
+    }
+    // Etiquetas.
+    l.labels.forEach { lab ->
+        if (lab.leader) {
+            val cx = lab.rect.left + lab.rect.width / 2; val cy = lab.rect.top + lab.rect.height / 2
+            drawLine(Color.White.copy(alpha = 0.55f), Offset(lab.anchor.x, lab.anchor.y), Offset(cx, cy), strokeWidth = 1 * dp)
+        }
+        val bg = if (lab.kind == RadarMapLayout.LabelKind.SELECCIONADO) Color(0xF0FFFFFF) else Color(0xE6081319)
+        drawRoundRect(bg, topLeft = Offset(lab.rect.left, lab.rect.top), size = Size(lab.rect.width, lab.rect.height), cornerRadius = CornerRadius(6 * dp))
+    }
+    drawIntoCanvas { canvas ->
+        val nc = canvas.nativeCanvas
+        paint.textSize = 10 * dp
+        paint.isFakeBoldText = false
+        l.labels.forEach { lab ->
+            paint.color = if (lab.kind == RadarMapLayout.LabelKind.SELECCIONADO) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            nc.drawText(lab.text, lab.rect.left + 5 * dp, lab.rect.bottom - 5 * dp, paint)
+        }
+        paint.textSize = 9 * dp
+        paint.color = android.graphics.Color.rgb(170, 200, 215)
+        val river = RadarMapLayout.riverLabelPos(l.frame)
+        nc.drawText(RadarMapLayout.RIVER_LABEL, river.x, river.y, paint)
+        val tag = l.fixedObstacles.first()
+        paint.color = android.graphics.Color.argb(200, 8, 19, 27)
+        nc.drawRoundRect(android.graphics.RectF(tag.left, tag.top, tag.right, tag.bottom), 5 * dp, 5 * dp, paint)
+        paint.color = android.graphics.Color.LTGRAY
+        nc.drawText("Mapa esquemático", tag.left + 5 * dp, tag.bottom - 5 * dp, paint)
+    }
+}

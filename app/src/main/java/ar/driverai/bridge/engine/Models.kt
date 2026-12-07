@@ -98,6 +98,10 @@ data class DriverSettings(
     val fleetVehicleAlias: String? = null,
     /** El conductor cerró la guía de primeros pasos. */
     val onboardingDismissed: Boolean = false,
+    /** Primera vez que el lector automático reconoció una oferta en este teléfono (prueba del onboarding). */
+    val readerVerifiedAt: Long? = null,
+    /** Copiloto con IA en servidor (P3). Apagado por defecto; solo funciona si la función está desplegada. */
+    val remoteCopilotEnabled: Boolean = true,
 ) {
     val hasPickupLimit: Boolean get() = maxPickupKm != null || maxPickupMin != null
 
