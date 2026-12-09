@@ -18,10 +18,11 @@ data class DestinationOutlook(
     fun shortLine(formatTime: (Long) -> String): String = buildString {
         append("Destino $zoneName")
         if (index != null && level != null) {
-            append(": demanda ${level.label.lowercase()} ($index) al llegar ~${formatTime(arrivalAt)}")
+            append(": oportunidad estimada ${level.label.lowercase()} ($index) al llegar ~${formatTime(arrivalAt)}")
             reason?.let { append(" · ").append(it) }
         } else append(": sin pronóstico para esa hora")
-        if (matchConfidence < 0.7) append(" (zona dudosa)")
+        if (confidence != null && confidence < 0.45) append(" · confianza baja")
+        if (matchConfidence < 0.7) append(" (zona aproximada)")
     }
 }
 
