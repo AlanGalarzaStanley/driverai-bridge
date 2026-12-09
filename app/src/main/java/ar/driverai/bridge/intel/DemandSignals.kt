@@ -119,6 +119,11 @@ data class DemandSignal(
             (validUntil == null || validUntil >= fetchedAt) &&
             (reportedAttendance == null || reportedAttendance in 0..1_000_000) &&
             (expectedAttendance == null || expectedAttendance in 0..1_000_000) &&
+            (reportedCapacity == null || reportedCapacity in 0..1_000_000) &&
+            (sourceUpdatedAt == null || sourceUpdatedAt <= fetchedAt + 5 * 60_000L) &&
+            (validUntil == null || validUntil >= fetchedAt) &&
+            (reportedAttendance == null || reportedAttendance in 0..1_000_000) &&
+            (expectedAttendance == null || expectedAttendance in 0..1_000_000) &&
             (reportedCapacity == null || reportedCapacity in 0..1_000_000)
 }
 
