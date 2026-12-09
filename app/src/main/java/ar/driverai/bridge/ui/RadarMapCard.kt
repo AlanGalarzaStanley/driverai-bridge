@@ -280,7 +280,12 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
         val (from, to) = DemandRadar.impactWindow(s)
         SheetLine("Impacto estimado en pedidos: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
         (s.capacity ?: venue?.capacity)?.takeIf { it > 0 }?.let { cap ->
-            SheetLine("Capacidad del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+            SheetLine("Capacidad de referencia del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        }
+        s.reportedCapacity?.let { cap ->
+            SheetLine("Aforo publicado por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        }
+        if ((s.capacity ?: venue?.capacity ?: 0) > 0 || s.reportedCapacity != null) {
             SheetLine(RadarSheetText.CAPACIDAD_AVISO, muted = true)
         }
         s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
