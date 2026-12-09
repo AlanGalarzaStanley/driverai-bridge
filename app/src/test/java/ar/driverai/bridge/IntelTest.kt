@@ -149,7 +149,7 @@ class IntelTest {
         )
         val single = DemandRadar.forecast(city, listOf(official), now)
         val doubled = DemandRadar.forecast(city, listOf(official, copied), now)
-        assertEquals(single.at("villa_crespo", now)!!.index, doubled.at("villa_crespo", now)!!.index)
+        assertEquals(single.at("villa_crespo", now + 2 * H)!!.index, doubled.at("villa_crespo", now + 2 * H)!!.index)
         assertEquals(1, doubled.signalsUsed.count { it.venueId == "movistar_arena" })
         assertTrue(doubled.warnings.any { it.contains("duplicadas") })
     }
