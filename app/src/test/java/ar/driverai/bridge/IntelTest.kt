@@ -138,6 +138,14 @@ class IntelTest {
         assertEquals(at(2026, 11, 25, 23), imported.signals.single().validUntil)
     }
 
+    @Test fun senalDejaDeInfluirEnFranjasPosterioresASuVencimiento() {
+        val now = at(2026, 11, 25, 12)
+        val signal = signal(SignalKind.PARO_TRANSPORTE, null, now, now + 3 * H)
+            .copy(validUntil = now + 30 * 60_000L)
+        val f = DemandRadar.forecast(city, listOf(signal), now, horizonHours = 3)
+        assertTrue(f.at("palermo", now + H)!!.contributions.none { it.signalId == signal.id })
+    }
+
     @Test fun senalPublicaDesactualizadaNoAportaAlRadar() {
         val now = at(2026, 11, 25, 12)
         val oldStrike = signal(SignalKind.PARO_TRANSPORTE, null, now - 8 * H, now + 2 * H)
