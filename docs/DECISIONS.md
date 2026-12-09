@@ -83,3 +83,13 @@
 ### D-F5-05 · Escáner de secretos en dos niveles
 - **Problema:** la corrida 157 falló porque el escáner prohibía la palabra `service_role` en todo el repo, y la función `driverai-copiloto` (servidor) la necesita para leer la clave de Groq.
 - **Decisión:** los patrones de **valores** de claves (Groq, OpenAI, JWT, claves privadas) siguen prohibidos en todo el repo; los **nombres** del rol de servicio siguen prohibidos fuera de `supabase/`; y dentro de `supabase/` la clave de servicio solo puede aparecer como `Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")`. La regla sobre el cliente no se debilita.
+
+## 2026-12-08 — Frescura de señales del Radar
+
+- **Decisión:** distinguir fetchedAt (cuándo DriverAI obtuvo el dato) de sourceUpdatedAt (cuándo la fuente declara haberlo actualizado) y validUntil (vencimiento operativo de la señal).
+- **Por qué:** un informe externo o una interrupción guardada no puede seguir influyendo en el índice solo porque el evento aún aparece en el horizonte. El estado “viejo” en la interfaz no alcanza si el motor lo sigue puntuando.
+- **Regla inicial:** informe IA 6 h; clima de API 90 min; vuelos 2 h; cruceros 24 h; paros/cortes 6 h; eventos programados 48 h; feriados 7 días. Son límites conservadores de producto, no garantías de frescura de la fuente; se deben calibrar por proveedor.
+- **Además:** cuando una señal tiene validUntil, no contribuye a ventanas futuras posteriores a ese instante, aunque siga vigente al momento de abrir el Radar.
+- **Alternativas descartadas:** convertir la hora de consulta en “actualización de fuente”; tratar una fuente caída como cero eventos; conservar señales IA vencidas dentro del índice.
+- **Consecuencia:** el Radar puede mostrar menos señales cuando están viejas. Eso es preferible a crear falsa precisión; la UI debe explicar el motivo y mantener la hora de consulta separada de la actualización de fuente.
+- **Límite de datos en vivo:** el mapa de calor de Uber Driver se trata como observación manual del conductor hasta que exista un feed/API autorizado. No se presupone acceso privado ni se automatiza la app de transporte.
