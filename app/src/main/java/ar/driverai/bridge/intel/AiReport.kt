@@ -222,10 +222,8 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             }
             val conf = level(o["confianza"] ?: o["confidence"], 0.45)
                 .coerceAtMost(if (url == null) MAX_CONFIDENCE_NO_URL else MAX_CONFIDENCE)
-                // La hora de consulta no sustituye la hora de actualización declarada por la fuente.
-                .coerceAtMost(if (sourceUpdatedAt == null) 0.40 else MAX_CONFIDENCE)
-                // Si la fuente no declara cuándo actualizó el dato, la confianza queda más limitada.
-                .coerceAtMost(if (sourceUpdatedAt == null) 0.40 else MAX_CONFIDENCE)
+                // La hora de consulta no sustituye la actualización de la fuente ni su vigencia.
+                .coerceAtMost(if (sourceUpdatedAt == null || validUntil == null) 0.40 else MAX_CONFIDENCE)
             val intensity = level(o["intensidad"] ?: o["intensity"], 0.6)
             fun boundedCount(vararg keys: String): Int? = keys.asSequence()
                 .mapNotNull { o.str(it)?.toIntOrNull() }
