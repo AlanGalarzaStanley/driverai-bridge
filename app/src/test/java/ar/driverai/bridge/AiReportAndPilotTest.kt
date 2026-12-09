@@ -82,6 +82,7 @@ class AiReportAndPilotTest {
         assertTrue(p.contains("vigencia_hasta"))
         assertTrue(p.contains("No hagas scraping"))
         assertTrue(p.contains("asistencia_esperada"))
+        assertTrue(p.contains("aforo_publicado"))
         assertFalse(p.lowercase().contains("gps"))
     }
 
@@ -116,7 +117,7 @@ class AiReportAndPilotTest {
             "inicio":"2026-11-25T21:00:00-03:00","fin":"2026-11-25T23:30:00-03:00",
             "intensidad":"alta","confianza":"alta","tipo_dato":"programado",
             "actualizado_fuente":"2026-11-25T17:30:00-03:00","vigencia_hasta":"2026-11-26T02:00:00-03:00",
-            "asistencia_reportada":null,"asistencia_esperada":12000,"estado_entradas":"agotadas_confirmadas",
+            "asistencia_reportada":null,"asistencia_esperada":12000,"aforo_publicado":15000,"estado_entradas":"agotadas_confirmadas",
             "modos_afectados":[],"nota_impacto":"Salida estimada; no equivale a viajes",
             "fuente":"Agenda del recinto","url":"https://example.org/evento"}]}"""
         val r = AiReport.parse(raw, city, now)
@@ -126,6 +127,7 @@ class AiReportAndPilotTest {
         assertEquals(at(2026, 11, 26, 2, 0), signal.validUntil)
         assertNull(signal.reportedAttendance)
         assertEquals(12000, signal.expectedAttendance)
+        assertEquals(15000, signal.reportedCapacity)
         assertEquals("agotadas_confirmadas", signal.ticketStatus)
         assertEquals(SignalOrigin.IA_EXTERNA, signal.origin)
         assertTrue("el informe externo nunca supera el límite", signal.confidence <= AiReport.MAX_CONFIDENCE)
