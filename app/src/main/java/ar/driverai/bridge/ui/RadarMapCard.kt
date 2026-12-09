@@ -54,6 +54,7 @@ import ar.driverai.bridge.intel.RadarMapLayout
 import ar.driverai.bridge.intel.RadarMapStatus
 import ar.driverai.bridge.intel.RadarSheetText
 import ar.driverai.bridge.intel.RadarTimeChoices
+import ar.driverai.bridge.intel.SignalOrigin
 import ar.driverai.bridge.intel.ZoneWindow
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -284,8 +285,19 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
         }
         s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
         SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
-        SheetLine("Fuente: ${s.sourceName} · ${s.origin.label}", muted = true)
-        SheetLine("Actualizado: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+        SheetLine("Fuente: ${s.sourceName}", muted = true)
+        SheetLine("Dato declarado: ${s.factType.label} · ${s.origin.label}", muted = true)
+        if (s.origin == SignalOrigin.IA_EXTERNA) {
+            SheetLine("La fuente citada no fue verificada automáticamente por Driver AI.", muted = true)
+        }
+        s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
+            ?: SheetLine("La fuente no informa su hora de actualización.", muted = true)
+        s.validUntil?.let { SheetLine("Vigente hasta: ${mapDayClock.format(Date(it))}", muted = true) }
+        SheetLine("Consultado/importado por Driver AI: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+        s.reportedAttendance?.let { SheetLine("Asistencia reportada: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas") }
+        s.expectedAttendance?.let { SheetLine("Asistencia estimada por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas", muted = true) }
+        s.ticketStatus?.let { SheetLine("Entradas: ${it.replace('_', ' ')} (según la fuente)", muted = true) }
+        s.impactNote?.let { SheetLine("Contexto: $it", muted = true) }
         Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         if (s.confidence < 0.45) SheetLine("Confianza baja: confirmá el horario antes de moverte.")
     }
