@@ -132,6 +132,20 @@ class IntelTest {
         assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
     }
 
+    @Test fun senalesFueraDeVigenciaNoContribuyenAlPronostico() {
+        val now = at(2026, 11, 25, 12)
+        val stale = signal(
+            kind = SignalKind.PARO_TRANSPORTE,
+            zoneId = null,
+            start = now - 2 * H,
+            end = now + 2 * H,
+        ).copy(validUntil = now - 1)
+        assertTrue("la señal era válida al consultarse", stale.isValid)
+        val forecast = DemandRadar.forecast(city, listOf(stale), now)
+        assertTrue(forecast.signalsUsed.none { it.id == stale.id })
+        assertTrue(forecast.warnings.any { it.contains("vencidas") })
+    }
+
     @Test fun senalesInvalidasSeDescartan() {
         val now = at(2026, 11, 25, 12)
         val bad = signal(SignalKind.OTRO, null, now, intensity = 3.0)
