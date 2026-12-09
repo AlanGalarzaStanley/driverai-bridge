@@ -54,6 +54,10 @@ data class DemandSignal(
     val capacity: Int? = null,
     /** Conteo/volumen legible de la fuente (p. ej. vuelos por franja); no se interpreta como demanda garantizada. */
     val volumeDetails: String? = null,
+    /** Hora de actualización declarada por la fuente; no equivale a fetchedAt. */
+    val sourceUpdatedAt: Long? = null,
+    /** Vencimiento conservador de la señal. Si ya pasó, no debe influir en el Radar. */
+    val validUntil: Long? = null,
 ) {
     /**
      * Prioridad operativa relativa (no probabilidad de conseguir viaje).
