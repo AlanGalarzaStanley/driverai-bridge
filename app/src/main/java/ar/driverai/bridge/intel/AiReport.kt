@@ -57,6 +57,9 @@ object AiReport {
         return """Sos un asistente de investigación para un conductor de aplicaciones (Uber, DiDi, Cabify, inDrive) en ${city.name}.
 Buscá en la web información VIGENTE que pueda mover la demanda de viajes entre ${human.format(local)} y ${human.format(until)} (hora local, ${city.timeZone}).
 
+OBJETIVO OPERATIVO
+No escribas un resumen genérico de noticias. Buscá evidencia que ayude a anticipar flujos de personas por zona y franja horaria para que DriverAI la cruce con una oferta concreta. La predicción es de oportunidad relativa, no de pedidos reales ni de ganancias.
+
 Buscá y verificá con fuentes actuales:
 1. Partidos de fútbol y otros deportes: hora, estadio, capacidad aproximada y convocatoria esperada si hay fuente.
 2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida. Compará el impacto probable según escala real; no jerarquices solo por fama del lugar.
@@ -67,8 +70,21 @@ Buscá y verificá con fuentes actuales:
 7. Cortes de calles o manifestaciones grandes confirmadas, con impacto y vigencia.
 8. Señales combinadas que coincidan en zona/horario y puedan aumentar la congestión o la demanda potencial.
 
-REGLAS
+REGLAS DE EVIDENCIA Y DECISIÓN
 - No inventes nada. Si no encontrás datos confiables para un punto, indicá el dato como no disponible en el resumen; nunca lo presentes como cero.
+- Priorizá fuentes primarias: organismo público, operador, club, organizador, recinto, ticketera o autoridad portuaria. Usá medios secundarios solo si citan una fuente y enlazá también la fuente primaria cuando exista.
+- Para cada señal distinguí: confirmado por fuente, programado, estimado, histórico o no verificado. La confianza expresa la calidad de la evidencia, NO la probabilidad de conseguir un viaje.
+- Si la fuente publica la hora de actualización, devolvela en actualizado_fuente. Si no la publica, usá null; jamás reemplaces ese dato con la hora de búsqueda. Indicá valido_hasta conservador; no uses señales vencidas.
+- En eventos, el aforo es capacidad del lugar, no asistencia. “Entradas agotadas” solo se declara si la fuente lo dice explícitamente. Aun con agotado confirmado, NO concluyas que habrá viajes “sí o sí”: asistencia, modo de transporte, tráfico, clima y oferta de conductores cambian el resultado.
+- Para shows y deportes, buscá horario de finalización publicado; si no existe, usá una estimación identificada como tal y calculá una ventana de salida escalonada, no una hora exacta inventada. Comprobá accesos, transporte alternativo y otros eventos cercanos.
+- Para vuelos, contá por intervalos de 30–60 minutos las llegadas y partidas solo cuando puedas inspeccionar una lista concreta. Separá programado, retrasado, aterrizado y cancelado; informa la cobertura y la hora del dato. No deduzcas pasajeros desde cantidad de vuelos.
+- Para cruceros, separá agenda programada de atraque observado. Cantidad de barcos no equivale a pasajeros ni a viajes; pasajeros solo si una fuente los publica para esa escala.
+- Para paros/cortes, especificá operador/líneas/área, inicio, fin y estado de confirmación. No asumas que toda interrupción aumenta la demanda de apps: puede desplazar viajes, cancelar movilidad o aumentar los tiempos.
+- Para clima, priorizá alertas oficiales y pronóstico horario/espacial. Indicá zona, vigencia y tipo de fenómeno; no extrapoles una alerta a todo el AMBA si no cubre esa área.
+- Si varias noticias repiten el mismo evento, devolvé una sola señal y elegí la fuente primaria.
+- La capacidad de un recinto, una agenda de vuelos, un calendario de cruceros y un índice histórico son contexto, no una medición de pedidos de Uber/DiDi/Cabify/inDrive.
+- No afirmes que podés ver el mapa privado de calor de Uber Driver de esta cuenta ni leer sus datos en vivo. Esa observación debe registrarse por separado por el conductor dentro de DriverAI; no uses APIs privadas, scraping ni supongas acceso al teléfono.
+- No propongas aceptar/rechazar viajes automáticamente. El conductor decide; el veredicto económico local no debe ser reemplazado por una inferencia del chatbot.
 - Cada señal debe tener una fuente concreta (medio, organismo, club, ticketera) y su enlace.
 - Separá hechos confirmados de estimaciones. La capacidad del recinto no equivale a asistencia real.
 - Usá horarios en ISO-8601 con zona horaria (ejemplo: ${iso.format(local.withMinute(0).withSecond(0).withNano(0))}).
@@ -97,6 +113,12 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "zona": "id de zona o ciudad",
       "inicio": "ISO-8601 con zona horaria",
       "fin": "ISO-8601 con zona horaria o null",
+      "actualizado_fuente": "ISO-8601 con zona horaria o null si la fuente no lo declara",
+      "valido_hasta": "ISO-8601 con zona horaria; vencimiento conservador de esta señal",
+      "estado_evidencia": "confirmado_oficial | programado_oficial | estimado | historico | no_verificado",
+      "aforo_reportado": "número o null; capacidad del recinto, no asistencia",
+      "asistencia_confirmada": "número o null; solo si la fuente publica la cifra para este evento",
+      "entradas_agotadas": "true | false | null; solo si una fuente lo confirma",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
       "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
@@ -168,12 +190,20 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             val url = (o.str("url") ?: o.str("sourceUrl"))?.trim()?.takeIf { it.startsWith("https://") && it.length <= 300 && !it.any(Char::isWhitespace) }
             val start = time(o.str("inicio") ?: o.str("startAt"), tz, now)
             val end = time(o.str("fin") ?: o.str("endAt"), tz, now)
+            val sourceUpdatedRaw = o.str("actualizado_fuente") ?: o.str("sourceUpdatedAt")
+            val sourceUpdatedAt = time(sourceUpdatedRaw, tz, now)
+            val validUntilRaw = o.str("valido_hasta") ?: o.str("validUntil")
+            val validUntil = time(validUntilRaw, tz, now)
             val reason = when {
                 title.isBlank() -> "sin título"
                 source.isBlank() -> "sin fuente"
                 kind == null -> "tipo desconocido"
                 start == null -> "horario ilegible"
                 start < now - 12 * 3_600_000L || start > now + 48 * 3_600_000L -> "fuera de la ventana de 48 h"
+                !sourceUpdatedRaw.isNullOrBlank() && sourceUpdatedAt == null -> "fecha de actualización de fuente ilegible"
+                sourceUpdatedAt != null && sourceUpdatedAt > now + 5 * 60_000L -> "actualización de fuente en el futuro"
+                !validUntilRaw.isNullOrBlank() && validUntil == null -> "vigencia ilegible"
+                validUntil != null && validUntil < now -> "señal vencida"
                 end != null && end < start -> "fin anterior al inicio"
                 else -> null
             }
@@ -207,8 +237,15 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 fetchedAt = now,
                 venueId = venue?.takeIf { it.zoneId == zone?.id }?.id,
                 capacity = venue?.takeIf { it.zoneId == zone?.id }?.capacity?.takeIf { it > 0 },
-                volumeDetails = clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen"))
-                    .take(160).ifBlank { null },
+                volumeDetails = listOfNotNull(
+                    clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen")).take(130).ifBlank { null },
+                    o.str("estado_evidencia")?.let { "Estado declarado por IA (no verificado): " + clean(it).take(35) },
+                    o.str("aforo_reportado")?.let { "Aforo reportado: " + clean(it).take(20) },
+                    o.str("asistencia_confirmada")?.takeUnless { it.equals("null", true) }?.let { "Asistencia declarada: " + clean(it).take(20) },
+                    o.str("entradas_agotadas")?.takeUnless { it.equals("null", true) }?.let { "Agotado declarado: " + clean(it).take(8) },
+                ).joinToString(" · ").take(240).ifBlank { null },
+                sourceUpdatedAt = sourceUpdatedAt,
+                validUntil = validUntil,
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
