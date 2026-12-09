@@ -162,7 +162,7 @@ class IntelTest {
     @Test fun senalPublicaDesactualizadaNoAportaAlRadar() {
         val now = at(2026, 11, 25, 12)
         val oldStrike = signal(SignalKind.PARO_TRANSPORTE, null, now - 8 * H, now + 2 * H)
-            .copy(fetchedAt = now - 7 * H)
+            .copy(fetchedAt = now, sourceUpdatedAt = now - 7 * H)
         val f = DemandRadar.forecast(city, listOf(oldStrike), now)
         assertTrue(f.signalsUsed.isEmpty())
         assertTrue(f.warnings.any { it.contains("desactualizadas") })
