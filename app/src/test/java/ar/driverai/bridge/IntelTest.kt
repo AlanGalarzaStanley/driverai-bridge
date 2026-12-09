@@ -138,6 +138,18 @@ class IntelTest {
         assertEquals(at(2026, 11, 25, 23), imported.signals.single().validUntil)
     }
 
+    @Test fun observacionManualDeHeatmapEsLocalYCaducaRapido() {
+        val now = at(2026, 11, 25, 12)
+        val observation = IntelRepository.platformHeatmapObservation("palermo", "Palermo", "Surge", now)!!
+        assertEquals(SignalOrigin.CONDUCTOR, observation.origin)
+        assertEquals("Uber Driver · observación manual", observation.sourceName)
+        assertEquals(0.95, observation.intensity, 1e-9)
+        assertEquals(now + 15 * 60_000L, observation.validUntil)
+        val forecast = DemandRadar.forecast(city, listOf(observation), now, horizonHours = 3)
+        assertTrue(forecast.at("palermo", now + H)!!.contributions.none { it.signalId == observation.id })
+        assertNull(IntelRepository.platformHeatmapObservation("palermo", "Palermo", "inventado", now))
+    }
+
     @Test fun senalDejaDeInfluirEnFranjasPosterioresASuVencimiento() {
         val now = at(2026, 11, 25, 12)
         val signal = signal(SignalKind.PARO_TRANSPORTE, null, now, now + 3 * H)
