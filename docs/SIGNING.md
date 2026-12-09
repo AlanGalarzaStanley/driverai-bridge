@@ -1,33 +1,44 @@
-# Firma del APK del piloto
+# Firma del APK (explicado simple + técnico)
 
-## Por qué importa
-Android identifica a una app por su firma. Si la próxima versión viene con otra firma, el teléfono obliga a
-desinstalar, y al desinstalar se borran historial y billetera. Con una **firma estable** se instala encima y no se pierde nada.
+## Qué es, en criollo
+Android trata cada firma como la "huella" de quien hizo la app.
+Si la próxima versión sale con **otra huella**, el teléfono cree que es otra app y te obliga a **desinstalar**.
+Al desinstalar se borra historial y billetera.
 
-## Estado actual
-- **Activada el 2026-12-06.** Secretos `DRIVERAI_KEYSTORE_BASE64`, `DRIVERAI_KEYSTORE_PASSWORD`, `DRIVERAI_KEY_ALIAS` (`driverai`) y `DRIVERAI_KEY_PASSWORD` cargados en GitHub.
-- Certificado SHA-256 de la firma del piloto: `f0ef2221dce58ce343865043d5c83534ee8ab156000fa7a89a545b6464c03ede`. Toda build que no muestre esta huella no es del piloto.
-- El propietario tiene la copia de respaldo (archivo `.jks` + contraseña). Si se pierde, no se pueden publicar actualizaciones que se instalen encima: habría que desinstalar en cada teléfono.
-- Sin secretos (por ejemplo, en forks), la CI firma con la clave **debug del runner**, que puede cambiar entre corridas.
-- El resumen de cada corrida (pestaña *Summary* de Actions) muestra `Firma:` y `Certificado SHA-256:`. Si dos
-  corridas muestran el mismo certificado, se puede instalar una encima de la otra.
+**Firma fija** = siempre la misma huella → instalás encima y **no perdés datos**.
 
-## Activar la firma estable (lo hace el propietario, en su computadora, una sola vez)
+## Qué tenés que hacer VOS (mínimo)
+1. Guardá en un lugar seguro (Drive / carpeta DriverAI):
+   - el archivo del keystore del piloto (lo genera `scripts/crear-keystore-piloto.sh`)
+   - la contraseña del keystore
+   - el alias
+2. **Si perdés ese archivo o la contraseña, no se puede recuperar.** Hay que publicar la app como si fuera nueva.
+
+## Secrets de GitHub (CI firma siempre igual)
+- `DRIVERAI_KEYSTORE_BASE64`
+- `DRIVERAI_KEYSTORE_PASSWORD`
+- `DRIVERAI_KEY_ALIAS`
+- `DRIVERAI_KEY_PASSWORD`
+
+Sin secrets, la CI entrega APK debug (puede pedir desinstalar al cambiar de máquina de build).
+
+## Cómo se comprueba
+En el resumen de cada corrida de CI aparecen `Firma: estable` o `Firma: debug` y `Certificado SHA-256:`.
+Si dos corridas muestran el mismo certificado, se puede instalar una encima de la otra.
+
+## Activar la firma estable (una sola vez, en una PC)
 1. Instalar Java 17 y GitHub CLI (`gh auth login`).
-2. En una copia local del repo: `bash scripts/crear-keystore-piloto.sh`.
-3. El script crea `~/driverai-firma/driverai-piloto.jks`, pide una contraseña y carga estos secretos en GitHub:
-   `DRIVERAI_KEYSTORE_BASE64`, `DRIVERAI_KEYSTORE_PASSWORD`, `DRIVERAI_KEY_ALIAS`, `DRIVERAI_KEY_PASSWORD`.
-4. Guardar una copia del `.jks` y la contraseña fuera de la computadora. **Si se pierden, no se recuperan.**
-5. Volver a correr la CI y comprobar en el resumen: `Firma: estable` y anotar el certificado SHA-256.
+2. En el repo: `bash scripts/crear-keystore-piloto.sh`.
+3. El script crea el `.jks`, pide contraseña y carga los secretos en GitHub.
+4. Guardar copia del `.jks` y la contraseña fuera de la PC. **Si se pierden, no se recuperan.**
+5. Volver a correr la CI y comprobar `Firma: estable`.
 
-Nunca pegues la clave, el `.jks` ni la contraseña en un chat, un issue o un commit. La CI los usa solo desde
-secretos (`.github/workflows/android.yml`, paso “Firma estable del piloto”) y `app/build.gradle.kts`
-(`signingConfigs.pilot`, se activa solo si existe `DRIVERAI_KEYSTORE_FILE`).
+Nunca pegues la clave, el `.jks` ni la contraseña en un chat, un issue o un commit.
 
-## Cambio de firma debug → estable
-La primera instalación con firma estable **sí** pide desinstalar la versión debug anterior. Antes: exportar la copia
-de seguridad desde la app (Más › Ajustes y umbrales › Copia de seguridad › Exportar) y volver a importarla después.
+## Cambio debug → estable
+La primera instalación con firma estable **sí** pide desinstalar la versión debug anterior.
+Antes: exportar copia de seguridad desde la app y reimportar después.
 
 ## Versión
-- `versionName` = `0.2.0-piloto-<sha corto del commit>`.
-- `versionCode` = número de corrida de CI (`GITHUB_RUN_NUMBER`), siempre creciente en este repo.
+- `versionName` = `0.2.0-piloto-<sha corto>`.
+- `versionCode` = número de corrida de CI (`GITHUB_RUN_NUMBER`).
