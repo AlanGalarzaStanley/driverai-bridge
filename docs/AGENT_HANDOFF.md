@@ -209,3 +209,16 @@ gh workflow run android.yml --ref <rama> -f run_live_contract=false
 ```
 
 En `android.yml`, `pull_request` y `push` a `main` sí ejecutan el contrato contra backend real; el Release solo corre en `push` a `main`. Revisa la definición del workflow antes de iniciarlo. Para trabajo documental sin cambios Android, no repitas CI solo por costumbre.
+
+## Trabajo de inteligencia de demanda — 2026-12-08
+
+- Rama: feature/demand-intelligence-fusion, creada desde release/piloto-2026-12-06 (0dc381bf2fa585c271d4210c97b4530f653c0b95); no modifica main ni integra la PR #17.
+- Diseño: docs/DEMAND_INTELLIGENCE_FUSION.md.
+- Código: AiReport.prompt reforzado para investigar flujos por zona/franja, usar fuentes primarias, distinguir programado/observado/estimado y no convertir aforo o “agotado” en demanda garantizada.
+- Frescura: DemandSignal guarda opcionalmente sourceUpdatedAt y validUntil; el Radar descarta señales vencidas/desactualizadas y evita puntuar franjas futuras posteriores a su vencimiento. Los informes IA vencen a las 6 h también en el cálculo, no solo en la etiqueta visual.
+- UI: fichas de evento separan hora de consulta, actualización declarada por la fuente y vencimiento.
+- Pruebas nuevas/actualizadas: contrato del prompt, metadatos de fuente, señal vencida, señal desactualizada, vencimiento dentro del horizonte y caducidad de informe IA. Estado de CI pendiente hasta ejecutar la nueva rama.
+- Observación manual incorporada: en Radar > Cargar señal, el conductor puede registrar zona + Normal/Alta/Surge del heatmap de Uber Driver. Se guarda localmente como señal del conductor, confianza 0,55 y caducidad a 15 min; no hay captura ni API privada. La observación no confirma demanda futura ni otras plataformas.
+- Límites: no existe acceso API público confirmado al heatmap privado de Uber Driver. La nueva UI y su expiración deben validarse en CI/emulador y luego en teléfono físico; no scraping, no automatización de Uber, no capturas enviadas por defecto.
+- Fuentes oficiales y licencias: ver docs/BRIEFING_SOURCE_RESEARCH.md y docs/briefing-research/. No activar nuevas fuentes comerciales sin validar licencia, costo, cobertura y límites.
+- Bloqueo de seguridad preexistente: la PR #17 reconoce una migración pendiente para cerrar tablas privadas; no habilitar expansión multiusuario ni sincronización sensible hasta revisar ese riesgo.

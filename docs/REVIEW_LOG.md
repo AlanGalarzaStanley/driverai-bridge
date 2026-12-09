@@ -39,3 +39,8 @@ Cada fase se revisa buscando lo que puede salir mal antes de darla por cerrada. 
 - Hallazgo de seguridad previo: tablas de conductores accesibles con la clave pública. Migración propuesta, no aplicada (falta autorización específica). Ver D-F5-04.
 - Firma estable: app y APK de pruebas firmados con la misma clave (verificado con apksigner localmente).
 - Local: 229 pruebas unitarias, 0 fallas; contrato en vivo (2 pruebas) OK; lint 0 errores.
+## Inteligencia de demanda — primera revisión de CI (2026-12-09)
+
+- La primera corrida de la rama falló en `AiReportAndPilotTest.informeIA_entraAlRadarYQuitaElAvisoDePatronGeneral`: el test usaba un fixture fechado el 25/11/2026, pero `IntelRepository.allSignals` usaba el reloj real de CI (09/12/2026), por lo que el informe de IA se descartó correctamente como vencido.
+- Corrección: el test ahora pasa su reloj fixture explícito (`now`) a `allSignals`; no se debilitó ni cambió la política de caducidad de producción.
+- Resultado de la nueva corrida: pendiente. No hay APK candidata de esta revisión hasta que la corrida completa apruebe.

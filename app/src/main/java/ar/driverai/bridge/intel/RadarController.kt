@@ -49,7 +49,7 @@ class RadarController(
         val rain = w.weather?.let { WeatherSignal.fromRainProbability(it.precipProbNextHours, now, it.fetchedAtMs) }
         DemandRadar.forecast(
             city = city,
-            signals = IntelRepository.allSignals(c, listOfNotNull(rain)),
+            signals = IntelRepository.allSignals(c, listOfNotNull(rain), now),
             now = now,
             holidays = IntelRepository.holidaySet(c, listOf(year, year + 1)),
             personal = IntelRepository.personalPattern(entries, now, tz),
@@ -65,7 +65,7 @@ class RadarController(
         val rain = w.weather?.let { WeatherSignal.fromRainProbability(it.precipProbNextHours, now, it.fetchedAtMs) }
         DemandRadar.forecast(
             city = city,
-            signals = IntelRepository.allSignals(c, listOfNotNull(rain)),
+            signals = IntelRepository.allSignals(c, listOfNotNull(rain), now),
             now = now,
             holidays = IntelRepository.holidaySet(c, listOf(year, year + 1)),
             personal = IntelRepository.personalPattern(entries, now, tz),

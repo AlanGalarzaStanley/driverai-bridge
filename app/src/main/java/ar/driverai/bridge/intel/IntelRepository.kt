@@ -179,6 +179,39 @@ class IntelRepository(
             c.holidays.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.toSet() +
                 years.flatMap { HolidaysClient.fixedDates(it) }
 
+        /** Observación manual del mapa de calor de Uber Driver. No es un feed/API ni una predicción. */
+        fun platformHeatmapObservation(
+            zoneId: String,
+            zoneName: String,
+            level: String,
+            now: Long,
+            note: String? = null,
+        ): DemandSignal? {
+            val intensity = when (level) {
+                "Normal" -> 0.25
+                "Alta" -> 0.65
+                "Surge" -> 0.95
+                else -> return null
+            }
+            if (zoneId.isBlank() || zoneName.isBlank()) return null
+            val validUntil = now + 15 * 60_000L
+            val suffix = note?.trim()?.takeIf { it.isNotBlank() }?.let { " · " + it.take(60) }.orEmpty()
+            return manualSignal(
+                kind = SignalKind.OTRO,
+                title = "Uber heatmap observado · $level · $zoneName$suffix",
+                zoneId = zoneId,
+                startAt = now,
+                endAt = validUntil,
+                intensity = intensity,
+                now = now,
+            ).copy(
+                sourceName = "Uber Driver · observación manual",
+                confidence = 0.55,
+                volumeDetails = "Observación manual de heatmap; no es feed oficial. Categoría: $level. Vence en 15 min.",
+                validUntil = validUntil,
+            )
+        }
+
         /** Señal manual a partir de una plantilla rápida del conductor. */
         fun manualSignal(
             kind: SignalKind,
@@ -218,7 +251,15 @@ class IntelRepository(
             return PersonalPattern(overall, byHour, usable.size)
         }
 
-        fun allSignals(c: IntelCache, extra: List<DemandSignal> = emptyList()): List<DemandSignal> =
-            c.remoteSignals + c.manualSignals + c.aiSignals + extra
+        fun allSignals(
+            c: IntelCache,
+            extra: List<DemandSignal> = emptyList(),
+            now: Long = System.currentTimeMillis(),
+        ): List<DemandSignal> {
+            // Los informes importados desde una IA caducan a las 6 h. No alcanza con
+            // marcarlos como viejos en la UI: un informe vencido no debe puntuar en el índice.
+            val freshAiSignals = if (AiReport.isFresh(c.aiImportedAt, now)) c.aiSignals else emptyList()
+            return c.remoteSignals + c.manualSignals + freshAiSignals + extra
+        }
     }
 }
