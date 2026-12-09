@@ -81,6 +81,7 @@ REGLAS DE EVIDENCIA Y DECISIÓN
 - Para cruceros, separá agenda programada de atraque observado. Cantidad de barcos no equivale a pasajeros ni a viajes; pasajeros solo si una fuente los publica para esa escala.
 - Para paros/cortes, especificá operador/líneas/área, inicio, fin y estado de confirmación. No asumas que toda interrupción aumenta la demanda de apps: puede desplazar viajes, cancelar movilidad o aumentar los tiempos.
 - Para clima, priorizá alertas oficiales y pronóstico horario/espacial. Indicá zona, vigencia y tipo de fenómeno; no extrapoles una alerta a todo el AMBA si no cubre esa área.
+- Para cada señal, describí el flujo probable de personas que podría importar al conductor: por ejemplo terminal→CABA, zona de evento→transporte/hoteles, o zona afectada por paro→corredores alternativos. Marcá siempre ese flujo como inferencia, separada del hecho. No inventes perfiles personales, destinos ni cantidades que la fuente no publica.
 - Si varias noticias repiten el mismo evento, devolvé una sola señal y elegí la fuente primaria.
 - La capacidad de un recinto, una agenda de vuelos, un calendario de cruceros y un índice histórico son contexto, no una medición de pedidos de Uber/DiDi/Cabify/inDrive.
 - No afirmes que podés ver el mapa privado de calor de Uber Driver de esta cuenta ni leer sus datos en vivo. Esa observación debe registrarse por separado por el conductor dentro de DriverAI; no uses APIs privadas, scraping ni supongas acceso al teléfono.
@@ -121,6 +122,7 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "asistencia_esperada": null,
       "entradas_agotadas": null,
       "modos_afectados": [],
+      "flujo_probable": "inferencia de dirección/ventana de movimiento; no es hecho confirmado",
       "nota_impacto": "mecanismo probable y límites; no equivale a demanda medida",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
@@ -264,7 +266,10 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 expectedAttendance = boundedCount("asistencia_esperada"),
                 ticketStatus = ticketStatus,
                 affectedModes = affectedModes,
-                impactNote = clean(o.str("nota_impacto")).take(160).ifBlank { null },
+                impactNote = listOfNotNull(
+                    clean(o.str("nota_impacto")).take(100).ifBlank { null },
+                    clean(o.str("flujo_probable")).take(100).ifBlank { null },
+                ).joinToString(" · ").take(160).ifBlank { null },
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
