@@ -218,7 +218,15 @@ class IntelRepository(
             return PersonalPattern(overall, byHour, usable.size)
         }
 
-        fun allSignals(c: IntelCache, extra: List<DemandSignal> = emptyList()): List<DemandSignal> =
-            c.remoteSignals + c.manualSignals + c.aiSignals + extra
+        fun allSignals(
+            c: IntelCache,
+            extra: List<DemandSignal> = emptyList(),
+            now: Long = System.currentTimeMillis(),
+        ): List<DemandSignal> {
+            // Los informes importados desde una IA caducan a las 6 h. No alcanza con
+            // marcarlos como viejos en la UI: un informe vencido no debe puntuar en el índice.
+            val freshAiSignals = if (AiReport.isFresh(c.aiImportedAt, now)) c.aiSignals else emptyList()
+            return c.remoteSignals + c.manualSignals + freshAiSignals + extra
+        }
     }
 }
