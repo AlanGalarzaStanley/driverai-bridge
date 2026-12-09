@@ -44,9 +44,9 @@ object DemandRadar {
         val warnings = mutableListOf<String>()
         val structurallyValid = signals.filter { it.isValid }
         if (structurallyValid.size < signals.size) warnings += "Se descartaron ${signals.size - structurallyValid.size} señales con datos inválidos."
-        val expired = structurallyValid.filter { it.validUntil != null && it.validUntil < now }
-        if (expired.isNotEmpty()) warnings += "Se descartaron ${expired.size} señales vencidas; no se usan para calcular la oportunidad."
-        val valid = structurallyValid.filter { it.validUntil == null || it.validUntil >= now }
+        val stale = structurallyValid.filter { isStale(it, now) }
+        if (stale.isNotEmpty()) warnings += "Se descartaron ${stale.size} señales vencidas o desactualizadas; no se usan para calcular la oportunidad."
+        val valid = structurallyValid.filterNot { isStale(it, now) }
         val active = valid.filter { s -> impactWindow(s).let { (from, to) -> to >= firstSlot && from <= slots.last() + slotMs } }
         if (active.none { it.origin == SignalOrigin.API_PUBLICA || it.origin == SignalOrigin.CONDUCTOR || it.origin == SignalOrigin.IA_EXTERNA }) {
             warnings += "Sin señales concretas en las próximas horas: el radar solo muestra el patrón general y tu historial. Tocá «Actualizar con IA» para sumar eventos del día."
@@ -84,6 +84,29 @@ object DemandRadar {
             }
         }
         return RadarForecast(city.id, now, slotMinutes, windows, active, warnings)
+    }
+
+
+    /**
+     * Caducidad operativa conservadora cuando la señal no trae validUntil.
+     * fetchedAt es la hora en que DriverAI la obtuvo, NO la hora de actualización de la fuente.
+     */
+    internal fun isStale(signal: DemandSignal, now: Long): Boolean {
+        if (signal.validUntil != null && signal.validUntil < now) return true
+        val maxAge = when (signal.origin) {
+            SignalOrigin.IA_EXTERNA -> 6 * 60 * 60_000L
+            SignalOrigin.API_PUBLICA -> when (signal.kind) {
+                SignalKind.CLIMA -> 90 * 60_000L
+                SignalKind.VUELOS -> 2 * 60 * 60_000L
+                SignalKind.CRUCERO -> 24 * 60 * 60_000L
+                SignalKind.PARO_TRANSPORTE -> 6 * 60 * 60_000L
+                SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW -> 48 * 60 * 60_000L
+                SignalKind.FERIADO -> 7 * 24 * 60 * 60_000L
+                SignalKind.OTRO -> 6 * 60 * 60_000L
+            }
+            else -> null // las señales manuales y el historial tienen su propia vigencia
+        }
+        return maxAge != null && now - signal.fetchedAt > maxAge
     }
 
     // ---------------- Patrón general ----------------
