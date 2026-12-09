@@ -44,7 +44,12 @@ object DemandRadar {
         val warnings = mutableListOf<String>()
         val valid = signals.filter { it.isValid }
         if (valid.size < signals.size) warnings += "Se descartaron ${signals.size - valid.size} señales con datos inválidos."
-        val active = valid.filter { s -> impactWindow(s).let { (from, to) -> to >= firstSlot && from <= slots.last() + slotMs } }
+        val expired = valid.count { it.validUntil != null && it.validUntil < now }
+        if (expired > 0) warnings += "$expired señales vencidas por la vigencia declarada; no se usarán."
+        val active = valid.filter { s ->
+            (s.validUntil == null || s.validUntil >= now) &&
+                impactWindow(s).let { (from, to) -> to >= firstSlot && from <= slots.last() + slotMs }
+        }
         if (active.none { it.origin == SignalOrigin.API_PUBLICA || it.origin == SignalOrigin.CONDUCTOR || it.origin == SignalOrigin.IA_EXTERNA }) {
             warnings += "Sin señales concretas en las próximas horas: el radar solo muestra el patrón general y tu historial. Tocá «Actualizar con IA» para sumar eventos del día."
         }
