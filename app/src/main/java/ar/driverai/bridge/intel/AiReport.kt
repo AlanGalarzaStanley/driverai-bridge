@@ -57,20 +57,24 @@ object AiReport {
         return """Sos un asistente de investigación para un conductor de aplicaciones (Uber, DiDi, Cabify, inDrive) en ${city.name}.
 Buscá en la web información VIGENTE que pueda mover la demanda de viajes entre ${human.format(local)} y ${human.format(until)} (hora local, ${city.timeZone}).
 
-Buscá y verificá con fuentes actuales:
-1. Partidos de fútbol y otros deportes: hora, estadio, capacidad aproximada y convocatoria esperada si hay fuente.
-2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida. Compará el impacto probable según escala real; no jerarquices solo por fama del lugar.
-3. Paros, medidas de fuerza o interrupciones de colectivos, subte o trenes: alcance y vigencia.
-4. Alertas meteorológicas oficiales (lluvia, tormenta, calor extremo), con zona y horario.
-5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja horaria las llegadas y partidas publicadas, separadas; indicá aeropuerto, ventana, cantidad y fuente. No inventes conteos ni confundas vuelos programados con vuelos operados.
-6. Cruceros: cantidad de arribos y partidas por fecha/franja, terminal y pasajeros estimados solo si una fuente lo publica. No conviertas una cantidad de buques en pasajeros.
-7. Cortes de calles o manifestaciones grandes confirmadas, con impacto y vigencia.
-8. Señales combinadas que coincidan en zona/horario y puedan aumentar la congestión o la demanda potencial.
+Buscá y verificá señales para la ventana solicitada, consultando primero fuentes primarias:
+1. Eventos deportivos: calendario oficial de liga, club o estadio; horario local, recinto, estado del evento y finalización prevista. Si el final no está publicado, calculá una ventana estimada y etiquetala como estimación.
+2. Recitales y eventos: web oficial del recinto, organizador o ticketera autorizada. Diferenciá entradas agotadas confirmadas, aforo del lugar, asistencia publicada y asistencia desconocida. No deduzcas asistencia a partir del aforo.
+3. Transporte: comunicados oficiales de operadores, sindicatos, autoridades y organismos; indicá líneas/modos afectados, zonas, comienzo, final y si la medida está confirmada, anunciada o en negociación.
+4. Clima: alertas del SMN para avisos oficiales y un proveedor meteorológico identificable para pronóstico horario. Separá alerta oficial de probabilidad de precipitación.
+5. Aeropuertos AEP y EZE: separá llegadas y partidas por ventanas de 30–60 minutos; diferenciá programado, estimado, aterrizado/cancelado cuando la fuente lo permita. Identificá aeropuerto y cobertura del feed.
+6. Cruceros y puerto: agenda de la Administración General de Puertos y autoridad portuaria. Diferenciá escala planificada, atraque confirmado y desembarque observado. No conviertas buques en pasajeros sin dato publicado.
+7. Tránsito: cortes y desvíos vigentes desde autoridades de tránsito; no infieras calles afectadas sin fuente.
+8. Señales coincidentes: combiná hechos independientes por lugar y hora, estimá solapamiento y posibles efectos de congestión, recogida, salida y desplazamiento posterior. Explicá cuando dos señales provienen de la misma fuente y no cuentan como corroboración independiente.
 
 REGLAS
-- No inventes nada. Si no encontrás datos confiables para un punto, indicá el dato como no disponible en el resumen; nunca lo presentes como cero.
-- Cada señal debe tener una fuente concreta (medio, organismo, club, ticketera) y su enlace.
-- Separá hechos confirmados de estimaciones. La capacidad del recinto no equivale a asistencia real.
+- No inventes nada. Dato no encontrado = null/no disponible, nunca cero.
+- Jerarquía de fuentes: organismo, operador, recinto, club o ticketera oficial; luego proveedor autorizado; luego medio reconocido. Blogs, redes no oficiales y texto generado por otra IA no son confirmación.
+- Para cada señal, citá URL directa, nombre de la fuente, hora de actualización declarada y hora de consulta. Si la fuente no informa la actualización, usá null; no confundas fetchedAt con sourceUpdatedAt.
+- Marcá el tipo de dato: observado, programado, pronóstico, histórico o no verificado. Una respuesta de IA externa sigue siendo no verificada por DriverAI aunque cite una URL.
+- No hagas scraping de áreas autenticadas, mapas internos, apps de conductor ni servicios que prohíban extracción. Si no hay feed/API autorizado, indicá que el dato no está disponible y proponé observación manual del conductor.
+- Separá aforo del recinto, entradas agotadas, asistencia estimada y asistencia observada. No conviertas capacidad ni entradas agotadas en cantidad de pasajeros.
+- Diferenciá horario del evento, hora de finalización y ventana de salida/migración de público. Las ventanas posteriores son hipótesis operativas, no hechos confirmados.
 - Usá horarios en ISO-8601 con zona horaria (ejemplo: ${iso.format(local.withMinute(0).withSecond(0).withNano(0))}).
 - "zona" debe ser uno de los ids de la lista. Usá "ciudad" si afecta a todo el AMBA (paro, clima).
 - Para eventos, priorizá por convocatoria esperada, horario de salida, ubicación, accesos y coincidencia con otros eventos.
@@ -99,7 +103,15 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "fin": "ISO-8601 con zona horaria o null",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
-      "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
+      "detalle_volumen": "opcional: conteos exactos, franja, cobertura y límites de la fuente",
+      "tipo_dato": "observado | programado | pronostico | historico | no_verificado",
+      "actualizado_fuente": "ISO-8601 o null; momento declarado por la fuente",
+      "vigencia_hasta": "ISO-8601 o null; fin de validez de la señal",
+      "asistencia_reportada": null,
+      "asistencia_esperada": null,
+      "estado_entradas": "agotadas_confirmadas | venta_activa | no_informado | null",
+      "modos_afectados": [],
+      "nota_impacto": "mecanismo y ventana probable; separá hecho de hipótesis",
       "fuente": "nombre de la fuente",
       "url": "https://..."
     }
@@ -187,9 +199,26 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 rejected += Rejected(label, "zona fuera del catálogo")
                 return@forEach
             }
+            val sourceUpdated = time(o.str("actualizado_fuente") ?: o.str("sourceUpdatedAt"), tz, now)
+            val validUntil = time(o.str("vigencia_hasta") ?: o.str("validUntil"), tz, now)
+            val reasonWithFreshness = when {
+                sourceUpdated != null && sourceUpdated > now + 5 * 60_000L -> "actualización de fuente en el futuro"
+                validUntil != null && validUntil < now -> "señal vencida según su propia vigencia"
+                else -> null
+            }
+            if (reasonWithFreshness != null) {
+                rejected += Rejected(label, reasonWithFreshness)
+                return@forEach
+            }
             val conf = level(o["confianza"] ?: o["confidence"], 0.45)
                 .coerceAtMost(if (url == null) MAX_CONFIDENCE_NO_URL else MAX_CONFIDENCE)
+                .coerceAtMost(if (sourceUpdated == null) 0.40 else MAX_CONFIDENCE)
             val intensity = level(o["intensidad"] ?: o["intensity"], 0.6)
+            fun boundedCount(key: String): Int? = o.str(key)?.toIntOrNull()?.takeIf { it in 0..1_000_000 }
+            val factType = factTypeOf(o.str("tipo_dato") ?: o.str("factType"))
+            val affectedModes = (o["modos_afectados"] as? JsonArray)?.mapNotNull { el ->
+                (el as? JsonPrimitive)?.contentOrNull?.let(::clean)?.take(24)?.takeIf { it.isNotBlank() }
+            }?.distinct()?.take(8).orEmpty()
             val id = "ia-" + Integer.toHexString("${kind!!.name}|${CityPack.fold(title)}|$start|${zone?.id}".hashCode())
             if (accepted.any { it.id == id }) return@forEach
             accepted += DemandSignal(
@@ -209,6 +238,15 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 capacity = venue?.takeIf { it.zoneId == zone?.id }?.capacity?.takeIf { it > 0 },
                 volumeDetails = clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen"))
                     .take(160).ifBlank { null },
+                // La clasificación la declara una IA externa; origin=IA_EXTERNA mantiene el estado no verificado.
+                factType = factType,
+                sourceUpdatedAt = sourceUpdated,
+                validUntil = validUntil,
+                reportedAttendance = boundedCount("asistencia_reportada"),
+                expectedAttendance = boundedCount("asistencia_esperada"),
+                ticketStatus = clean(o.str("estado_entradas")).take(60).ifBlank { null },
+                affectedModes = affectedModes,
+                impactNote = clean(o.str("nota_impacto")).take(160).ifBlank { null },
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
@@ -254,6 +292,16 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             listOf("crucero", "buque", "barco", "puerto").any { k.contains(it) } -> SignalKind.CRUCERO
             listOf("corte", "manifest", "marcha", "piquete", "transito", "otro").any { k.contains(it) } -> SignalKind.OTRO
             else -> null
+        }
+    }
+
+    private fun factTypeOf(raw: String?): SignalFactType {
+        return when (CityPack.fold(raw.orEmpty())) {
+            "observado", "observada", "confirmado", "confirmada", "aterrizado", "aterrizada", "real" -> SignalFactType.OBSERVADO
+            "programado", "programada", "publicado", "publicada", "agendado", "agendada" -> SignalFactType.PROGRAMADO
+            "pronostico", "estimacion meteorologica", "forecast" -> SignalFactType.PRONOSTICO
+            "historico", "patron historico", "promedio historico" -> SignalFactType.HISTORICO
+            else -> SignalFactType.NO_VERIFICADO
         }
     }
 
