@@ -42,8 +42,10 @@ object DemandRadar {
         val firstSlot = now - Math.floorMod(now, slotMs)
         val slots = (0 until (horizonHours * 60 / slotMinutes)).map { firstSlot + it * slotMs }
         val warnings = mutableListOf<String>()
-        val valid = signals.filter { it.isValid }
-        if (valid.size < signals.size) warnings += "Se descartaron ${signals.size - valid.size} señales con datos inválidos."
+        val validRaw = signals.filter { it.isValid }
+        if (validRaw.size < signals.size) warnings += "Se descartaron ${signals.size - validRaw.size} señales con datos inválidos."
+        val valid = deduplicateSignals(validRaw)
+        if (valid.size < validRaw.size) warnings += "Se consolidaron ${validRaw.size - valid.size} señales duplicadas; no se contaron como eventos independientes."
         val expired = valid.count { it.validUntil != null && it.validUntil < now }
         if (expired > 0) warnings += "$expired señales vencidas por la vigencia declarada; no se usarán."
         val active = valid.filter { s ->
@@ -86,6 +88,38 @@ object DemandRadar {
             }
         }
         return RadarForecast(city.id, now, slotMinutes, windows, active, warnings)
+    }
+
+    /**
+     * Deduplica la misma señal replicada por fuentes distintas. Solo une coincidencias muy cercanas
+     * en tipo, lugar, título normalizado y bloque de 30 minutos; no intenta adivinar equivalencias
+     * ambiguas. Ante duplicados conserva el registro con mejor evidencia, sin sumar ambos puntajes.
+     */
+    internal fun deduplicateSignals(signals: List<DemandSignal>): List<DemandSignal> {
+        val result = mutableListOf<DemandSignal>()
+        fun key(s: DemandSignal): String {
+            val place = s.venueId ?: s.zoneId ?: "ciudad"
+            val title = CityPack.fold(s.title).replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+                .replace(Regex("\\s+"), " ").trim()
+            val slot = s.startAt / (30 * MINUTE)
+            return "${s.kind.name}|$place|$title|$slot"
+        }
+        fun evidenceRank(s: DemandSignal): Int = when {
+            s.origin == SignalOrigin.API_PUBLICA && s.factType == SignalFactType.OBSERVADO -> 5
+            s.origin == SignalOrigin.CONDUCTOR && s.factType == SignalFactType.OBSERVADO -> 4
+            s.origin == SignalOrigin.API_PUBLICA -> 3
+            s.origin == SignalOrigin.CONDUCTOR -> 2
+            s.origin == SignalOrigin.IA_EXTERNA -> 1
+            else -> 0
+        }
+        signals.forEach { signal ->
+            val idx = result.indexOfFirst { key(it) == key(signal) }
+            if (idx < 0) result += signal
+            else if (evidenceRank(signal) > evidenceRank(result[idx]) ||
+                (evidenceRank(signal) == evidenceRank(result[idx]) && signal.confidence > result[idx].confidence)
+            ) result[idx] = signal
+        }
+        return result
     }
 
     // ---------------- Patrón general ----------------
