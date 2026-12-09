@@ -249,8 +249,12 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
             })
             SectionCaption("confianza ${(s.confidence * 100).toInt()}%")
         }
-        s.volumeDetails?.let { SectionCaption("Volumen publicado: $it") }
+        s.volumeDetails?.let { SectionCaption("Dato de la fuente: $it") }
         s.capacity?.let { SectionCaption("Aforo del recinto: ${"%,d".format(Locale.forLanguageTag("es-AR"), it)} personas (capacidad, no asistencia confirmada)") }
+        SectionCaption("Consultado por DriverAI: ${dayHhmm.format(Date(s.fetchedAt))}")
+        s.sourceUpdatedAt?.let { SectionCaption("Fuente actualizada: ${dayHhmm.format(Date(it))}") }
+            ?: SectionCaption("La fuente no informa su hora de actualización.")
+        s.validUntil?.let { SectionCaption("Vigencia de esta señal: hasta ${dayHhmm.format(Date(it))}") }
         SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusPill(confidenceLabel(s.confidence), if (s.confidence >= 0.65) DriverPalette.success else DriverPalette.warning)
