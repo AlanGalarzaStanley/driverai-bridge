@@ -21,5 +21,5 @@ Siguiente, en orden:
 - Se agregan sourceUpdatedAt y validUntil opcionales al contrato de señal. La UI distingue la consulta de DriverAI de la actualización declarada por la fuente.
 - El motor excluye señales vencidas/desactualizadas con límites iniciales conservadores y deja de puntuar una señal después de su vencimiento dentro del horizonte futuro.
 - Los informes externos de IA de más de seis horas dejan de alimentar el índice; no solo se muestran como antiguos.
-- Pendiente: CI de esta rama, inspección visual, integrar una observación manual del heatmap (sin scraping ni API privada), validar feeds/licencias y calibrar con resultados reales del turno.
+- Pendiente: CI de esta rama, inspección visual del nuevo formulario de observación manual del heatmap, validación de feeds/licencias y calibración con resultados reales del turno. La observación manual ya se incorpora localmente, sin scraping ni API privada.
 - Bloqueo independiente antes de ampliar el piloto: revisar/aplicar con autorización la migración de seguridad pendiente documentada en la PR #17.
