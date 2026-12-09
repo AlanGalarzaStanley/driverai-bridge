@@ -16,13 +16,39 @@ data class DestinationOutlook(
     val matchConfidence: Double,
 ) {
     fun shortLine(formatTime: (Long) -> String): String = buildString {
-        append("Destino $zoneName")
+        val mark = when (level) {
+            DemandLevel.MUY_ALTA -> "\u2B06\u2B06"
+            DemandLevel.ALTA -> "\u2B06"
+            DemandLevel.MEDIA -> "\u2192"
+            DemandLevel.BAJA -> "\u2B07"
+            null -> "\u00B7"
+        }
+        append("$mark Destino $zoneName")
         if (index != null && level != null) {
-            append(": oportunidad estimada ${level.label.lowercase()} ($index, índice relativo) al llegar ~${formatTime(arrivalAt)}")
-            reason?.let { append(" · ").append(it) }
-        } else append(": sin pronóstico para esa hora")
-        if (confidence != null && confidence < 0.45) append(" · confianza baja")
-        if (matchConfidence < 0.7) append(" (zona aproximada)")
+            append(" \u00B7 ${level.label} ($index) ~${formatTime(arrivalAt)}")
+            reason?.let { append(" \u00B7 ").append(it.take(48)) }
+        } else append(" \u00B7 sin pronóstico ~${formatTime(arrivalAt)}")
+        if (confidence != null && confidence < 0.45) append(" \u00B7 ?")
+        if (matchConfidence < 0.7) append(" \u00B7 zona \u2248")
+    }
+
+    /** Una sola línea para tarjeta flotante: decisión en <2 s. */
+    fun glanceLine(formatTime: (Long) -> String): String {
+        val mark = when (level) {
+            DemandLevel.MUY_ALTA, DemandLevel.ALTA -> "\u2B06"
+            DemandLevel.MEDIA -> "\u2192"
+            DemandLevel.BAJA -> "\u2B07"
+            null -> "\u00B7"
+        }
+        return when {
+            level == DemandLevel.MUY_ALTA || level == DemandLevel.ALTA ->
+                "$mark Pico en $zoneName ~${formatTime(arrivalAt)}" + (reason?.let { " \u00B7 $it" } ?: "")
+            level == DemandLevel.BAJA ->
+                "$mark Baja en $zoneName ~${formatTime(arrivalAt)}"
+            level == DemandLevel.MEDIA ->
+                "$mark Media en $zoneName ~${formatTime(arrivalAt)}"
+            else -> "\u00B7 Destino $zoneName sin radar"
+        }.let { if (matchConfidence < 0.7) "$it \u00B7 zona \u2248" else it }
     }
 }
 
@@ -38,8 +64,6 @@ object ZoneMatcher {
         fragments.forEachIndexed { i, raw ->
             val f = CityPack.fold(raw)
             if (f.length < 3) return@forEachIndexed
-            // En direcciones el barrio suele ir al final ("Av. Belgrano 1234, Monserrat"): se elige
-            // la coincidencia que termina más tarde y se ignoran nombres precedidos por "Av."/"Calle".
             val best = city.zones.flatMap { z -> (listOf(z.name) + z.aliases).map { z to CityPack.fold(it) } }
                 .filter { (_, alias) -> alias.length >= 3 }
                 .flatMap { (z, alias) ->
@@ -55,10 +79,6 @@ object ZoneMatcher {
         return out
     }
 
-    /**
-     * Elige el destino: en las tarjetas de oferta la recogida suele aparecer primero y el destino
-     * al final. Con una sola zona mencionada la asignación es dudosa.
-     */
     fun destination(fragments: List<String>, city: CityPack): Pair<CityZone, Double>? {
         val m = mentioned(fragments, city)
         return when {
