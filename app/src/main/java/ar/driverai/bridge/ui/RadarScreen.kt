@@ -36,6 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.intel.Cities
+import ar.driverai.bridge.intel.CityPack
+import ar.driverai.bridge.intel.CityZone
 import ar.driverai.bridge.intel.DemandLevel
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
@@ -191,7 +193,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         }
     }
 
-    if (showAdd) AddSignalDialog(cityVenues = city.venues, onDismiss = { showAdd = false }) { sig ->
+    if (showAdd) AddSignalDialog(city = city, onDismiss = { showAdd = false }) { sig ->
         g.radar.addManual(sig)
         showAdd = false
     }
@@ -277,52 +279,81 @@ private enum class Template(val label: String, val kind: SignalKind, val citywid
     CRUCERO("Llega un crucero", SignalKind.CRUCERO, false, setOf(VenueKind.PUERTO)),
     LLUVIA("Lluvia fuerte", SignalKind.CLIMA, true, emptySet()),
     OTRO("Otra", SignalKind.OTRO, true, emptySet()),
+    OBSERVACION_UBER("Heatmap Uber observado", SignalKind.OTRO, false, emptySet()),
 }
 
 @Composable
-private fun AddSignalDialog(cityVenues: List<Venue>, onDismiss: () -> Unit, onAdd: (DemandSignal) -> Unit) {
+private fun AddSignalDialog(city: CityPack, onDismiss: () -> Unit, onAdd: (DemandSignal) -> Unit) {
     var template by remember { mutableStateOf(Template.PARO_COLECTIVOS) }
     var venue by remember { mutableStateOf<Venue?>(null) }
+    var zone by remember { mutableStateOf<CityZone?>(null) }
+    var observedHeat by remember { mutableStateOf("Alta") }
     var startOffsetH by remember { mutableStateOf(0) }
     var durationH by remember { mutableStateOf(3) }
     var note by remember { mutableStateOf("") }
-    val venues = cityVenues.filter { it.kind in template.venueKinds }
+    val venues = city.venues.filter { it.kind in template.venueKinds }
+    val isHeatObservation = template == Template.OBSERVACION_UBER
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Cargar señal") },
+        title = { Text(if (isHeatObservation) "Registrar mapa de Uber" else "Cargar señal") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionCaption("Se guarda solo en tu teléfono y se usa para el radar.")
-                ChipRow(Template.entries.toList(), { it.label }, template) { template = it; venue = null }
-                if (!template.citywide) {
+                SectionCaption("Se guarda solo en tu teléfono. Las observaciones del mapa son manuales, no un feed oficial ni una garantía de viajes.")
+                ChipRow(Template.entries.toList(), { it.label }, template) { template = it; venue = null; zone = null }
+                if (isHeatObservation) {
+                    Text("Zona que ves en Uber Driver", style = MaterialTheme.typography.labelLarge)
+                    ChipRow(city.zones, { it.name }, zone) { zone = it }
+                    Text("Intensidad que muestra el mapa", style = MaterialTheme.typography.labelLarge)
+                    ChipRow(listOf("Normal", "Alta", "Surge"), { it }, observedHeat) { observedHeat = it }
+                    SectionCaption("Miralo en Uber Driver y registrá lo que ves ahora. La observación vence en 15 minutos.")
+                } else if (!template.citywide) {
                     Text("Lugar", style = MaterialTheme.typography.labelLarge)
                     ChipRow(venues, { it.name }, venue) { venue = it }
                 }
-                Text("Empieza", style = MaterialTheme.typography.labelLarge)
-                ChipRow(listOf(0, 1, 2, 3, 4, 6), { if (it == 0) "Ahora" else "en $it h" }, startOffsetH) { startOffsetH = it }
-                Text("Dura", style = MaterialTheme.typography.labelLarge)
-                ChipRow(listOf(2, 3, 6, 12, 24), { "$it h" }, durationH) { durationH = it }
-                OutlinedTextField(value = note, onValueChange = { note = it.take(60) }, label = { Text("Detalle (opcional, sin datos personales)") }, singleLine = true)
+                if (!isHeatObservation) {
+                    Text("Empieza", style = MaterialTheme.typography.labelLarge)
+                    ChipRow(listOf(0, 1, 2, 3, 4, 6), { if (it == 0) "Ahora" else "en $it h" }, startOffsetH) { startOffsetH = it }
+                    Text("Dura", style = MaterialTheme.typography.labelLarge)
+                    ChipRow(listOf(2, 3, 6, 12, 24), { "$it h" }, durationH) { durationH = it }
+                }
+                OutlinedTextField(value = note, onValueChange = { note = it.take(60) }, label = { Text("Detalle opcional, sin datos personales") }, singleLine = true)
             }
         },
         confirmButton = {
             Button(
-                enabled = template.citywide || venue != null,
+                enabled = if (isHeatObservation) zone != null else template.citywide || venue != null,
                 onClick = {
                     val now = System.currentTimeMillis()
-                    val start = now + startOffsetH * 3_600_000L
-                    val title = listOfNotNull(template.label, venue?.name, note.takeIf { it.isNotBlank() }).joinToString(" · ")
-                    val intensity = when (template) {
+                    val start = if (isHeatObservation) now else now + startOffsetH * 3_600_000L
+                    val title = if (isHeatObservation) {
+                        "Uber heatmap observado · $observedHeat · ${zone?.name}" + note.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                    } else listOfNotNull(template.label, venue?.name, note.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    val intensity = if (isHeatObservation) when (observedHeat) {
+                        "Surge" -> 0.95
+                        "Alta" -> 0.65
+                        else -> 0.25
+                    } else when (template) {
                         Template.PARO_COLECTIVOS, Template.PARO_TRENES -> 0.9
                         Template.PARO_SUBTE -> 0.6
                         Template.LLUVIA -> 0.7
                         Template.PARTIDO, Template.RECITAL -> DemandRadar.intensityForCapacity(venue?.capacity)
                         else -> 0.5
                     }
-                    // Para partidos y shows el hecho dura lo típico; para el resto se usa la duración elegida.
-                    val end = if (template.kind == SignalKind.EVENTO_DEPORTIVO || template.kind == SignalKind.EVENTO_SHOW) null else start + durationH * 3_600_000L
-                    onAdd(IntelRepository.manualSignal(template.kind, title, venue?.zoneId, start, end, intensity, now, venue))
+                    val end = if (isHeatObservation) start + 15 * 60_000L
+                        else if (template.kind == SignalKind.EVENTO_DEPORTIVO || template.kind == SignalKind.EVENTO_SHOW) null
+                        else start + durationH * 3_600_000L
+                    val base = IntelRepository.manualSignal(
+                        template.kind, title, if (isHeatObservation) zone?.id else venue?.zoneId,
+                        start, end, intensity, now, venue,
+                    )
+                    val signal = if (isHeatObservation) base.copy(
+                        sourceName = "Uber Driver · observación manual",
+                        confidence = 0.55,
+                        volumeDetails = "Observación manual de heatmap; no es feed oficial. Categoría: $observedHeat. Vence en 15 min.",
+                        validUntil = end,
+                    ) else base
+                    onAdd(signal)
                 },
             ) { Text("Guardar") }
         },
