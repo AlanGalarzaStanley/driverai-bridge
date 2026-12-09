@@ -29,7 +29,8 @@ El Radar no debe ser una colección de eventos ni un mapa que colorea zonas por 
 ### B. Observación de plataforma (qué muestra la app en vivo)
 La observación del mapa de calor de Uber Driver es una señal distinta del calendario de eventos. Uber documenta que su mapa del conductor muestra intensidad de demanda/surge y que los colores pueden representar niveles relativos; eso no significa que Driver AI tenga acceso a un API público de ese mapa.
 
-Primera versión segura:
+Primera versión segura (registrador manual incorporado en esta rama; CI pendiente):
+- Desde Radar > Cargar señal, el conductor puede elegir “Heatmap Uber observado”, una zona del catálogo y Normal/Alta/Surge. Se guarda localmente como señal del conductor, con confianza moderada y vencimiento a los 15 minutos.
 - El conductor puede registrar una observación manual rápida: plataforma, zona/hexágono aproximado, hora, categoría visual (normal/alta/surge) y multiplicador si la propia app lo muestra.
 - La captura/OCR, si se incorpora, debe ser iniciada por el conductor, procesada localmente y reducirse a esa observación estructurada. No guardar ni subir capturas, nombres, direcciones, datos de pasajeros ni GPS preciso.
 - No automatizar navegación, lectura encubierta, aceptación/rechazo de viajes ni acceder a endpoints privados. No extraer datos de una cuenta o app mediante scraping no autorizado.
@@ -182,7 +183,7 @@ El color no puede ser el único canal: agregar símbolo, texto breve y estado de
 5. Aforo, agotado y asistencia son campos semánticamente distintos.
 6. Un evento que termina después de la hora de llegada no se muestra como oportunidad inmediata; sí puede mostrarse su ventana futura.
 7. El viaje conserva veredicto económico independiente del índice.
-8. La observación manual del heatmap tiene origen “observación del conductor”, timestamp y vencimiento.
+8. La observación manual del heatmap tiene origen “cargada por vos”, timestamp y vencimiento; el formulario no captura la pantalla ni consulta APIs privadas.
 9. Se evalúa en tests el mismo caso con señal fresca, vencida, sin URL, con hora de fuente ausente y con origen IA.
 10. Toda afirmación de precisión se acompaña de muestra y resultado medido; hasta entonces, el índice se denomina “oportunidad relativa”.
 
