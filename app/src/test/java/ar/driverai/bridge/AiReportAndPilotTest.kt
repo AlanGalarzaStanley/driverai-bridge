@@ -82,6 +82,7 @@ class AiReportAndPilotTest {
         assertTrue(p.contains("valido_hasta"))
         assertTrue(p.contains("aforo_reportado"))
         assertTrue(p.contains("asistencia_esperada"))
+        assertTrue(p.contains("flujo_probable"))
         assertTrue(p.contains("entradas_agotadas"))
         assertTrue(p.contains("No afirmes que podés ver el mapa privado"))
         assertFalse(p.lowercase().contains("gps"))
@@ -119,7 +120,8 @@ class AiReportAndPilotTest {
             "actualizado_fuente":"2026-11-25T17:30:00-03:00","valido_hasta":"2026-11-26T02:00:00-03:00",
             "estado_evidencia":"programado_oficial","aforo_reportado":15000,
             "asistencia_confirmada":null,"asistencia_esperada":12000,"entradas_agotadas":true,
-            "modos_afectados":["subte","colectivos"],"nota_impacto":"La salida es estimada",
+            "modos_afectados":["subte","colectivos"],"flujo_probable":"Inferencia: recinto hacia transporte y hoteles",
+            "nota_impacto":"La salida es estimada",
             "intensidad":"alta","confianza":"alta","fuente":"Agenda del recinto","url":"https://example.org/evento"}]}"""
         val r = AiReport.parse(raw, city, now)
         val signal = r.signals.single()
@@ -131,7 +133,8 @@ class AiReportAndPilotTest {
         assertEquals(12000, signal.expectedAttendance)
         assertEquals("agotadas_confirmadas", signal.ticketStatus)
         assertEquals(listOf("subte", "colectivos"), signal.affectedModes)
-        assertEquals("La salida es estimada", signal.impactNote)
+        assertTrue(signal.impactNote!!.contains("La salida es estimada"))
+        assertTrue(signal.impactNote!!.contains("recinto hacia transporte y hoteles"))
         assertEquals(SignalOrigin.IA_EXTERNA, signal.origin)
         assertTrue("la IA externa no supera el límite de confianza", signal.confidence <= AiReport.MAX_CONFIDENCE)
     }
