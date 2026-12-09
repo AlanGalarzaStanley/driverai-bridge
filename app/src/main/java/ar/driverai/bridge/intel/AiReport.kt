@@ -44,7 +44,7 @@ object AiReport {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val es = Locale.forLanguageTag("es-AR")
 
-    fun prompt(city: CityPack, now: Long, horizonHours: Int = 12): String {
+    fun prompt(city: CityPack, now: Long, horizonHours: Int = 18): String {
         val tz = ZoneId.of(city.timeZone)
         val local = Instant.ofEpochMilli(now).atZone(tz)
         val until = local.plusHours(horizonHours.toLong())
@@ -62,36 +62,26 @@ No escribas un resumen genérico de noticias. Buscá evidencia que ayude a antic
 
 Buscá y verificá con fuentes actuales:
 1. Partidos de fútbol y otros deportes: hora, estadio, capacidad aproximada y convocatoria esperada si hay fuente.
-2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida. Compará el impacto probable según escala real; no jerarquices solo por fama del lugar.
+2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida.
 3. Paros, medidas de fuerza o interrupciones de colectivos, subte o trenes: alcance y vigencia.
 4. Alertas meteorológicas oficiales (lluvia, tormenta, calor extremo), con zona y horario.
-5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja horaria las llegadas y partidas publicadas, separadas; indicá aeropuerto, ventana, cantidad y fuente. No inventes conteos ni confundas vuelos programados con vuelos operados.
-6. Cruceros: cantidad de arribos y partidas por fecha/franja, terminal y pasajeros estimados solo si una fuente lo publica. No conviertas una cantidad de buques en pasajeros.
-7. Cortes de calles o manifestaciones grandes confirmadas, con impacto y vigencia.
-8. Señales combinadas que coincidan en zona/horario y puedan aumentar la congestión o la demanda potencial.
+5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja si podés; si no, igual devolvé señal con cobertura incompleta en detalle_volumen.
+6. Cruceros: arribos/partidas solo si fuente primaria portuaria.
+7. Cortes de calles o manifestaciones grandes confirmadas.
 
-REGLAS DE EVIDENCIA Y DECISIÓN
-- No inventes nada. Si no encontrás datos confiables para un punto, indicá el dato como no disponible en el resumen; nunca lo presentes como cero.
-- Priorizá fuentes primarias: organismo público, operador, club, organizador, recinto, ticketera o autoridad portuaria. Usá medios secundarios solo si citan una fuente y enlazá también la fuente primaria cuando exista.
-- Para cada señal distinguí: confirmado por fuente, programado, estimado, histórico o no verificado. La confianza expresa la calidad de la evidencia, NO la probabilidad de conseguir un viaje.
-- Si la fuente publica la hora de actualización, devolvela en actualizado_fuente. Si no la publica, usá null; jamás reemplaces ese dato con la hora de búsqueda. Indicá valido_hasta conservador; no uses señales vencidas.
-- En eventos, el aforo es capacidad del lugar, no asistencia. “Entradas agotadas” solo se declara si la fuente lo dice explícitamente. Aun con agotado confirmado, NO concluyas que habrá viajes “sí o sí”: asistencia, modo de transporte, tráfico, clima y oferta de conductores cambian el resultado.
-- Para shows y deportes, buscá horario de finalización publicado; si no existe, usá una estimación identificada como tal y calculá una ventana de salida escalonada, no una hora exacta inventada. Comprobá accesos, transporte alternativo y otros eventos cercanos.
-- Para vuelos, contá por intervalos de 30–60 minutos las llegadas y partidas solo cuando puedas inspeccionar una lista concreta. Separá programado, retrasado, aterrizado y cancelado; informa la cobertura y la hora del dato. No deduzcas pasajeros desde cantidad de vuelos.
-- Para cruceros, separá agenda programada de atraque observado. Cantidad de barcos no equivale a pasajeros ni a viajes; pasajeros solo si una fuente los publica para esa escala.
-- Para paros/cortes, especificá operador/líneas/área, inicio, fin y estado de confirmación. No asumas que toda interrupción aumenta la demanda de apps: puede desplazar viajes, cancelar movilidad o aumentar los tiempos.
-- Para clima, priorizá alertas oficiales y pronóstico horario/espacial. Indicá zona, vigencia y tipo de fenómeno; no extrapoles una alerta a todo el AMBA si no cubre esa área.
-- Para cada señal, describí el flujo probable de personas que podría importar al conductor: por ejemplo terminal→CABA, zona de evento→transporte/hoteles, o zona afectada por paro→corredores alternativos. Marcá siempre ese flujo como inferencia, separada del hecho. No inventes perfiles personales, destinos ni cantidades que la fuente no publica.
-- Si varias noticias repiten el mismo evento, devolvé una sola señal y elegí la fuente primaria.
-- La capacidad de un recinto, una agenda de vuelos, un calendario de cruceros y un índice histórico son contexto, no una medición de pedidos de Uber/DiDi/Cabify/inDrive.
-- No afirmes que podés ver el mapa privado de calor de Uber Driver de esta cuenta ni leer sus datos en vivo. Esa observación debe registrarse por separado por el conductor dentro de DriverAI; no uses APIs privadas, scraping ni supongas acceso al teléfono.
-- No propongas aceptar/rechazar viajes automáticamente. El conductor decide; el veredicto económico local no debe ser reemplazado por una inferencia del chatbot.
-- Cada señal debe tener una fuente concreta (medio, organismo, club, ticketera) y su enlace.
-- Separá hechos confirmados de estimaciones. La capacidad del recinto no equivale a asistencia real.
-- Usá horarios en ISO-8601 con zona horaria (ejemplo: ${iso.format(local.withMinute(0).withSecond(0).withNano(0))}).
-- "zona" debe ser uno de los ids de la lista. Usá "ciudad" si afecta a todo el AMBA (paro, clima).
-- Para eventos, priorizá por convocatoria esperada, horario de salida, ubicación, accesos y coincidencia con otros eventos.
-- Para vuelos/cruceros, poné cantidades concretas y la franja horaria en "detalle_volumen"; si solo hay programación parcial, declaralo explícitamente.
+REGLAS DE EVIDENCIA
+- No inventes nada. Nunca presentes un dato faltante como cero.
+- Priorizá fuentes primarias. Confianza = calidad de evidencia, NO probabilidad de viaje.
+- actualizado_fuente solo si la fuente lo declara; si no, null.
+- valido_hasta conservador.
+- "zona" debe ser un id del catálogo o "ciudad" si es AMBA-wide.
+
+REGLAS PARA NO DEJAR senales VACÍO SIN NECESIDAD
+- Preferí una señal con estado_evidencia="programado_oficial" o "estimado" y confianza baja/media antes que meter todo en "resumen".
+- Un show o partido ANUNCIADO para la noche (aunque empiece fuera de la ventana diurna) SÍ va como señal si el inicio está dentro de las próximas 18 h o el fin de salida cae en horario de chofer; marcá inicio/fin reales y confianza según la fuente.
+- Vuelos: si no podés contar por franja de 30–60 min, igual cargá UNA señal por aeropuerto con detalle_volumen="cobertura incompleta: panel visto, sin conteo por intervalo" e intensidad baja. No uses solo el resumen.
+- Cruceros/paros/clima: solo señal si hay fuente primaria; si no, no inventes.
+- senales: [] solo cuando realmente no hay ni programado verificable ni panel consultable. El resumen debe decir qué fuentes faltan, no "no hay demanda".
 
 ZONAS (id = nombre, referencias)
 $zones
@@ -100,7 +90,7 @@ ESTADIOS Y LUGARES CONOCIDOS (lugar → id de zona)
 $venues
 
 FORMATO DE RESPUESTA
-Respondé con un único bloque de código JSON con exactamente esta estructura, y después, si querés, un resumen de 3 líneas:
+Respondé con un único bloque de código JSON con exactamente esta estructura:
 ```json
 {
   "driverai": 1,
@@ -109,24 +99,24 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
   "senales": [
     {
       "tipo": "partido | show | paro | clima | vuelos | crucero | corte | otro",
-      "titulo": "texto corto, por ejemplo: River vs Boca",
+      "titulo": "texto corto",
       "lugar": "nombre del estadio o lugar, si aplica",
       "zona": "id de zona o ciudad",
       "inicio": "ISO-8601 con zona horaria",
       "fin": "ISO-8601 con zona horaria o null",
-      "actualizado_fuente": "ISO-8601 con zona horaria o null si la fuente no lo declara",
-      "valido_hasta": "ISO-8601 con zona horaria; vencimiento conservador de esta señal",
+      "actualizado_fuente": "ISO-8601 o null",
+      "valido_hasta": "ISO-8601; vencimiento conservador",
       "estado_evidencia": "confirmado_oficial | programado_oficial | estimado | historico | no_verificado",
       "aforo_reportado": null,
       "asistencia_confirmada": null,
       "asistencia_esperada": null,
       "entradas_agotadas": null,
       "modos_afectados": [],
-      "flujo_probable": "inferencia de dirección/ventana de movimiento; no es hecho confirmado",
-      "nota_impacto": "mecanismo probable y límites; no equivale a demanda medida",
+      "flujo_probable": "inferencia; no es hecho confirmado",
+      "nota_impacto": "mecanismo probable y límites",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
-      "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
+      "detalle_volumen": "opcional",
       "fuente": "nombre de la fuente",
       "url": "https://..."
     }
@@ -139,19 +129,17 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
 
     /**
      * Consulta corta para el buscador del teléfono (Google u otro).
-     * No reemplaza el prompt de IA: sirve para que el conductor vea fuentes en segundos
-     * sin depender de otra app de chat.
      */
     fun googleQuery(city: CityPack, now: Long): String {
         val tz = ZoneId.of(city.timeZone)
         val local = Instant.ofEpochMilli(now).atZone(tz)
         val day = DateTimeFormatter.ofPattern("d MMMM yyyy", es).format(local)
         return buildString {
-            append("eventos partidos conciertos paros transporte alertas clima ")
+            append("partidos recitales eventos hoy ")
             append(city.name)
-            append(" hoy ")
+            append(" ")
             append(day)
-            append(" horarios")
+            append(" horarios estadio; paro colectivo subte; alerta SMN; vuelos llegadas Aeroparque Ezeiza hoy; cruceros Buenos Aires terminal")
         }
     }
 
@@ -161,7 +149,6 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         val signals: List<DemandSignal>,
         val rejected: List<Rejected>,
         val summary: String?,
-        /** Error global (no se encontró JSON, ciudad equivocada…). Si no es null, [signals] está vacío. */
         val error: String? = null,
     ) {
         val ok: Boolean get() = error == null
@@ -224,7 +211,6 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             }
             val conf = level(o["confianza"] ?: o["confidence"], 0.45)
                 .coerceAtMost(if (url == null) MAX_CONFIDENCE_NO_URL else MAX_CONFIDENCE)
-                // La hora de consulta no sustituye la actualización de la fuente ni su vigencia.
                 .coerceAtMost(if (sourceUpdatedAt == null || validUntil == null) 0.40 else MAX_CONFIDENCE)
             val intensity = level(o["intensidad"] ?: o["intensity"], 0.6)
             fun boundedCount(vararg keys: String): Int? = keys.asSequence()
@@ -276,7 +262,6 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         return Result(list, rejected, clean(obj.str("resumen") ?: obj.str("summary")).take(280).ifBlank { null })
     }
 
-    /** Toma el primer bloque ```json …```; si no hay, el primer objeto/array balanceado. */
     internal fun extractJson(text: String): String? {
         Regex("```(?:json|JSON)?\\s*([\\s\\S]*?)```").findAll(text).map { it.groupValues[1].trim() }
             .firstOrNull { it.startsWith("{") || it.startsWith("[") }?.let { return it }
@@ -286,87 +271,85 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         var escape = false
         for (i in start until text.length) {
             val c = text[i]
-            if (inString) {
-                if (escape) escape = false
-                else if (c == '\\') escape = true
-                else if (c == '"') inString = false
-                continue
-            }
-            when (c) {
-                '"' -> inString = true
-                '{', '[' -> depth++
-                '}', ']' -> { depth--; if (depth == 0) return text.substring(start, i + 1) }
+            when {
+                escape -> escape = false
+                inString && c == '\\' -> escape = true
+                c == '"' -> inString = !inString
+                !inString && (c == '{' || c == '[') -> depth++
+                !inString && (c == '}' || c == ']') -> {
+                    depth--
+                    if (depth == 0) return text.substring(start, i + 1)
+                }
             }
         }
         return null
     }
 
-    private val CITY_WIDE = setOf("ciudad", "amba", "todas", "toda la ciudad", "general", "")
-    private val CITY_WIDE_KINDS = setOf(SignalKind.PARO_TRANSPORTE, SignalKind.CLIMA, SignalKind.OTRO)
-
-    internal fun kindOf(raw: String?): SignalKind? {
-        val k = raw?.let(CityPack::fold) ?: return null
-        return when {
-            listOf("partido", "futbol", "deport", "match", "basquet", "rugby").any { k.contains(it) } -> SignalKind.EVENTO_DEPORTIVO
-            listOf("show", "recital", "concierto", "festival", "evento", "teatro", "feria", "expo").any { k.contains(it) } -> SignalKind.EVENTO_SHOW
-            listOf("paro", "huelga", "medida de fuerza", "transporte").any { k.contains(it) } -> SignalKind.PARO_TRANSPORTE
-            listOf("clima", "lluvia", "tormenta", "alerta", "calor", "meteo").any { k.contains(it) } -> SignalKind.CLIMA
-            listOf("vuelo", "aeropuerto", "aeroparque", "arribo").any { k.contains(it) } -> SignalKind.VUELOS
-            listOf("crucero", "buque", "barco", "puerto").any { k.contains(it) } -> SignalKind.CRUCERO
-            listOf("corte", "manifest", "marcha", "piquete", "transito", "otro").any { k.contains(it) } -> SignalKind.OTRO
-            else -> null
-        }
+    private fun kindOf(raw: String?): SignalKind? = when (CityPack.fold(raw ?: return null)) {
+        "partido", "deportivo", "futbol", "evento_deportivo" -> SignalKind.EVENTO_DEPORTIVO
+        "show", "recital", "concierto", "festival", "evento_show", "evento" -> SignalKind.EVENTO_SHOW
+        "paro", "huelga", "paro_transporte" -> SignalKind.PARO_TRANSPORTE
+        "clima", "lluvia", "tormenta", "alerta" -> SignalKind.CLIMA
+        "vuelos", "vuelo", "aeropuerto" -> SignalKind.VUELOS
+        "crucero", "cruceros", "barco" -> SignalKind.CRUCERO
+        "corte", "manifestacion", "corte_calle", "otro" -> SignalKind.OTRO
+        else -> null
     }
 
-    private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw.orEmpty()).replace('_', ' ')) {
-        "observado", "observada", "observado por el conductor" -> SignalFactType.OBSERVADO
-        "confirmado oficial", "confirmado por fuente", "confirmado" -> SignalFactType.CONFIRMADO
-        "programado oficial", "programado", "publicado", "agendado" -> SignalFactType.PROGRAMADO
-        "estimado", "estimacion", "estimacion meteorologica" -> SignalFactType.ESTIMADO
-        "pronostico", "forecast" -> SignalFactType.PRONOSTICO
-        "historico", "patron historico" -> SignalFactType.HISTORICO
-        else -> SignalFactType.NO_VERIFICADO
-    }
+    private val CITY_WIDE = setOf("ciudad", "amba", "caba", "todo", "toda", "general")
+    private val CITY_WIDE_KINDS = setOf(SignalKind.PARO_TRANSPORTE, SignalKind.CLIMA, SignalKind.FERIADO, SignalKind.OTRO)
 
     private fun resolveZone(city: CityPack, raw: String?): CityZone? {
         if (raw.isNullOrBlank()) return null
-        city.zone(raw.trim().lowercase())?.let { return it }
-        return city.zoneByName(raw)
+        val f = CityPack.fold(raw)
+        if (f in CITY_WIDE) return null
+        return city.zone(f) ?: city.zones.firstOrNull { CityPack.fold(it.name) == f || it.aliases.any { a -> CityPack.fold(a) == f } }
+    }
+
+    private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw ?: "")) {
+        "confirmado_oficial", "confirmado", "oficial" -> SignalFactType.CONFIRMADO
+        "programado_oficial", "programado" -> SignalFactType.PROGRAMADO
+        "estimado" -> SignalFactType.ESTIMADO
+        "historico", "histórico" -> SignalFactType.HISTORICO
+        "observado" -> SignalFactType.OBSERVADO
+        "pronostico", "pronóstico" -> SignalFactType.PRONOSTICO
+        else -> SignalFactType.NO_VERIFICADO
     }
 
     private fun level(el: JsonElement?, default: Double): Double {
-        val p = el as? JsonPrimitive ?: return default
-        if (p is JsonNull) return default
-        p.doubleOrNull?.let { v -> return (if (v > 1.0) v / 100.0 else v).takeIf { it.isFinite() }?.coerceIn(0.0, 1.0) ?: default }
-        return when (CityPack.fold(p.contentOrNull.orEmpty())) {
-            "muy baja" -> 0.15
-            "baja" -> 0.35
-            "media", "moderada" -> 0.6
-            "alta" -> 0.85
-            "muy alta" -> 1.0
-            else -> default
+        when (el) {
+            is JsonPrimitive -> {
+                el.doubleOrNull?.let { return it.coerceIn(0.0, 1.0) }
+                when (CityPack.fold(el.contentOrNull ?: "")) {
+                    "alta", "high" -> return 0.8
+                    "media", "medium" -> return 0.55
+                    "baja", "low" -> return 0.3
+                }
+            }
+            else -> Unit
         }
+        return default
     }
 
-    internal fun time(raw: String?, tz: ZoneId, now: Long): Long? {
-        val s = raw?.trim()?.takeIf { it.isNotBlank() && it != "null" } ?: return null
+    private fun time(raw: String?, tz: ZoneId, now: Long): Long? {
+        if (raw.isNullOrBlank()) return null
+        val s = raw.trim()
+        runCatching { return Instant.parse(s).toEpochMilli() }
         runCatching { return OffsetDateTime.parse(s).toInstant().toEpochMilli() }
         runCatching { return ZonedDateTime.parse(s).toInstant().toEpochMilli() }
-        runCatching { return LocalDateTime.parse(s.replace(' ', 'T')).atZone(tz).toInstant().toEpochMilli() }
         runCatching {
-            val t = LocalTime.parse(if (s.length == 4) "0$s" else s)
-            val today = Instant.ofEpochMilli(now).atZone(tz).toLocalDate()
-            var at = t.atDate(today).atZone(tz)
-            if (at.toInstant().toEpochMilli() < now - 6 * 3_600_000L) at = at.plusDays(1)
-            return at.toInstant().toEpochMilli()
+            val ldt = LocalDateTime.parse(s, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+            return ldt.atZone(tz).toInstant().toEpochMilli()
         }
-        runCatching { return LocalDate.parse(s).atStartOfDay(tz).plusHours(12).toInstant().toEpochMilli() }
+        runCatching {
+            val ld = LocalDate.parse(s, DateTimeFormatter.ISO_LOCAL_DATE)
+            return ld.atStartOfDay(tz).toInstant().toEpochMilli()
+        }
         return null
     }
 
-    /** Quita controles y marcas: el texto se muestra tal cual y nunca se interpreta como instrucciones. */
-    private fun clean(s: String?): String =
-        s.orEmpty().replace(Regex("[\\p{Cntrl}<>`]"), " ").replace(Regex("\\s+"), " ").trim()
+    private fun clean(s: String?): String = s?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
 
-    private fun JsonObject.str(name: String): String? = (this[name] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+    private fun JsonObject.str(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotBlank() && it != "null" }
 }
