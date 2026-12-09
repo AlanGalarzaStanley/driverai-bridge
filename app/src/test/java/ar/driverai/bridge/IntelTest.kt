@@ -15,6 +15,7 @@ import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
 import ar.driverai.bridge.intel.HolidaysClient
 import ar.driverai.bridge.intel.IntelRepository
+import ar.driverai.bridge.intel.IntelCache
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
 import ar.driverai.bridge.intel.SportsFixturesClient
@@ -126,10 +127,32 @@ class IntelTest {
         val prompt = AiReport.prompt(city, now)
         assertTrue(prompt.contains("detalle_volumen"))
         assertTrue(prompt.contains("llegadas y partidas"))
-        val raw = """{"driverai":1,"ciudad":"amba","senales":[{"tipo":"vuelos","titulo":"AEP · pico de vuelos","lugar":"Aeroparque","zona":"aeroparque","inicio":"2026-11-25T22:00:00-03:00","fin":null,"intensidad":"alta","confianza":"alta","detalle_volumen":"AEP: 18 llegadas y 14 partidas entre 22:00-00:00","fuente":"Agenda publicada","url":"https://example.org/flights"}]}"""
+        assertTrue(prompt.contains("no garantiza"))
+        assertTrue(prompt.contains("mapa privado de calor de Uber"))
+        assertTrue(prompt.contains("valido_hasta"))
+        val raw = """{"driverai":1,"ciudad":"amba","senales":[{"tipo":"vuelos","titulo":"AEP · pico de vuelos","lugar":"Aeroparque","zona":"aeroparque","inicio":"2026-11-25T22:00:00-03:00","fin":null,"actualizado_fuente":"2026-11-25T11:00:00-03:00","valido_hasta":"2026-11-25T23:00:00-03:00","estado_evidencia":"programado_oficial","aforo_reportado":18000,"asistencia_confirmada":null,"entradas_agotadas":false,"intensidad":"alta","confianza":"alta","detalle_volumen":"AEP: 18 llegadas y 14 partidas entre 22:00-00:00","fuente":"Agenda publicada","url":"https://example.org/flights"}]}"""
         val imported = AiReport.parse(raw, city, now)
         assertEquals(1, imported.signals.size)
-        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
+        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00 · Estado declarado por IA (no verificado): programado_oficial · Aforo reportado: 18000 · Agotado declarado: false", imported.signals.single().volumeDetails)
+        assertEquals(at(2026, 11, 25, 11), imported.signals.single().sourceUpdatedAt)
+        assertEquals(at(2026, 11, 25, 23), imported.signals.single().validUntil)
+    }
+
+    @Test fun senalVencidaNoAportaAlRadar() {
+        val now = at(2026, 11, 25, 12)
+        val expired = signal(SignalKind.PARO_TRANSPORTE, null, now - H, now + H).copy(validUntil = now - 1)
+        val f = DemandRadar.forecast(city, listOf(expired), now)
+        assertTrue(f.signalsUsed.isEmpty())
+        assertTrue(f.warnings.any { it.contains("vencidas") })
+    }
+
+    @Test fun informeIAcaducadoNoAportaAlRadar() {
+        val now = at(2026, 11, 25, 12)
+        val ai = signal(SignalKind.EVENTO_SHOW, "palermo", now + H).copy(origin = SignalOrigin.IA_EXTERNA)
+        val stale = IntelCache(aiSignals = listOf(ai), aiImportedAt = now - AiReport.STALE_AFTER_MS - 1)
+        val fresh = IntelCache(aiSignals = listOf(ai), aiImportedAt = now)
+        assertTrue(IntelRepository.allSignals(stale, now = now).isEmpty())
+        assertEquals(listOf(ai), IntelRepository.allSignals(fresh, now = now))
     }
 
     @Test fun senalesInvalidasSeDescartan() {
