@@ -110,7 +110,8 @@ object DemandRadar {
             }
             else -> null // las señales manuales y el historial tienen su propia vigencia
         }
-        return maxAge != null && now - signal.fetchedAt > maxAge
+        val freshnessReference = signal.sourceUpdatedAt ?: signal.fetchedAt
+        return maxAge != null && now - freshnessReference > maxAge
     }
 
     /**
