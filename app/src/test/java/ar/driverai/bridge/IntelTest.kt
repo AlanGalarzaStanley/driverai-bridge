@@ -133,9 +133,12 @@ class IntelTest {
         val raw = """{"driverai":1,"ciudad":"amba","senales":[{"tipo":"vuelos","titulo":"AEP · pico de vuelos","lugar":"Aeroparque","zona":"aeroparque","inicio":"2026-11-25T22:00:00-03:00","fin":null,"actualizado_fuente":"2026-11-25T11:00:00-03:00","valido_hasta":"2026-11-25T23:00:00-03:00","estado_evidencia":"programado_oficial","aforo_reportado":18000,"asistencia_confirmada":null,"entradas_agotadas":false,"intensidad":"alta","confianza":"alta","detalle_volumen":"AEP: 18 llegadas y 14 partidas entre 22:00-00:00","fuente":"Agenda publicada","url":"https://example.org/flights"}]}"""
         val imported = AiReport.parse(raw, city, now)
         assertEquals(1, imported.signals.size)
-        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00 · Estado declarado por IA (no verificado): programado_oficial · Aforo reportado: 18000 · Agotado declarado: false", imported.signals.single().volumeDetails)
+        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
         assertEquals(at(2026, 11, 25, 11), imported.signals.single().sourceUpdatedAt)
         assertEquals(at(2026, 11, 25, 23), imported.signals.single().validUntil)
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.PROGRAMADO, imported.signals.single().factType)
+        assertEquals(18000, imported.signals.single().reportedCapacity)
+        assertEquals("no_agotadas_confirmadas", imported.signals.single().ticketStatus)
     }
 
     @Test fun observacionManualDeHeatmapEsLocalYCaducaRapido() {
