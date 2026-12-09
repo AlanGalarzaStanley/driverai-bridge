@@ -184,6 +184,28 @@ class IntelTest {
         assertEquals(listOf(ai), IntelRepository.allSignals(fresh, now = now))
     }
 
+    @Test fun senalesDuplicadasNoInflanElIndice() {
+        val now = at(2026, 11, 25, 12)
+        val official = signal(
+            kind = SignalKind.EVENTO_SHOW,
+            zoneId = "villa_crespo",
+            start = now,
+            end = now + 2 * H,
+            id = "official",
+        ).copy(title = "Show en Movistar Arena", venueId = "movistar_arena", confidence = 0.75)
+        val duplicate = official.copy(
+            id = "duplicate-ai",
+            origin = SignalOrigin.IA_EXTERNA,
+            sourceName = "Informe IA",
+            confidence = 0.55,
+        )
+        val one = DemandRadar.forecast(city, listOf(official), now)
+        val two = DemandRadar.forecast(city, listOf(official, duplicate), now)
+        assertEquals(one.at("villa_crespo", now + 2 * H)!!.index, two.at("villa_crespo", now + 2 * H)!!.index)
+        assertEquals(1, two.signalsUsed.count { it.venueId == "movistar_arena" })
+        assertTrue(two.warnings.any { it.contains("duplicadas") })
+    }
+
     @Test fun senalesInvalidasSeDescartan() {
         val now = at(2026, 11, 25, 12)
         val bad = signal(SignalKind.OTRO, null, now, intensity = 3.0)
@@ -319,6 +341,8 @@ class IntelTest {
         assertEquals("palermo", o.zoneId)
         assertNotNull(o.index)
         assertTrue(o.shortLine { "22:20" }.startsWith("Destino Palermo"))
+        assertTrue(o.shortLine { "22:20" }.contains("oportunidad estimada"))
+        assertTrue(o.shortLine { "22:20" }.contains("índice relativo"))
     }
 
     // ---------- Plataformas ----------
