@@ -116,9 +116,12 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "actualizado_fuente": "ISO-8601 con zona horaria o null si la fuente no lo declara",
       "valido_hasta": "ISO-8601 con zona horaria; vencimiento conservador de esta señal",
       "estado_evidencia": "confirmado_oficial | programado_oficial | estimado | historico | no_verificado",
-      "aforo_reportado": "número o null; capacidad del recinto, no asistencia",
-      "asistencia_confirmada": "número o null; solo si la fuente publica la cifra para este evento",
-      "entradas_agotadas": "true | false | null; solo si una fuente lo confirma",
+      "aforo_reportado": null,
+      "asistencia_confirmada": null,
+      "asistencia_esperada": null,
+      "entradas_agotadas": null,
+      "modos_afectados": [],
+      "nota_impacto": "mecanismo probable y límites; no equivale a demanda medida",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
       "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
@@ -219,7 +222,21 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             }
             val conf = level(o["confianza"] ?: o["confidence"], 0.45)
                 .coerceAtMost(if (url == null) MAX_CONFIDENCE_NO_URL else MAX_CONFIDENCE)
+                // Si la fuente no declara cuándo actualizó el dato, la confianza queda más limitada.
+                .coerceAtMost(if (sourceUpdatedAt == null) 0.40 else MAX_CONFIDENCE)
             val intensity = level(o["intensidad"] ?: o["intensity"], 0.6)
+            fun boundedCount(vararg keys: String): Int? = keys.asSequence()
+                .mapNotNull { o.str(it)?.toIntOrNull() }
+                .firstOrNull { it in 0..1_000_000 }
+            val factType = factTypeOf(o.str("estado_evidencia") ?: o.str("tipo_dato"))
+            val affectedModes = (o["modos_afectados"] as? JsonArray)?.mapNotNull { el ->
+                (el as? JsonPrimitive)?.contentOrNull?.let(::clean)?.take(24)?.takeIf { it.isNotBlank() }
+            }?.distinct()?.take(8).orEmpty()
+            val ticketStatus = when (o.str("entradas_agotadas")?.lowercase()) {
+                "true", "agotadas_confirmadas" -> "agotadas_confirmadas"
+                "false" -> "no_agotadas_confirmadas"
+                else -> null
+            }
             val id = "ia-" + Integer.toHexString("${kind!!.name}|${CityPack.fold(title)}|$start|${zone?.id}".hashCode())
             if (accepted.any { it.id == id }) return@forEach
             accepted += DemandSignal(
@@ -237,15 +254,17 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 fetchedAt = now,
                 venueId = venue?.takeIf { it.zoneId == zone?.id }?.id,
                 capacity = venue?.takeIf { it.zoneId == zone?.id }?.capacity?.takeIf { it > 0 },
-                volumeDetails = listOfNotNull(
-                    clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen")).take(130).ifBlank { null },
-                    o.str("estado_evidencia")?.let { "Estado declarado por IA (no verificado): " + clean(it).take(35) },
-                    o.str("aforo_reportado")?.let { "Aforo reportado: " + clean(it).take(20) },
-                    o.str("asistencia_confirmada")?.takeUnless { it.equals("null", true) }?.let { "Asistencia declarada: " + clean(it).take(20) },
-                    o.str("entradas_agotadas")?.takeUnless { it.equals("null", true) }?.let { "Agotado declarado: " + clean(it).take(8) },
-                ).joinToString(" · ").take(240).ifBlank { null },
+                volumeDetails = clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen"))
+                    .take(160).ifBlank { null },
                 sourceUpdatedAt = sourceUpdatedAt,
                 validUntil = validUntil,
+                factType = factType,
+                reportedCapacity = boundedCount("aforo_reportado", "aforo_publicado"),
+                reportedAttendance = boundedCount("asistencia_confirmada", "asistencia_reportada"),
+                expectedAttendance = boundedCount("asistencia_esperada"),
+                ticketStatus = ticketStatus,
+                affectedModes = affectedModes,
+                impactNote = clean(o.str("nota_impacto")).take(160).ifBlank { null },
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
@@ -292,6 +311,15 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             listOf("corte", "manifest", "marcha", "piquete", "transito", "otro").any { k.contains(it) } -> SignalKind.OTRO
             else -> null
         }
+    }
+
+    private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw.orEmpty())) {
+        "confirmado oficial", "confirmado por fuente", "observado", "confirmado" -> SignalFactType.CONFIRMADO
+        "programado oficial", "programado", "publicado", "agendado" -> SignalFactType.PROGRAMADO
+        "estimado", "estimacion", "estimacion meteorologica" -> SignalFactType.ESTIMADO
+        "pronostico", "forecast" -> SignalFactType.PRONOSTICO
+        "historico", "patron historico" -> SignalFactType.HISTORICO
+        else -> SignalFactType.NO_VERIFICADO
     }
 
     private fun resolveZone(city: CityPack, raw: String?): CityZone? {
