@@ -325,35 +325,23 @@ private fun AddSignalDialog(city: CityPack, onDismiss: () -> Unit, onAdd: (Deman
                 enabled = if (isHeatObservation) zone != null else template.citywide || venue != null,
                 onClick = {
                     val now = System.currentTimeMillis()
-                    val start = if (isHeatObservation) now else now + startOffsetH * 3_600_000L
-                    val title = if (isHeatObservation) {
-                        "Uber heatmap observado · $observedHeat · ${zone?.name}" + note.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-                    } else listOfNotNull(template.label, venue?.name, note.takeIf { it.isNotBlank() }).joinToString(" · ")
-                    val intensity = if (isHeatObservation) when (observedHeat) {
-                        "Surge" -> 0.95
-                        "Alta" -> 0.65
-                        else -> 0.25
-                    } else when (template) {
-                        Template.PARO_COLECTIVOS, Template.PARO_TRENES -> 0.9
-                        Template.PARO_SUBTE -> 0.6
-                        Template.LLUVIA -> 0.7
-                        Template.PARTIDO, Template.RECITAL -> DemandRadar.intensityForCapacity(venue?.capacity)
-                        else -> 0.5
+                    val signal = if (isHeatObservation) {
+                        val selectedZone = zone ?: return@Button
+                        IntelRepository.platformHeatmapObservation(selectedZone.id, selectedZone.name, observedHeat, now, note)
+                    } else {
+                        val start = now + startOffsetH * 3_600_000L
+                        val title = listOfNotNull(template.label, venue?.name, note.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        val intensity = when (template) {
+                            Template.PARO_COLECTIVOS, Template.PARO_TRENES -> 0.9
+                            Template.PARO_SUBTE -> 0.6
+                            Template.LLUVIA -> 0.7
+                            Template.PARTIDO, Template.RECITAL -> DemandRadar.intensityForCapacity(venue?.capacity)
+                            else -> 0.5
+                        }
+                        val end = if (template.kind == SignalKind.EVENTO_DEPORTIVO || template.kind == SignalKind.EVENTO_SHOW) null else start + durationH * 3_600_000L
+                        IntelRepository.manualSignal(template.kind, title, venue?.zoneId, start, end, intensity, now, venue)
                     }
-                    val end = if (isHeatObservation) start + 15 * 60_000L
-                        else if (template.kind == SignalKind.EVENTO_DEPORTIVO || template.kind == SignalKind.EVENTO_SHOW) null
-                        else start + durationH * 3_600_000L
-                    val base = IntelRepository.manualSignal(
-                        template.kind, title, if (isHeatObservation) zone?.id else venue?.zoneId,
-                        start, end, intensity, now, venue,
-                    )
-                    val signal = if (isHeatObservation) base.copy(
-                        sourceName = "Uber Driver · observación manual",
-                        confidence = 0.55,
-                        volumeDetails = "Observación manual de heatmap; no es feed oficial. Categoría: $observedHeat. Vence en 15 min.",
-                        validUntil = end,
-                    ) else base
-                    onAdd(signal)
+                    signal?.let(onAdd)
                 },
             ) { Text("Guardar") }
         },
