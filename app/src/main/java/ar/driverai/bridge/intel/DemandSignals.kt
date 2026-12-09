@@ -29,6 +29,7 @@ enum class SignalOrigin(val label: String) {
 /** Clasificación declarada por la fuente; una señal importada por IA sigue siendo no verificada por DriverAI. */
 @Serializable
 enum class SignalFactType(val label: String) {
+    OBSERVADO("Observado por el conductor"),
     CONFIRMADO("Confirmado por fuente"),
     PROGRAMADO("Programado"),
     ESTIMADO("Estimado"),
