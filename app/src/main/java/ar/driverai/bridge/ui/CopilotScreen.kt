@@ -156,7 +156,7 @@ fun CopilotScreen(onBack: () -> Unit) {
                 Text("Informe externo", style = MaterialTheme.typography.titleLarge, color = AccentMint)
             }
             StatusPill("PREPARADO PARA COPIAR", AccentMint, Modifier.padding(vertical = 7.dp))
-            Text("DriverAI no hizo la búsqueda. Copiá este pedido y pegalo en una IA externa con navegación.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("DriverAI no hizo la búsqueda. Copiá este pedido a una IA externa con navegación. Su respuesta JSON no se importa ni sincroniza todavía.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             OutlinedTextField(
                 value = prompt,
                 onValueChange = {},

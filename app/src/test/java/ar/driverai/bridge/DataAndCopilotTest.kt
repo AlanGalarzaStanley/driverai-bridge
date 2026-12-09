@@ -199,11 +199,14 @@ class DataAndCopilotTest {
             lastEvaluation = null,
         )
         assertTrue(prompt.contains("Palermo"))
-        assertTrue(prompt.contains("No es ubicación GPS"))
+        assertTrue(prompt.contains("no es GPS"))
         assertTrue(prompt.contains("Objetivo de ingresos registrado"))
-        assertTrue(prompt.contains("DriverAI no realizó esta búsqueda"))
-        assertTrue(prompt.contains("HECHOS CONFIRMADOS, ESTIMACIONES/PATRONES e HIPÓTESIS"))
-        assertTrue(prompt.contains("No hay una evaluación de oferta disponible"))
+        assertTrue(prompt.contains("DriverAI no hizo esta búsqueda"))
+        assertTrue(prompt.contains("driverai.external-radar/1"))
+        assertTrue(prompt.contains("fuentes primarias oficiales"))
+        assertTrue(prompt.contains("\"offer_match.status\" debe ser \"not_possible\""))
+        assertTrue(prompt.contains("\"demand_index\": \"not_calculated\""))
+        assertTrue(prompt.contains("No hay evaluación de oferta disponible"))
     }
 
     @Test fun copiloto_respuestasBrevesYConFuente() {
