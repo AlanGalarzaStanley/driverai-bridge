@@ -132,6 +132,28 @@ class IntelTest {
         assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
     }
 
+    @Test fun senalesDuplicadasDeFuentesDistintasNoInflanElIndice() {
+        val now = at(2026, 11, 25, 12)
+        val official = signal(
+            kind = SignalKind.EVENTO_SHOW,
+            zoneId = "villa_crespo",
+            start = now,
+            end = now + 2 * H,
+            id = "official",
+        ).copy(title = "Show en Movistar Arena", venueId = "movistar_arena", confidence = 0.75)
+        val copied = official.copy(
+            id = "ai-copy",
+            origin = SignalOrigin.IA_EXTERNA,
+            sourceName = "Informe IA",
+            confidence = 0.55,
+        )
+        val single = DemandRadar.forecast(city, listOf(official), now)
+        val doubled = DemandRadar.forecast(city, listOf(official, copied), now)
+        assertEquals(single.at("villa_crespo", now)!!.index, doubled.at("villa_crespo", now)!!.index)
+        assertEquals(1, doubled.signalsUsed.count { it.venueId == "movistar_arena" })
+        assertTrue(doubled.warnings.any { it.contains("duplicadas") })
+    }
+
     @Test fun senalesFueraDeVigenciaNoContribuyenAlPronostico() {
         val now = at(2026, 11, 25, 12)
         val stale = signal(
