@@ -267,6 +267,8 @@ class IntelTest {
         assertEquals("palermo", o.zoneId)
         assertNotNull(o.index)
         assertTrue(o.shortLine { "22:20" }.startsWith("Destino Palermo"))
+        assertTrue(o.shortLine { "22:20" }.contains("oportunidad estimada"))
+        assertTrue(o.shortLine { "22:20" }.contains("relativo"))
     }
 
     // ---------- Plataformas ----------
