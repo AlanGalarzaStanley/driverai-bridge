@@ -57,18 +57,14 @@ data class HistoryEntry(
     val grossPerKm: Double?,
     val grossPerHour: Double?,
     val source: DataSource,
-    /** Compatibilidad con la versión anterior: significaba que el conductor dijo "la tomé". */
     val taken: Boolean = false,
-    /** Identidad estable; queda antes de los campos nuevos para mantener constructores antiguos. */
     val id: String = "",
     val tripStatus: TripStatus = TripStatus.OBSERVED,
     val tripStatusUpdatedAt: Long? = null,
     val actualDistanceKm: Double? = null,
     val actualDurationMin: Double? = null,
     val actualIncomeArs: Double? = null,
-    /** App de origen (nombre de [ar.driverai.bridge.engine.RidePlatform]); null en registros antiguos. */
     val platform: String? = null,
-    /** Zona aproximada de destino detectada; nunca la dirección. */
     val destinationZoneId: String? = null,
 )
 
@@ -103,8 +99,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         )
         store.edit { p ->
             val combined = listOf(entry) + decode(p[key])
-            // Never evict trips still contributing to the pending wallet estimate.
-            // Normal history remains bounded by MAX; unresolved trips stay until paid/corrected.
             val pending = combined.filter {
                 it.tripStatus == TripStatus.ACCEPTED || it.tripStatus == TripStatus.COMPLETED
             }
@@ -130,7 +124,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         }
     }
 
-    /** Called by the floating card; this records acceptance, never completion or payment. */
     suspend fun markTaken(id: String, taken: Boolean = true, at: Long = System.currentTimeMillis()): JournalResult {
         if (taken) {
             return recordOfferDecision(id, accepted = true, at = at)
@@ -190,7 +183,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             JournalResult.UPDATED to current.copy(taken = false, tripStatus = TripStatus.CANCELLED, tripStatusUpdatedAt = at)
         }
 
-    /** Return a recorded decision to observed when the driver wants to correct it. */
     suspend fun restoreObserved(id: String, at: Long = System.currentTimeMillis()): JournalResult =
         updateEntry(id) { current ->
             if (current.tripStatus !in setOf(TripStatus.ACCEPTED, TripStatus.REJECTED, TripStatus.CANCELLED)) {
@@ -199,7 +191,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             JournalResult.UPDATED to current.copy(taken = false, tripStatus = TripStatus.OBSERVED, tripStatusUpdatedAt = at)
         }
 
-    /** Saves a confirmed payment and its linked wallet income in one DataStore transaction. */
+    /** Cobro en un toque: desde ACCEPTED o COMPLETED. Un ingreso solo existe si el conductor lo confirma. */
     suspend fun recordTripPayment(id: String, amountArs: Double, at: Long = System.currentTimeMillis()): JournalResult {
         if (!validMoneyAmount(amountArs)) return JournalResult.INVALID_AMOUNT
         var result = JournalResult.NOT_FOUND
@@ -208,7 +200,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             val index = list.indexOfFirst { it.id == id }
             if (index < 0) return@edit
             val current = list[index]
-            if (current.tripStatus !in setOf(TripStatus.COMPLETED, TripStatus.PAID)) {
+            if (current.tripStatus !in setOf(TripStatus.ACCEPTED, TripStatus.COMPLETED, TripStatus.PAID)) {
                 result = JournalResult.INVALID_TRANSITION
                 return@edit
             }
@@ -237,7 +229,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         return result
     }
 
-    /** Reverses a linked payment without deleting the completed-trip record or other wallet entries. */
     suspend fun removeTripPayment(id: String, at: Long = System.currentTimeMillis()): JournalResult {
         var result = JournalResult.NOT_FOUND
         store.edit { p ->
@@ -282,7 +273,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
     }
 
     suspend fun clear() {
-        // Real cash entries survive clearing offer history; detach them instead of deleting them.
         store.edit { p ->
             p.remove(key)
             val money = MoneyLedgerRepository.decode(p[moneyKey])
@@ -309,7 +299,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         fun decode(raw: String?): List<HistoryEntry> {
             if (raw.isNullOrBlank()) return emptyList()
             val decoded = runCatching { AppJson.decodeFromString(ser, raw) }.getOrDefault(emptyList())
-            // Older app versions only persisted `taken`; migrate it to the explicit accepted state.
             return decoded.mapIndexed { index, entry ->
                 val id = if (entry.id.isBlank()) "legacy-${entry.at}-$index" else entry.id
                 val status = if (entry.tripStatus == TripStatus.OBSERVED && entry.taken) TripStatus.ACCEPTED else entry.tripStatus
@@ -324,7 +313,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
     }
 }
 
-/** Offer fares waiting for a driver-confirmed payment; never a wallet movement. */
 data class PendingTripEstimateSummary(
     val pendingTrips: List<HistoryEntry>,
     val offeredFareArs: Double,
@@ -344,7 +332,6 @@ data class PendingTripEstimateSummary(
     }
 }
 
-/** Shift figures keep offer estimates separate from confirmed money received. */
 data class ShiftStats(
     val trips: Int,
     val grossFare: Double,
