@@ -314,7 +314,8 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
     }
 
     private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw.orEmpty()).replace('_', ' ')) {
-        "confirmado oficial", "confirmado por fuente", "observado", "confirmado" -> SignalFactType.CONFIRMADO
+        "observado", "observada", "observado por el conductor" -> SignalFactType.OBSERVADO
+        "confirmado oficial", "confirmado por fuente", "confirmado" -> SignalFactType.CONFIRMADO
         "programado oficial", "programado", "publicado", "agendado" -> SignalFactType.PROGRAMADO
         "estimado", "estimacion", "estimacion meteorologica" -> SignalFactType.ESTIMADO
         "pronostico", "forecast" -> SignalFactType.PRONOSTICO
