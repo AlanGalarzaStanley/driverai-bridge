@@ -128,7 +128,7 @@ object DemandRadar {
         }
         fun evidenceRank(s: DemandSignal): Int = when {
             s.origin == SignalOrigin.API_PUBLICA && s.factType == SignalFactType.CONFIRMADO -> 5
-            s.origin == SignalOrigin.CONDUCTOR && s.factType == SignalFactType.CONFIRMADO -> 4
+            s.origin == SignalOrigin.CONDUCTOR && s.factType == SignalFactType.OBSERVADO -> 4
             s.origin == SignalOrigin.API_PUBLICA -> 3
             s.origin == SignalOrigin.CONDUCTOR -> 2
             s.origin == SignalOrigin.IA_EXTERNA -> 1
