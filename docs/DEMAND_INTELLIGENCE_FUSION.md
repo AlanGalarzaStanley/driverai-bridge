@@ -202,7 +202,7 @@ Cada señal ahora puede conservar, además del origen y la vigencia:
 - clasificación declarada de evidencia (confirmado, programado, estimado, pronóstico, histórico o no verificado);
 - aforo publicado por la fuente separado de la capacidad de referencia del catálogo;
 - asistencia confirmada y asistencia esperada en campos distintos;
-- estado de entradas, modos afectados y nota del mecanismo de impacto;
+- estado de entradas, modos afectados, flujo probable explícitamente marcado como hipótesis y nota del mecanismo de impacto;
 - hora de actualización de la fuente separada de la hora en que DriverAI consultó/importó el dato.
 
 Una respuesta importada desde IA conserva siempre el origen **IA externa · verificar**. La clasificación que la IA escriba no se convierte en verificación independiente. Si la fuente no informa hora de actualización, se limita la confianza; si la vigencia venció o la fecha declarada es ilegible/futura, la señal se rechaza.
