@@ -285,7 +285,10 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
         s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
         SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
         SheetLine("Fuente: ${s.sourceName} · ${s.origin.label}", muted = true)
-        SheetLine("Actualizado: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+        SheetLine("Consultado por DriverAI: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+        s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
+            ?: SheetLine("La fuente no informa cuándo actualizó este dato.", muted = true)
+        s.validUntil?.let { SheetLine("Vigencia de esta señal: hasta ${mapDayClock.format(Date(it))}", muted = true) }
         Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         if (s.confidence < 0.45) SheetLine("Confianza baja: confirmá el horario antes de moverte.")
     }
