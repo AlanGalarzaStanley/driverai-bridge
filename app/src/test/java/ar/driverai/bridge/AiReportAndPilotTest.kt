@@ -78,6 +78,10 @@ class AiReportAndPilotTest {
         assertTrue(p.contains("\"senales\""))
         assertTrue(p.contains("-03:00"))
         assertTrue(p.contains("No inventes"))
+        assertTrue(p.contains("actualizado_fuente"))
+        assertTrue(p.contains("vigencia_hasta"))
+        assertTrue(p.contains("No hagas scraping"))
+        assertTrue(p.contains("asistencia_esperada"))
         assertFalse(p.lowercase().contains("gps"))
     }
 
@@ -104,6 +108,38 @@ class AiReportAndPilotTest {
         assertEquals("fuera de la ventana de 48 h", reasons["Muy lejos"])
         assertEquals("Superclásico de copa y paro de colectivos mañana.", r.summary)
         assertTrue(r.signals.all { it.isValid })
+    }
+
+    @Test fun parse_conservaVigenciaYMetadatosPeroNoElevaLaConfianzaDeIA() {
+        val raw = """{"driverai":1,"ciudad":"amba","senales":[{
+            "tipo":"show","titulo":"Recital con salida prevista","lugar":"Movistar Arena","zona":"villa_crespo",
+            "inicio":"2026-11-25T21:00:00-03:00","fin":"2026-11-25T23:30:00-03:00",
+            "intensidad":"alta","confianza":"alta","tipo_dato":"programado",
+            "actualizado_fuente":"2026-11-25T17:30:00-03:00","vigencia_hasta":"2026-11-26T02:00:00-03:00",
+            "asistencia_reportada":null,"asistencia_esperada":12000,"estado_entradas":"agotadas_confirmadas",
+            "modos_afectados":[],"nota_impacto":"Salida estimada; no equivale a viajes",
+            "fuente":"Agenda del recinto","url":"https://example.org/evento"}]}"""
+        val r = AiReport.parse(raw, city, now)
+        val signal = r.signals.single()
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.PROGRAMADO, signal.factType)
+        assertEquals(at(2026, 11, 25, 17, 30), signal.sourceUpdatedAt)
+        assertEquals(at(2026, 11, 26, 2, 0), signal.validUntil)
+        assertNull(signal.reportedAttendance)
+        assertEquals(12000, signal.expectedAttendance)
+        assertEquals("agotadas_confirmadas", signal.ticketStatus)
+        assertEquals(SignalOrigin.IA_EXTERNA, signal.origin)
+        assertTrue("el informe externo nunca supera el límite", signal.confidence <= AiReport.MAX_CONFIDENCE)
+    }
+
+    @Test fun parse_rechazaVigenciaVencidaYActualizacionFutura() {
+        val expired = """{"senales":[{"tipo":"show","titulo":"Vencido","zona":"palermo",
+          "inicio":"2026-11-25T20:00:00-03:00","fuente":"Fuente","url":"https://example.org",
+          "actualizado_fuente":"2026-11-25T17:00:00-03:00","vigencia_hasta":"2026-11-25T17:30:00-03:00"}]}"""
+        val future = """{"senales":[{"tipo":"show","titulo":"Futuro","zona":"palermo",
+          "inicio":"2026-11-25T20:00:00-03:00","fuente":"Fuente","url":"https://example.org",
+          "actualizado_fuente":"2026-11-25T19:00:00-03:00"}]}"""
+        assertEquals("señal vencida según su propia vigencia", AiReport.parse(expired, city, now).rejected.single().reason)
+        assertEquals("actualización de fuente en el futuro", AiReport.parse(future, city, now).rejected.single().reason)
     }
 
     @Test fun parse_sinJsonDaErrorClaro() {
