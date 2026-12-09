@@ -143,6 +143,7 @@ class IntelTest {
         val observation = IntelRepository.platformHeatmapObservation("palermo", "Palermo", "Surge", now)!!
         assertEquals(SignalOrigin.CONDUCTOR, observation.origin)
         assertEquals("Uber Driver · observación manual", observation.sourceName)
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.OBSERVADO, observation.factType)
         assertEquals(0.95, observation.intensity, 1e-9)
         assertEquals(now + 15 * 60_000L, observation.validUntil)
         val forecast = DemandRadar.forecast(city, listOf(observation), now, horizonHours = 3)
