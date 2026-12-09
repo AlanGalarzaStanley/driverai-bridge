@@ -200,6 +200,8 @@ object DemandRadar {
     }
 
     private fun signalPoints(s: DemandSignal, zone: CityZone, at: Long): Contribution? {
+        // Una señal puede estar vigente ahora pero vencer antes de una franja futura del pronóstico.
+        if (s.validUntil != null && at > s.validUntil) return null
         if (s.kind == SignalKind.FERIADO) return null // el feriado cambia el patrón, no suma puntos directos
         val (from, to) = impactWindow(s)
         if (at < from || at > to) return null
