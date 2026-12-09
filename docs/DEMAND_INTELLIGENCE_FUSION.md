@@ -189,9 +189,29 @@ El color no puede ser el único canal: agregar símbolo, texto breve y estado de
 
 ## Fuentes de referencia
 
-- Ayuda oficial de Uber para conductores, mapa de calor y tendencias: https://help.uber.com/es/driving-and-delivering/article/kedy-a-kde-je-najviac-cestuj%C3%BAcich?nodeId=d88f5fd2-59a1-4d84-a2ed-609d05b058d2
+- API oficiales de BA Data (tránsito en tiempo real y cortes): https://buenosaires.gob.ar/innovacionytransformaciondigital/datos-abiertos-de-buenos-aires/apis
+- API Transporte CABA: https://buenosaires.gob.ar/movilidad-e-infraestructura/movilidad/api-transporte
+- La API Transporte requiere token y su propia documentación advierte que algunos datos pueden estar desactualizados o ser imprecisos; cada adaptador debe mostrar su actualización y cobertura en vez de asumir precisión absoluta.
+- Ayuda oficial de Uber sobre zonas y tendencias de demanda: https://help.uber.com/en/driving-and-delivering/article/what-are-the-steps-to-sign-up?nodeId=d88f5fd2-59a1-4d84-a2ed-609d05b058d2
+- Uber Help indica que el mapa usa datos de los últimos 28 días para mostrar zonas de demanda/espera y que el Earnings Heatmap se actualiza aproximadamente cada 10 minutos; tratarlo como señal útil de la plataforma, no como conteo exacto de viajes en tiempo real: https://help.uber.com/am/driving-and-delivering/article/not-getting-trip-requests?nodeId=3f3488ee-5b48-4dc1-8112-16f62f018e6a y https://help.uber.com/driving-and-delivering/article/feedback-about-prices?nodeId=a7bce862-ed89-4ac3-92c7-90dd16767861
 - Marcadores de recintos en Uber Driver: https://help.uber.com/so/driving-and-delivering/article/understanding-venue-markers-in-the-driver-app?nodeId=fd47bf2a-95f2-4338-bd57-801c73dc31b0
 - Alertas oficiales del SMN: https://www.smn.gob.ar/alertas
 - Agenda de cruceros de Puerto Buenos Aires: https://www.argentina.gob.ar/economia/agencia-nacional-de-puertos-y-navegacion/puertos/puerto-buenos-aires/buques/cruceros
 - Noticias oficiales de Transporte: https://www.argentina.gob.ar/transporte/noticias
 - Fuentes y condiciones de reutilización detalladas en `docs/BRIEFING_SOURCE_RESEARCH.md` y `docs/briefing-research/`.
+
+## Contrato estructurado y deduplicación (incremento de procedencia)
+
+Cada señal ahora puede conservar, además del origen y la vigencia:
+
+- clasificación declarada de evidencia (confirmado, programado, estimado, pronóstico, histórico o no verificado);
+- aforo publicado por la fuente separado de la capacidad de referencia del catálogo;
+- asistencia confirmada y asistencia esperada en campos distintos;
+- estado de entradas, modos afectados, flujo probable explícitamente marcado como hipótesis y nota del mecanismo de impacto;
+- hora de actualización de la fuente separada de la hora en que DriverAI consultó/importó el dato.
+
+Una respuesta importada desde IA conserva siempre el origen **IA externa · verificar**. La clasificación que la IA escriba no se convierte en verificación independiente. Si la fuente no informa hora de actualización, se limita la confianza; si la vigencia venció o la fecha declarada es ilegible/futura, la señal se rechaza.
+
+El motor consolida duplicados exactos de forma conservadora usando tipo, recinto/zona, título normalizado y bloque temporal de 30 minutos. Si dos fuentes describen un mismo evento, no se suman dos veces los puntos. Esto no resuelve todavía todas las variantes semánticas de títulos; las coincidencias ambiguas deben seguir siendo revisables y no se deben fusionar automáticamente.
+
+La ficha del evento distingue capacidad de catálogo, aforo reportado, asistencia reportada y asistencia estimada. Si un dato no fue publicado, no se sustituye por cero. La ficha también distingue hora de actualización de la fuente, hora de consulta de DriverAI y vencimiento declarado.

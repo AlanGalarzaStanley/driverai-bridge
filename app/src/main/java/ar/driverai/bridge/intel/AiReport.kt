@@ -81,6 +81,7 @@ REGLAS DE EVIDENCIA Y DECISIÓN
 - Para cruceros, separá agenda programada de atraque observado. Cantidad de barcos no equivale a pasajeros ni a viajes; pasajeros solo si una fuente los publica para esa escala.
 - Para paros/cortes, especificá operador/líneas/área, inicio, fin y estado de confirmación. No asumas que toda interrupción aumenta la demanda de apps: puede desplazar viajes, cancelar movilidad o aumentar los tiempos.
 - Para clima, priorizá alertas oficiales y pronóstico horario/espacial. Indicá zona, vigencia y tipo de fenómeno; no extrapoles una alerta a todo el AMBA si no cubre esa área.
+- Para cada señal, describí el flujo probable de personas que podría importar al conductor: por ejemplo terminal→CABA, zona de evento→transporte/hoteles, o zona afectada por paro→corredores alternativos. Marcá siempre ese flujo como inferencia, separada del hecho. No inventes perfiles personales, destinos ni cantidades que la fuente no publica.
 - Si varias noticias repiten el mismo evento, devolvé una sola señal y elegí la fuente primaria.
 - La capacidad de un recinto, una agenda de vuelos, un calendario de cruceros y un índice histórico son contexto, no una medición de pedidos de Uber/DiDi/Cabify/inDrive.
 - No afirmes que podés ver el mapa privado de calor de Uber Driver de esta cuenta ni leer sus datos en vivo. Esa observación debe registrarse por separado por el conductor dentro de DriverAI; no uses APIs privadas, scraping ni supongas acceso al teléfono.
@@ -116,9 +117,13 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
       "actualizado_fuente": "ISO-8601 con zona horaria o null si la fuente no lo declara",
       "valido_hasta": "ISO-8601 con zona horaria; vencimiento conservador de esta señal",
       "estado_evidencia": "confirmado_oficial | programado_oficial | estimado | historico | no_verificado",
-      "aforo_reportado": "número o null; capacidad del recinto, no asistencia",
-      "asistencia_confirmada": "número o null; solo si la fuente publica la cifra para este evento",
-      "entradas_agotadas": "true | false | null; solo si una fuente lo confirma",
+      "aforo_reportado": null,
+      "asistencia_confirmada": null,
+      "asistencia_esperada": null,
+      "entradas_agotadas": null,
+      "modos_afectados": [],
+      "flujo_probable": "inferencia de dirección/ventana de movimiento; no es hecho confirmado",
+      "nota_impacto": "mecanismo probable y límites; no equivale a demanda medida",
       "intensidad": "baja | media | alta",
       "confianza": "baja | media | alta",
       "detalle_volumen": "opcional: AEP 18 llegadas y 14 partidas entre 18:00-20:00; fuente y cobertura",
@@ -219,7 +224,21 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             }
             val conf = level(o["confianza"] ?: o["confidence"], 0.45)
                 .coerceAtMost(if (url == null) MAX_CONFIDENCE_NO_URL else MAX_CONFIDENCE)
+                // La hora de consulta no sustituye la actualización de la fuente ni su vigencia.
+                .coerceAtMost(if (sourceUpdatedAt == null || validUntil == null) 0.40 else MAX_CONFIDENCE)
             val intensity = level(o["intensidad"] ?: o["intensity"], 0.6)
+            fun boundedCount(vararg keys: String): Int? = keys.asSequence()
+                .mapNotNull { o.str(it)?.toIntOrNull() }
+                .firstOrNull { it in 0..1_000_000 }
+            val factType = factTypeOf(o.str("estado_evidencia") ?: o.str("tipo_dato"))
+            val affectedModes = (o["modos_afectados"] as? JsonArray)?.mapNotNull { el ->
+                (el as? JsonPrimitive)?.contentOrNull?.let(::clean)?.take(24)?.takeIf { it.isNotBlank() }
+            }?.distinct()?.take(8).orEmpty()
+            val ticketStatus = when (o.str("entradas_agotadas")?.lowercase()) {
+                "true", "agotadas_confirmadas" -> "agotadas_confirmadas"
+                "false" -> "no_agotadas_confirmadas"
+                else -> null
+            }
             val id = "ia-" + Integer.toHexString("${kind!!.name}|${CityPack.fold(title)}|$start|${zone?.id}".hashCode())
             if (accepted.any { it.id == id }) return@forEach
             accepted += DemandSignal(
@@ -237,15 +256,20 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                 fetchedAt = now,
                 venueId = venue?.takeIf { it.zoneId == zone?.id }?.id,
                 capacity = venue?.takeIf { it.zoneId == zone?.id }?.capacity?.takeIf { it > 0 },
-                volumeDetails = listOfNotNull(
-                    clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen")).take(130).ifBlank { null },
-                    o.str("estado_evidencia")?.let { "Estado declarado por IA (no verificado): " + clean(it).take(35) },
-                    o.str("aforo_reportado")?.let { "Aforo reportado: " + clean(it).take(20) },
-                    o.str("asistencia_confirmada")?.takeUnless { it.equals("null", true) }?.let { "Asistencia declarada: " + clean(it).take(20) },
-                    o.str("entradas_agotadas")?.takeUnless { it.equals("null", true) }?.let { "Agotado declarado: " + clean(it).take(8) },
-                ).joinToString(" · ").take(240).ifBlank { null },
+                volumeDetails = clean(o.str("detalle_volumen") ?: o.str("detalle") ?: o.str("volumen"))
+                    .take(160).ifBlank { null },
                 sourceUpdatedAt = sourceUpdatedAt,
                 validUntil = validUntil,
+                factType = factType,
+                reportedCapacity = boundedCount("aforo_reportado", "aforo_publicado"),
+                reportedAttendance = boundedCount("asistencia_confirmada", "asistencia_reportada"),
+                expectedAttendance = boundedCount("asistencia_esperada"),
+                ticketStatus = ticketStatus,
+                affectedModes = affectedModes,
+                impactNote = listOfNotNull(
+                    clean(o.str("nota_impacto")).take(100).ifBlank { null },
+                    clean(o.str("flujo_probable")).take(100).ifBlank { null },
+                ).joinToString(" · ").take(160).ifBlank { null },
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
@@ -292,6 +316,16 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             listOf("corte", "manifest", "marcha", "piquete", "transito", "otro").any { k.contains(it) } -> SignalKind.OTRO
             else -> null
         }
+    }
+
+    private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw.orEmpty()).replace('_', ' ')) {
+        "observado", "observada", "observado por el conductor" -> SignalFactType.OBSERVADO
+        "confirmado oficial", "confirmado por fuente", "confirmado" -> SignalFactType.CONFIRMADO
+        "programado oficial", "programado", "publicado", "agendado" -> SignalFactType.PROGRAMADO
+        "estimado", "estimacion", "estimacion meteorologica" -> SignalFactType.ESTIMADO
+        "pronostico", "forecast" -> SignalFactType.PRONOSTICO
+        "historico", "patron historico" -> SignalFactType.HISTORICO
+        else -> SignalFactType.NO_VERIFICADO
     }
 
     private fun resolveZone(city: CityPack, raw: String?): CityZone? {

@@ -47,7 +47,11 @@ object DemandRadar {
         val stale = structurallyValid.filter { isStale(it, now) }
         if (stale.isNotEmpty()) warnings += "Se descartaron ${stale.size} señales vencidas o desactualizadas; no se usan para calcular la oportunidad."
         val valid = structurallyValid.filterNot { isStale(it, now) }
-        val active = valid.filter { s -> impactWindow(s).let { (from, to) -> to >= firstSlot && from <= slots.last() + slotMs } }
+        val deduplicated = deduplicateSignals(valid)
+        if (deduplicated.size < valid.size) {
+            warnings += "Se consolidaron ${valid.size - deduplicated.size} señales duplicadas; no se contaron como eventos independientes."
+        }
+        val active = deduplicated.filter { s -> impactWindow(s).let { (from, to) -> to >= firstSlot && from <= slots.last() + slotMs } }
         if (active.none { it.origin == SignalOrigin.API_PUBLICA || it.origin == SignalOrigin.CONDUCTOR || it.origin == SignalOrigin.IA_EXTERNA }) {
             warnings += "Sin señales concretas en las próximas horas: el radar solo muestra el patrón general y tu historial. Tocá «Actualizar con IA» para sumar eventos del día."
         }
@@ -106,7 +110,39 @@ object DemandRadar {
             }
             else -> null // las señales manuales y el historial tienen su propia vigencia
         }
-        return maxAge != null && now - signal.fetchedAt > maxAge
+        val freshnessReference = signal.sourceUpdatedAt ?: signal.fetchedAt
+        return maxAge != null && now - freshnessReference > maxAge
+    }
+
+    /**
+     * Evita que el mismo evento publicado por varias fuentes sume puntos varias veces.
+     * La coincidencia es conservadora: tipo, recinto/zona, título normalizado y bloque de 30 min.
+     * No fusiona coincidencias ambiguas ni eleva confianza por repetición de una noticia.
+     */
+    internal fun deduplicateSignals(signals: List<DemandSignal>): List<DemandSignal> {
+        val result = mutableListOf<DemandSignal>()
+        fun key(s: DemandSignal): String {
+            val place = s.venueId ?: s.zoneId ?: "ciudad"
+            val title = CityPack.fold(s.title).replace(Regex("[^\\p{L}\\p{N} ]"), " ")
+                .replace(Regex("\\s+"), " ").trim()
+            return "${s.kind.name}|$place|$title|${s.startAt / (30 * MINUTE)}"
+        }
+        fun evidenceRank(s: DemandSignal): Int = when {
+            s.origin == SignalOrigin.API_PUBLICA && s.factType == SignalFactType.CONFIRMADO -> 5
+            s.origin == SignalOrigin.CONDUCTOR && s.factType == SignalFactType.OBSERVADO -> 4
+            s.origin == SignalOrigin.API_PUBLICA -> 3
+            s.origin == SignalOrigin.CONDUCTOR -> 2
+            s.origin == SignalOrigin.IA_EXTERNA -> 1
+            else -> 0
+        }
+        signals.forEach { signal ->
+            val idx = result.indexOfFirst { key(it) == key(signal) }
+            if (idx < 0) result += signal
+            else if (evidenceRank(signal) > evidenceRank(result[idx]) ||
+                (evidenceRank(signal) == evidenceRank(result[idx]) && signal.confidence > result[idx].confidence)
+            ) result[idx] = signal
+        }
+        return result
     }
 
     // ---------------- Patrón general ----------------

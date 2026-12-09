@@ -209,6 +209,7 @@ class IntelRepository(
                 confidence = 0.55,
                 volumeDetails = "Observación manual de heatmap; no es feed oficial. Categoría: $level. Vence en 15 min.",
                 validUntil = validUntil,
+                factType = SignalFactType.OBSERVADO,
             )
         }
 
