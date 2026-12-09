@@ -78,6 +78,12 @@ class AiReportAndPilotTest {
         assertTrue(p.contains("\"senales\""))
         assertTrue(p.contains("-03:00"))
         assertTrue(p.contains("No inventes"))
+        assertTrue(p.contains("actualizado_fuente"))
+        assertTrue(p.contains("valido_hasta"))
+        assertTrue(p.contains("aforo_reportado"))
+        assertTrue(p.contains("asistencia_esperada"))
+        assertTrue(p.contains("entradas_agotadas"))
+        assertTrue(p.contains("No afirmes que podés ver el mapa privado"))
         assertFalse(p.lowercase().contains("gps"))
     }
 
@@ -104,6 +110,38 @@ class AiReportAndPilotTest {
         assertEquals("fuera de la ventana de 48 h", reasons["Muy lejos"])
         assertEquals("Superclásico de copa y paro de colectivos mañana.", r.summary)
         assertTrue(r.signals.all { it.isValid })
+    }
+
+    @Test fun parse_preservaProcedenciaAforoAsistenciaYVigencia() {
+        val raw = """{"driverai":1,"ciudad":"amba","senales":[{
+            "tipo":"show","titulo":"Recital de prueba","lugar":"Movistar Arena","zona":"villa_crespo",
+            "inicio":"2026-11-25T21:00:00-03:00","fin":"2026-11-25T23:30:00-03:00",
+            "actualizado_fuente":"2026-11-25T17:30:00-03:00","valido_hasta":"2026-11-26T02:00:00-03:00",
+            "estado_evidencia":"programado_oficial","aforo_reportado":15000,
+            "asistencia_confirmada":null,"asistencia_esperada":12000,"entradas_agotadas":true,
+            "modos_afectados":["subte","colectivos"],"nota_impacto":"La salida es estimada",
+            "intensidad":"alta","confianza":"alta","fuente":"Agenda del recinto","url":"https://example.org/evento"}]}"""
+        val r = AiReport.parse(raw, city, now)
+        val signal = r.signals.single()
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.PROGRAMADO, signal.factType)
+        assertEquals(at(2026, 11, 25, 17, 30), signal.sourceUpdatedAt)
+        assertEquals(at(2026, 11, 26, 2, 0), signal.validUntil)
+        assertEquals(15000, signal.reportedCapacity)
+        assertNull(signal.reportedAttendance)
+        assertEquals(12000, signal.expectedAttendance)
+        assertEquals("agotadas_confirmadas", signal.ticketStatus)
+        assertEquals(listOf("subte", "colectivos"), signal.affectedModes)
+        assertEquals("La salida es estimada", signal.impactNote)
+        assertEquals(SignalOrigin.IA_EXTERNA, signal.origin)
+        assertTrue("la IA externa no supera el límite de confianza", signal.confidence <= AiReport.MAX_CONFIDENCE)
+    }
+
+    @Test fun parse_sinTimestampDeFuenteReduceConfianza() {
+        val raw = """{"senales":[{"tipo":"show","titulo":"Evento","zona":"palermo",
+            "inicio":"2026-11-25T20:00:00-03:00","fuente":"Agenda","url":"https://example.org"}]}"""
+        val signal = AiReport.parse(raw, city, now).signals.single()
+        assertNull(signal.sourceUpdatedAt)
+        assertTrue(signal.confidence <= 0.40)
     }
 
     @Test fun parse_sinJsonDaErrorClaro() {
