@@ -188,7 +188,10 @@ El color no puede ser el único canal: agregar símbolo, texto breve y estado de
 
 ## Fuentes de referencia
 
-- Ayuda oficial de Uber para conductores, mapa de calor y tendencias: https://help.uber.com/es/driving-and-delivering/article/kedy-a-kde-je-najviac-cestuj%C3%BAcich?nodeId=d88f5fd2-59a1-4d84-a2ed-609d05b058d2
+- API oficiales de BA Data (tránsito en tiempo real y cortes): https://buenosaires.gob.ar/innovacionytransformaciondigital/datos-abiertos-de-buenos-aires/apis
+- API Transporte CABA: https://buenosaires.gob.ar/movilidad-e-infraestructura/movilidad/api-transporte
+- La API Transporte requiere token y su propia documentación advierte que algunos datos pueden estar desactualizados o ser imprecisos; cada adaptador debe mostrar su actualización y cobertura en vez de asumir precisión absoluta.
+- Ayuda oficial de Uber para conductores, mapa de calor y tendencias: https://help.uber.com/en/driving-and-delivering/article/what-are-the-steps-to-sign-up?nodeId=d88f5fd2-59a1-4d84-a2ed-609d05b058d2
 - Marcadores de recintos en Uber Driver: https://help.uber.com/so/driving-and-delivering/article/understanding-venue-markers-in-the-driver-app?nodeId=fd47bf2a-95f2-4338-bd57-801c73dc31b0
 - Alertas oficiales del SMN: https://www.smn.gob.ar/alertas
 - Agenda de cruceros de Puerto Buenos Aires: https://www.argentina.gob.ar/economia/agencia-nacional-de-puertos-y-navegacion/puertos/puerto-buenos-aires/buques/cruceros
