@@ -72,6 +72,8 @@ data class DemandSignal(
     val validUntil: Long? = null,
     val reportedAttendance: Int? = null,
     val expectedAttendance: Int? = null,
+    /** Aforo que publica la fuente, separado de la capacidad de referencia del catálogo. */
+    val reportedCapacity: Int? = null,
     /** Estado de entradas/aforo según la fuente; nunca inferido por DriverAI. */
     val ticketStatus: String? = null,
     val affectedModes: List<String> = emptyList(),
@@ -115,7 +117,8 @@ data class DemandSignal(
             (sourceUpdatedAt == null || sourceUpdatedAt <= fetchedAt + 5 * 60_000L) &&
             (validUntil == null || validUntil >= fetchedAt) &&
             (reportedAttendance == null || reportedAttendance in 0..1_000_000) &&
-            (expectedAttendance == null || expectedAttendance in 0..1_000_000)
+            (expectedAttendance == null || expectedAttendance in 0..1_000_000) &&
+            (reportedCapacity == null || reportedCapacity in 0..1_000_000)
 }
 
 /** Aporte de una señal concreta al índice de una zona/franja. */
