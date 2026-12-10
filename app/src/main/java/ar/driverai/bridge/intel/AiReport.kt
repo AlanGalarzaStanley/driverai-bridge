@@ -3,7 +3,6 @@ package ar.driverai.bridge.intel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -11,7 +10,6 @@ import kotlinx.serialization.json.doubleOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -21,25 +19,16 @@ import java.util.Locale
 /**
  * "Actualizar con IA": DriverAI no navega la web ni llama a un LLM. Arma un pedido para que el
  * conductor lo pegue en la IA de su confianza (con búsqueda web) y luego importa la respuesta.
- *
- * Reglas de seguridad del import:
- * - Solo se lee un bloque JSON con un esquema cerrado; el texto libre se ignora (no se ejecuta nada).
- * - Cada señal exige fuente, horario parseable dentro de la ventana y zona del catálogo (salvo
- *   tipos que afectan a toda la ciudad).
- * - La confianza se limita a [MAX_CONFIDENCE] (sin URL: [MAX_CONFIDENCE_NO_URL]): una IA externa
- *   puede equivocarse y la app no lo verificó.
- * - El prompt no incluye ubicación GPS, nombres, teléfonos ni capturas.
  */
 object AiReport {
     const val MAX_CONFIDENCE = 0.55
     const val MAX_CONFIDENCE_NO_URL = 0.35
     const val MAX_SIGNALS = 25
     const val MAX_INPUT_CHARS = 60_000
-    /** Pasado este tiempo el informe se marca como viejo en la UI. */
     const val STALE_AFTER_MS = 6 * 3_600_000L
 
-    /** A report is usable only while recent and not timestamped in the future. */
-    fun isFresh(importedAt: Long?, now: Long): Boolean = importedAt?.let { now >= it && now - it < STALE_AFTER_MS } == true
+    fun isFresh(importedAt: Long?, now: Long): Boolean =
+        importedAt?.let { now >= it && now - it < STALE_AFTER_MS } == true
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val es = Locale.forLanguageTag("es-AR")
@@ -127,9 +116,6 @@ Respondé con un único bloque de código JSON con exactamente esta estructura:
 Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"."""
     }
 
-    /**
-     * Consulta corta para el buscador del teléfono (Google u otro).
-     */
     fun googleQuery(city: CityPack, now: Long): String {
         val tz = ZoneId.of(city.timeZone)
         val local = Instant.ofEpochMilli(now).atZone(tz)
@@ -285,15 +271,18 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         return null
     }
 
-    private fun kindOf(raw: String?): SignalKind? = when (CityPack.fold(raw ?: return null)) {
-        "partido", "deportivo", "futbol", "evento_deportivo" -> SignalKind.EVENTO_DEPORTIVO
-        "show", "recital", "concierto", "festival", "evento_show", "evento" -> SignalKind.EVENTO_SHOW
-        "paro", "huelga", "paro_transporte" -> SignalKind.PARO_TRANSPORTE
-        "clima", "lluvia", "tormenta", "alerta" -> SignalKind.CLIMA
-        "vuelos", "vuelo", "aeropuerto" -> SignalKind.VUELOS
-        "crucero", "cruceros", "barco" -> SignalKind.CRUCERO
-        "corte", "manifestacion", "corte_calle", "otro" -> SignalKind.OTRO
-        else -> null
+    private fun kindOf(raw: String?): SignalKind? {
+        if (raw == null) return null
+        return when (CityPack.fold(raw)) {
+            "partido", "deportivo", "futbol", "evento_deportivo" -> SignalKind.EVENTO_DEPORTIVO
+            "show", "recital", "concierto", "festival", "evento_show", "evento" -> SignalKind.EVENTO_SHOW
+            "paro", "huelga", "paro_transporte" -> SignalKind.PARO_TRANSPORTE
+            "clima", "lluvia", "tormenta", "alerta" -> SignalKind.CLIMA
+            "vuelos", "vuelo", "aeropuerto" -> SignalKind.VUELOS
+            "crucero", "cruceros", "barco" -> SignalKind.CRUCERO
+            "corte", "manifestacion", "corte_calle", "otro" -> SignalKind.OTRO
+            else -> null
+        }
     }
 
     private val CITY_WIDE = setOf("ciudad", "amba", "caba", "todo", "toda", "general")
@@ -303,7 +292,9 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         if (raw.isNullOrBlank()) return null
         val f = CityPack.fold(raw)
         if (f in CITY_WIDE) return null
-        return city.zone(f) ?: city.zones.firstOrNull { CityPack.fold(it.name) == f || it.aliases.any { a -> CityPack.fold(a) == f } }
+        return city.zone(f) ?: city.zones.firstOrNull {
+            CityPack.fold(it.name) == f || it.aliases.any { a -> CityPack.fold(a) == f }
+        }
     }
 
     private fun factTypeOf(raw: String?): SignalFactType = when (CityPack.fold(raw ?: "")) {
