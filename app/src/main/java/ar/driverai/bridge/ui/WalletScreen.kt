@@ -91,7 +91,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     val status = if (trip.tripStatus == ar.driverai.bridge.data.TripStatus.COMPLETED) {
                         "Completado · falta confirmar el cobro"
                     } else {
-                        "Aceptado · falta completar el viaje"
+                        "Aceptado · podés anotar el cobro"
                     }
                     Text("$status · ${trip.fare?.let(Fmt::ars) ?: "sin tarifa"}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }

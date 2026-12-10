@@ -44,7 +44,7 @@ object AiReport {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val es = Locale.forLanguageTag("es-AR")
 
-    fun prompt(city: CityPack, now: Long, horizonHours: Int = 12): String {
+    fun prompt(city: CityPack, now: Long, horizonHours: Int = 18): String {
         val tz = ZoneId.of(city.timeZone)
         val local = Instant.ofEpochMilli(now).atZone(tz)
         val until = local.plusHours(horizonHours.toLong())
@@ -134,6 +134,8 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
   "resumen": "una frase con lo más importante"
 }
 ```
+Preferí una señal con estado_evidencia programado_oficial o estimado (confianza baja) antes que dejar senales vacío. Un show o partido dentro de las próximas 18 h va como señal aunque sea de noche. Si ves el panel de vuelos pero no podés contar por franja, igual cargá una señal por aeropuerto con detalle_volumen de cobertura incompleta. No inventes conteos.
+
 Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"."""
     }
 

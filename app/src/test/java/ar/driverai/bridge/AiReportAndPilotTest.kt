@@ -189,7 +189,7 @@ class AiReportAndPilotTest {
     @Test fun informeIA_entraAlRadarYQuitaElAvisoDePatronGeneral() {
         val r = AiReport.parse(goodAnswer, city, now)
         val cache = IntelCache(aiSignals = r.signals, aiImportedAt = now)
-        val f = DemandRadar.forecast(city, IntelRepository.allSignals(cache), now)
+        val f = DemandRadar.forecast(city, IntelRepository.allSignals(cache, now = now), now)
         assertFalse(f.warnings.any { it.contains("patrón general") })
         assertTrue(f.upcomingPeaks().any { it.zoneId == "la_boca" && it.topReason?.origin == SignalOrigin.IA_EXTERNA })
     }

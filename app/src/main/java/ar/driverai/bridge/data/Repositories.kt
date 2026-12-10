@@ -208,7 +208,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             val index = list.indexOfFirst { it.id == id }
             if (index < 0) return@edit
             val current = list[index]
-            if (current.tripStatus !in setOf(TripStatus.COMPLETED, TripStatus.PAID)) {
+            if (current.tripStatus !in setOf(TripStatus.ACCEPTED, TripStatus.COMPLETED, TripStatus.PAID)) {
                 result = JournalResult.INVALID_TRANSITION
                 return@edit
             }

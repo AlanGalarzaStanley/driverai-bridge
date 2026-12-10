@@ -107,7 +107,7 @@ fun HistoryScreen() {
                             onCancel = { scope.launch { g.historyRepo.cancelTrip(entry.id) } },
                             onRestore = { scope.launch { g.historyRepo.restoreObserved(entry.id) } },
                             onPayment = {
-                                paymentText = entry.actualIncomeArs?.let(::formatInput) ?: ""
+                                paymentText = entry.actualIncomeArs?.let(::formatInput) ?: entry.fare?.let(::formatInput) ?: ""
                                 dialogError = null
                                 paymentTarget = entry
                             },
@@ -190,7 +190,7 @@ fun HistoryScreen() {
                         when (g.historyRepo.recordTripPayment(entry.id, amount)) {
                             JournalResult.UPDATED -> paymentTarget = null
                             JournalResult.INVALID_AMOUNT -> dialogError = "El importe no es válido."
-                            JournalResult.INVALID_TRANSITION -> dialogError = "Primero registrá el viaje como completado."
+                            JournalResult.INVALID_TRANSITION -> dialogError = "Este viaje no se puede cobrar en este estado."
                             JournalResult.NOT_FOUND -> dialogError = "La oferta ya no está en el historial."
                         }
                     }
@@ -235,13 +235,13 @@ private fun TripActions(
         }
         TripStatus.ACCEPTED -> Column(
             modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            Button(onClick = onPayment, modifier = Modifier.fillMaxWidth()) { Text("Cobré el viaje") }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = onComplete, modifier = Modifier.weight(1f)) { Text("Viaje completado") }
+                OutlinedButton(onClick = onComplete, modifier = Modifier.weight(1f)) { Text("Solo lo completé") }
                 TextButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("Se canceló") }
             }
-            TextButton(onClick = onRestore, modifier = Modifier.align(Alignment.Start)) { Text("Corregir estado") }
         }
         TripStatus.REJECTED, TripStatus.CANCELLED -> TextButton(onClick = onRestore, modifier = Modifier.padding(top = 3.dp)) { Text("Corregir estado") }
         TripStatus.COMPLETED -> OutlinedButton(onClick = onPayment, modifier = Modifier.fillMaxWidth().padding(top = 7.dp)) { Text("Registrar cobro real") }
