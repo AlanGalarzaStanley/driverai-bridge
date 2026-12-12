@@ -90,6 +90,25 @@ class StrategicOfferAdvisorTest {
         assertEquals(Verdict.NO_CONVIENE, result.economicVerdict)
     }
 
+    @Test fun datoDeRecogidaAusenteNoSeConfundeConExcepcionNoNecesaria() {
+        val incomplete = OfferEvaluator.evaluate(
+            OfferData(
+                fare = Reading.manual(10000.0),
+                pickupKm = Reading.manual(4.0),
+                pickupMin = Reading.manual(null),
+                tripKm = Reading.manual(18.0),
+                tripMin = Reading.manual(40.0),
+            ),
+            DriverSettings(minFare = 5000.0),
+            nowMillis = 1_800_000_000_000L,
+        )
+        val result = StrategicOfferAdvisor.advise(
+            StrategicOfferInput(evaluation = incomplete, personalPickupLimitMinutes = 8.0),
+        )
+        assertEquals(StrategicOfferStatus.INSUFFICIENT_EVIDENCE, result.status)
+        assertTrue(result.explanation.contains("Falta el tiempo"))
+    }
+
     @Test fun paradaDeGncSeExponeComoNotaOperativa() {
         val result = StrategicOfferAdvisor.advise(
             StrategicOfferInput(evaluation = evaluation(), needsFuelStop = true),
