@@ -42,6 +42,7 @@ import ar.driverai.bridge.intel.DemandSignal
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
+import ar.driverai.bridge.intel.Symbols
 import ar.driverai.bridge.intel.Venue
 import ar.driverai.bridge.intel.VenueKind
 import ar.driverai.bridge.intel.ZoneWindow
@@ -240,7 +241,7 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
             StatusPill(s.kind.label, signalKindColor(s.kind))
             StatusPill(s.origin.label, signalOriginColor(s.origin))
         }
-        Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        Text("${Symbols.kind(s.kind)} ${s.title}", style = MaterialTheme.typography.titleMedium, maxLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusPill(s.operationalPriorityLabel, when {
                 s.operationalPriority >= 0.62 -> DriverPalette.danger
