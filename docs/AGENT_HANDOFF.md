@@ -1,223 +1,26 @@
-# Handoff — candidata de piloto `release/piloto-2026-12-06` (2026-12-06)
+# Handoff de DriverAI — 12 de diciembre de 2026
 
-- **Rama:** `release/piloto-2026-12-06`, desde `feature/v2-necesaria` `88301a1`. **PR #17** (borrador) contra `feature/v2-necesaria`. `main` no se tocó; no hubo force push.
-- **Integra:** `fix/radar-final-polish` `cc7176b` (= PR #15/#16). PR #14 queda cubierta (su aviso de eventos sin ubicación se reimplementó). `fix/lectura-cobro-firma` no se integró (código superado; solo se rescataron los nombres de secretos de firma).
-- **Evidencia exacta del APK:** en la descripción de la PR #17 (commit, corrida, artefacto, tamaño, SHA-256, versión, firma).
-- **Decisiones:** [`DECISIONS.md`](DECISIONS.md) (D-F0-01 … D-F4-01). **Revisión hostil:** [`REVIEW_LOG.md`](REVIEW_LOG.md).
+## Estado actual
 
-## Estado por capacidad
-Niveles: 1 Implementado · 2 Probado en CI/emulador · 3 Probado en teléfono real · 4 Validado en campo.
+- **Prioridad vigente del usuario:** pausar APK e implementación y preparar el blueprint maestro. No iniciar CI ni generar APK hasta nueva indicación.
+- **Rama local:** `manus/driverai-latam-demand-copilot-2026-12-09`. La base de código revisada antes de esta actualización documental es `6ff416745fc302e59d71810eafc345a5742f3181`, compartida con `origin/feature/cockpit-simbolico-turno-2026-12-08`. `main` no se modificó.
+- **Fuente de verdad de producto e inventario:** [`PRODUCT_BLUEPRINT_MASTER.md`](PRODUCT_BLUEPRINT_MASTER.md). Distingue diseño, implementación en base, tests/CI, campo, PR #21 y WIP local.
+- **WIP que hay que preservar:** 24 rutas de código modificadas/nuevas, sin commit ni validación Android. Incluye cambios locales al prompt/copiloto, Radar/destino, símbolos, registro del cobro y proyección de costos del vehículo. Ver el inventario exacto en el blueprint. No presentarlo como APK ni mezclarlo con la PR #21.
+- **PR #21:** [abierta](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/21), `claude/demanda-simbolos` → `release/piloto-2026-12-06`. El [run #49009637163](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/49009637163) pasó compilación, tests, lint, contrato backend y emulador para esa PR. Release omitido. Sus módulos son aislados; la CI no valida el WIP local.
+- El HEAD `6ff4167` no tiene checks ni PR propia al corte. El sandbox no tiene Android SDK. No hay prueba de campo completa registrada; existe un reporte histórico de una lectura OCR puntual en el APK `713f1fe`.
 
-| Capacidad | Nivel | Evidencia / falta |
-|---|---|---|
-| Lectura de ofertas (simulador, accesibilidad) | 2 | `accesibilidad_simulador_extremoAExtremo`, batería `OfferReaderRegressionTest`. Falta Uber/DiDi/Cabify/inDrive reales. |
-| Lectura por captura (OCR) | 1 | Controlada por motivo y espera; sin prueba instrumentada con MediaProjection real. |
-| Estados oferta / incompleta / no es oferta → "Revisar" | 2 | Pruebas unitarias del parser. |
-| Cálculo económico y veredicto | 2 | `OfferEvaluatorTest`, `evaluacionManual_conviene`. |
-| Oferta → Tomada → Terminada → Cobrada; solo cobro confirmado cuenta | 2 | `tarjetaCompacta_…SinCrearIngreso`, `historial_completaViajeYRegistraCobro…`. |
-| Sin duplicados | 2 | `deduplicacion_mismaOfertaNoSeRepite`. |
-| Copia de seguridad exportar/importar/deshacer | 2 (JVM) | `BackupTest` (6). La pantalla no tiene prueba instrumentada con selector de archivos. |
-| Diagnóstico exportable anonimizado | 2 (JVM) | `DiagnosticTextSanitizerTest`, `OfferReaderRegressionTest`. |
-| Radar: mapa, niveles, fichas, selector, sin datos | 2 | `RadarMapInstrumentedTest` (5, píxeles dentro del lienzo) + `RadarMapLayoutTest` (19). Coordenadas aproximadas. |
-| Primeros pasos con "Probá el lector" | 2 | `primerosPasos_seMuestranYSeOcultan` + captura. |
-| Informe IA externa en 6 pasos | 2 | `informeIA_pegarRevisarYCargarAlRadar`. |
-| Firma estable | 2 | Clave del piloto creada y cargada como secretos de GitHub (2026-12-06); CI firma app y pruebas con ella. Huella en `docs/SIGNING.md`. |
-| Copiloto local por reglas | 2 | Captura `copiloto`. |
-| Copiloto con IA en servidor | 2 | Desplegado con Groq `openai/gpt-oss-120b`, activado por defecto con respaldo local y límite diario; contrato probado en vivo en CI. Sin prueba en teléfono real. |
+## Reglas para continuar
 
-Nada está en nivel 3 ni 4: **no hubo pruebas en teléfono real ni en la calle.**
+1. Leer `AGENTS.md`, este handoff y el blueprint; comprobar `git status --short --branch` antes de editar.
+2. Preservar los 24 archivos locales. No usar reset, clean, rebase destructivo ni force-push.
+3. No tocar `main`. El usuario pidió pausar APK y código; no iniciar CI hasta nueva instrucción.
+4. Mantener al conductor como única autoridad para aceptar/rechazar viajes. Una oferta o aceptación no es cobro real.
+5. No transmitir capturas, OCR crudo, direcciones, datos personales ni GPS preciso.
+6. Para cambios futuros, actualizar este handoff y registrar evidencia exacta en el blueprint. Los documentos antiguos se enlazan como antecedentes, no como inventario vigente.
 
-## Próximo agente
-1. No integrar a `main`. Revisar y, si corresponde, fusionar la PR #17 en `feature/v2-necesaria`.
-2. Ejecutar el kit [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) con el propietario y cargar resultados reales (sin inventar).
-3. Firma estable: activada (2026-12-06).
+## Documentos de apoyo
 
----
-
-## Estado posterior a la integración del Radar visual — 2026-12-01
-
-- PR #13 «Radar visual: mapa de calor y eventos por horario» se integró por squash en `feature/v2-necesaria`: commit `c0878abd85ef7b5372f76ecc40c95519877b83f1`. No se modificó `main`.
-- CI run [123](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46783273950), intento 2: compilación, pruebas unitarias, lint, contrato backend y emulador pasaron. Instrumentación: `OK (17 tests)`. El primer intento tuvo un timeout aislado en una prueba de tarjeta compacta no relacionada con el mapa; el reintento pasó.
-- APK debug generado desde la candidata de integración: versión `0.1.0-f870eed`, versionCode 123, 46,454,768 bytes; SHA-256 `8956e589a84a8046351d75c31eb36dd9e4fd5b61420aaeef5cec6e67a769849e`. Artefacto [driverai-debug-apk-123](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46783273950/artifacts/15557364004).
-- El Radar ahora usa mapa OpenStreetMap/Leaflet con zonas coloreadas por índice relativo, selector de tiempo y marcadores de eventos. El índice sigue siendo una estimación heurística, no demanda medida. La ubicación de barrios es aproximada y el mapa requiere Internet.
-- Pendiente obligatorio antes de ampliar el piloto: prueba física en un Android real con Uber, validando permisos, lectura, tarjeta flotante, batería y que el mapa cargue con conexión real. El APK es de depuración, no un release de producción.
-
----
-
-## Cambio en curso — Radar visual con mapa (2026-12-01)
-
-- Rama: `feature/radar-map-ux`, basada en `feature/v2-necesaria`; todavía no fusionada ni validada por CI.
-- `RadarMapCard.kt` añade mapa OpenStreetMap/Leaflet, calor por zona usando el índice relativo existente, selector de franja temporal y marcadores con ventana de impacto y confianza. Coordenadas de zonas aproximadas; algunos recintos tienen puntos específicos.
-- `RadarScreen.kt` pone el mapa como vista principal y oculta plan textual, rankings y picos detrás de «Ver señales, fuentes y clima». Se preserva el lector/OCR y el motor determinístico.
-- Se agregó una comprobación instrumentada de presencia del mapa y del selector horario. Próximo paso: ejecutar CI, corregir cualquier fallo, obtener APK y comprobar artefacto/hash. Prueba física con Uber y disponibilidad del mapa con red real siguen pendientes.
-- Limitación: el mapa depende de CDN Leaflet y teselas OSM; revisar condiciones del proveedor antes de escalar. El índice no es demanda medida ni garantía de viajes.
-
----
-
-## Estado confirmado para piloto — 2026-12-01 (actualización posterior)
-
-- Rama de trabajo: `feature/v2-necesaria`; PR #12 se integró en esta rama. PR #9 sigue abierto como validación candidata hacia `main`; no se fusionó.
-- CI run [120](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46762870765), para la candidata de integración de V2: build, pruebas unitarias, lint, contrato backend y pruebas instrumentadas en emulador completaron con éxito. La instrumentación reporta `OK (17 tests)`.
-- APK de la corrida: `0.1.0-1f0c0cd`, versionCode 120, 46,438,384 bytes; SHA-256 `4d18d3f2632905cfd264eeceed453b8d46f8361b229c6211b8aedca576c2ef09`. Artefacto: [driverai-debug-apk-120](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46762870765/artifacts/15547369087). Es debug-signed y no un release de producción.
-- **La prueba real en teléfono con Uber sigue pendiente.** Iniciar solo con 1–2 conductores que acepten participar; no prometer compatibilidad universal ni precisión del Radar. Registrar resultados anonimizados y comprobar permisos, lectura, tarjeta, falsos positivos, batería y registro económico.
-- Auditoría de trabajo de otros agentes: PR #8 (fallback de lectura/OCR) ya está integrado en V2. La rama `fix/lectura-cobro-firma` está divergida (17 commits por delante y 8 detrás) y modifica archivos de captura y repositorios; no se incorporó a ciegas porque podría sobrescribir correcciones más nuevas. Revisar cambios por separado antes de cualquier integración.
-- No modificar `main`, publicar Release de producción ni ampliar sincronización Supabase sin revisión de seguridad y evidencia de prueba en dispositivo.
-
----
-
-# Handoff para continuar DriverAI
-
-**Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Integración de Radar: merge squash `77a7cf08a4d1659f0f678d26e458f3c871b908f0` (PR #11). APK generado desde el merge de PR para validación: CI run [46756232005](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46756232005), versión `0.1.0-457bf95`, versionCode 116.
-
-## Continuación: Radar priorizado y datos de volumen
-- La lectura automática y OCR se preservan; no se modificaron los flujos de captura.
-- `DemandSignal.operationalPriority` ordena señales por tipo, intensidad, confianza y capacidad del recinto cuando está disponible.
-- `DemandRadar` modula el impacto de shows/partidos por escala del recinto; la capacidad no se presenta como asistencia real.
-- El catálogo incluye Movistar Arena, Gran Rex y Teatro Flores con capacidades aproximadas.
-- `AiReport.prompt` solicita cantidades de vuelos (llegadas y partidas por franja) y cruceros (arribos/partidas); el import conserva `detalle_volumen` y Radar lo muestra.
-- Las alertas incluyen confianza y recomendación cautelosa de reposicionamiento.
-- CI run 116: pruebas unitarias, lint, APK y contrato de backend pasaron; pruebas instrumentadas en emulador todavía estaban en ejecución al actualizar este handoff.
-- Artefacto APK verificado: `driverai-debug-apk-116`, artifact ID `15545950315`. SHA-256 APK: `c054c459e84a7856e95eb3cd60cc8881c909a54c7d60f58a648f692e160082ef`.
-- El APK es de depuración, no firmado para producción. La validación de Uber real en teléfono físico sigue pendiente; el emulador no prueba la lectura real de Uber.
-- No modificar `main` ni publicar Release de producción sin revisar el estado del PR #9 y la estrategia de firma.
-
-# Handoff para continuar DriverAI
-
-**Actualizado:** 2026-12-01. Rama de trabajo: `feature/radar-prioridad-operativa`, creada desde `feature/v2-necesaria`. Cambios en desarrollo; CI pendiente al momento de esta nota.
-
-## Continuación: Radar priorizado y datos de volumen
-- La lectura automática y OCR se preservan; no se modificaron los flujos de captura.
-- `DemandSignal.operationalPriority` ordena señales por tipo, intensidad, confianza y capacidad del recinto cuando está disponible.
-- `DemandRadar` modula el impacto de shows/partidos por escala del recinto; la capacidad no se presenta como asistencia real.
-- `AiReport.prompt` solicita cantidades de vuelos (llegadas y partidas por franja) y cruceros (arribos/partidas), y el import conserva `detalle_volumen` para mostrarlo en Radar.
-- `RadarScreen` ordena señales por prioridad y muestra prioridad, confianza, detalle de volumen y aforo disponible.
-- `PeakAlerts` incluye nivel de confianza y recomendación cautelosa de reposicionamiento.
-- Prueba añadida en `IntelTest` para jerarquía por capacidad e importación de cantidades.
-- Pendiente obligatorio: validar CI completo, corregir fallos, verificar artefacto APK y publicar el enlace final. No afirmar que el trabajo está validado hasta que termine CI.
-- Sigue pendiente la prueba en teléfono físico con Uber real; emulador no valida la captura real.
-
-# Handoff para continuar DriverAI
-
-**Actualizado:** 2026-12-01. Base activa: `feature/v2-necesaria`. Rama actual: `gpt/history-delete-confirmation-2026-12-01`. Confirmá HEAD y CI antes de continuar.
-
-## Continuación de product owner (2026-12-01)
-- La auditoría de producto y la investigación inicial están en [PRODUCT_OWNER_AUDIT.md](PRODUCT_OWNER_AUDIT.md) y [DRIVER_RESEARCH.md](DRIVER_RESEARCH.md).
-- PR #1 (integridad de datos) y PR #2 (Plan del día/lectura) ya están integrados en V2.
-- PR #6 centralizó la vigencia de informes de IA importados. Se integró en `feature/v2-necesaria` con squash en `9881ca8`; CI [run 46699677151, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46699677151), incluyendo contrato backend, tests, lint, APK y emulador.
-- Esta rama añade confirmación antes de borrar el historial: cancelar conserva los registros y confirmar borra solo el historial de ofertas; el texto aclara que no altera los cobros registrados en Billetera. La prueba instrumentada nueva debe validarse en CI.
-- No modificar `main`, no publicar Releases ni ampliar sincronización Supabase sin autorización y revisión de seguridad.
-- Próximos pasos: validar esta rama; luego auditar el flujo de lectura multi-app y tarjeta flotante. Lectura en Uber real y otras apps sigue pendiente de prueba en teléfono; el emulador no la demuestra. Mantener las limitaciones actualizadas.
-
-## Última continuación: confirmación compacta, retención y seguridad backend (2026-11-27)
-
-- Rama `manus/offer-reading-card-cleanup`; funcionalidad en `6e27bf1` y corrección de aserción instrumental en `2ce6650`, ambos subidos a `origin`. `main` sigue intacta; no se abrió PR ni se publicó Release.
-- La tarjeta compacta predeterminada ahora ofrece “La acepté” (50 dp). Solo informa éxito con resultado `UPDATED`; los errores/transiciones inválidas no se presentan como guardados. Si se desactivó el historial, explica que debe habilitarse.
-- `markTaken` devuelve `JournalResult`. La prueba del repositorio cubre doble confirmación/no encontrado. Los viajes `ACCEPTED`/`COMPLETED` sin cobro ya no se expulsan al superar 100; las evaluaciones restantes siguen acotadas. Una prueba instrumentada comprueba el CTA, Billetera y que aceptar no crea un ingreso real.
-- El [run 45943464271](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45943464271) tuvo un único fallo de test: se comparaba como texto exacto una etiqueta a la que Billetera agrega la tarifa. Se corrigió en `2ce6650` para buscar la subcadena. El [run 45944488905, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45944488905), con `run_live_contract=false`, pasó unit tests, lint, APK debug y 16 pruebas instrumentadas en emulador API 30. El contrato Supabase se omitió y no se publicó Release. [APK debug, artefacto 15174048009 (30 días)](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45944488905/artifacts/15174048009); SHA-256 `095ca90b99960ec54b2c99bf8738e6ca3b588b66a6b5b43bc3595e1bf0796034`. El sandbox no tiene Android SDK; la validación local no se ejecutó.
-- Lectura automática no modificada: el código ya acumula eventos durante el debounce, combina árbol y eventos del mismo paquete y reintenta dos veces. Una revisión de código recomendó no aumentar la retención sin una oferta real, por riesgo de mezclar tarjetas y elevar CPU. Sigue pendiente validar en teléfono estacionario, con muestra anonimizada; fixtures sintéticas no prueban ML Kit ni el árbol real de Uber.
-- Supabase está parcialmente conectado: APK llama a `driverai-reporte` y `driverai-posicion`, pero no sincroniza diario/Billetera ni usa Auth/PostgREST. La revisión de seguridad productiva encontró bloqueos para ampliar acceso; no invocar OCR/registro ni enviar capturas, texto OCR o datos personales hasta resolver autenticación, RLS, autorización por conductor/tenant y retención con consentimiento. No se hicieron escrituras ni invocaciones en producción; el resumen seguro está en `docs/KNOWN_LIMITATIONS.md`.
-- Próximos pasos: (1) instalar el APK validado y probar el CTA compacto más la lectura en teléfono estacionario con muestra anonimizada; (2) mantener Supabase sin nuevas sincronizaciones hasta completar autenticación, RLS, autorización por usuario/tenant, retención y consentimiento; (3) no modificar `main` ni abrir PR sin decisión expresa del usuario.
-
-## Última continuación: Billetera, contraste y lectura de ofertas (2026-11-26)
-
-- Rama `manus/offer-reading-card-cleanup`; la corrección de parser/OCR está en `dbdbee7` y el handoff/changelog están actualizados y subidos a `origin`. `main` sigue intacta; no se abrió PR.
-- Billetera deriva una sección aparte para viajes aceptados/completados sin cobro vinculado: suma tarifas ofrecidas como **estimación**, sin crear movimiento ni alterar ingresos/balance. La acción abre Registro; el cobro real continúa requiriendo completar el viaje y confirmar manualmente el importe.
-- Inicio ahora separa tarifas aceptadas estimadas de cobros vinculados. Se aclararon los nombres de los resúmenes de Billetera. `Scaffold` fija el color de contenido claro para el tema oscuro y Evaluar usa el color atenuado de la paleta en lugar de gris fijo.
-- La fixture de la oferta listada comprueba ambas fuentes (`ACCESSIBILITY` y `OCR`) con texto simulado: tarifa 7.575 ARS; bonos `+685,00` y `+749,00` y `1.038 ARS/km` quedan excluidos; recogida 7 min/1,1 km y viaje 22 min/6,2 km prevalecen sobre el resumen total 29 min/7,3 km. El parser acepta “Me interesa” solo como contexto junto con tarifa y métricas requeridas; no hace clic, acepta ni registra viajes.
-- CI [run 45768434221, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45768434221), desde `dbdbee7`: unit tests, lint, APK debug y pruebas instrumentadas en emulador API 30 pasaron. El contrato contra backend real quedó desactivado. [APK debug, artefacto 15093361424 (retención de 30 días)](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45768434221/artifacts/15093361424); SHA-256 `fe9d64f657bc1a211db9af681fe2276bf7b89b01d5ea928fa255f2bf2755c1b6`. La compilación local no se pudo ejecutar porque el sandbox no tiene Android SDK.
-- El diagnóstico del reporte de “no la leyó ni con OCR” identifica un falso negativo probable del parser: la compuerta exigía contexto como “Aceptar”/“Solicitud”, pero la tarjeta listada usa “Me interesa”. Esto no demuestra que ML Kit haya reconocido las líneas de la captura real. La captura ahora muestra mensajes distintos para OCR sin texto y para texto no clasificado, sin guardar ni transmitir el texto crudo.
-- La captura previa originó una fixture anonimizada en `OfferTextParserTest.kt`, sin direcciones, con tarifa 23.913 ARS, recogida 5 min/1,1 km y viaje 48 min/41,2 km; CI [run 45758510594, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45758510594) validó esa prueba.
-- **Pendiente:** instalar el APK de `dbdbee7` en el teléfono y probar la tarjeta de lista por OCR y Accesibilidad. Las fixtures validan reglas del parser, no reconocimiento de píxeles de ML Kit ni el árbol real que Uber expone. No automatizar aceptar/rechazar ni usar el backend productivo.
-
-## Último trabajo: MVP para piloto con flota (2026-11-25)
-
-- Rama `feature/copiloto-radar-latam`, commits `208d2ad` y `7896670` (fix de test). **`main` no se tocó y no hay PR abierto.**
-- Entregado:
-  - Inicio simplificado: tarjetas Ahora, Turno, Última oferta y Hoy, más primeros pasos (`home_first_steps`) que se pueden ocultar. Cuatro pestañas: Inicio, Radar, Billetera y Más. Evaluar (`home_open_evaluate`) y el copiloto (`home_open_copilot`) son rutas sin pestaña.
-  - **Informe IA** (`intel/AiReport.kt`, `ui/AiUpdateScreen.kt`): pedido para una IA externa, respuesta pegada o compartida (intent SEND text/plain), validación local y carga al radar con origen `IA_EXTERNA` y confianza máxima de 0,55 (0,35 sin URL https).
-  - Alertas de pico (`intel/PeakAlerts.kt`, canal `radar`, notificación 31 y voz con el turno activo).
-  - Mínimos rápidos (`engine/QuickThresholds.kt`, `ui/QuickSetupDialog.kt`).
-  - Resumen semanal para flota con CSV (`insights/FleetReport.kt`, Informes).
-  - Ajustes con `settings_advanced`. El Radar pliega fuentes, contexto del servidor y carga manual en `radar_details` (`ui/ContextCards.kt`).
-- Documentación: [`PILOTO_FLOTA.md`](PILOTO_FLOTA.md), brief del MVP en `PRODUCT_VISION.md` y la sección Informe IA en `RADAR_DEMANDA.md`.
-- Validación local: `testDebugUnitTest`, `lintDebug`, `assembleDebug` y `compileDebugAndroidTestKotlin` en verde.
-- CI: [run 45694670753, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45694670753). Pasaron compilación, unit tests, lint, APK y 15 pruebas en el emulador API 30. El contrato se omitió y no hubo Release. [APK debug](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45694670753/artifacts/15060910822).
-  - El intento previo ([run 45692863004](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45692863004)) falló porque Evaluar ahora viene precargado con la última oferta y el test escribía encima. Se corrigió usando `performTextReplacement`.
-- Próximos pasos:
-  1. Fase 0 del piloto en el teléfono del usuario: lectura de Uber, alertas e Informe IA con 2 o 3 IAs reales.
-  2. Fases 1 y 2 con 5 y luego 15 autos; juntar muestras anonimizadas de otras apps.
-  3. Implementar el tablero de aciertos (previsto vs observado) y los umbrales aprendidos del historial.
-  4. Decidir con el usuario si se abre un PR a `main`.
-
-## Trabajo anterior: copiloto multi-app y radar de demanda (2026-11-25)
-
-- Rama `feature/copiloto-radar-latam`, creada desde `feature/realtime-fleet-and-brand`. **`main` no se tocó y no hay PR abierto.**
-- Entregado:
-  - Radar de demanda local: paquete `intel/` y pestaña Radar.
-  - Demanda en la zona de destino dentro de la tarjeta.
-  - Lectura de Uber, DiDi, Cabify, inDrive y Bolt (todas salvo Uber en beta).
-  - Límite de recogida en km y minutos.
-  - Informes con exportación CSV.
-  - Copiloto que consulta el radar primero.
-  - Vehículo movido a Más.
-- Modelo, fuentes y propuesta de servidor: [`RADAR_DEMANDA.md`](RADAR_DEMANDA.md).
-- Validación local: `testDebugUnitTest`, `lintDebug` y `assembleDebug` en verde, con OpenJDK 17 y Android SDK 35.
-- CI: [run 45682532136, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45682532136). Pasaron compilación, unit tests, lint, APK y emulador API 30. El contrato se omitió y no hubo Release.
-  - El primer intento ([run 45680677989](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45680677989)) falló en el emulador: las tarjetas nuevas de Más dejaban Ajustes y Chequeo fuera de pantalla. Se corrigió reordenando las tarjetas.
-- Próximos pasos:
-  1. Conseguir muestras anonimizadas de ofertas de DiDi, Cabify, inDrive y Bolt, y ajustar el parser con pruebas.
-  2. Probar el radar y la línea de destino en un teléfono real.
-  3. Calibrar los pesos de `DemandRadar` con el historial.
-  4. Diseñar e implementar `driverai-senales` solo con fuentes licenciadas y sin datos del conductor.
-  5. Decidir con el usuario si se abre un PR a `main`.
-
-## Estado de trabajo (anterior)
-
-- Repositorio: `AlanGalarzaStanley/driverai-bridge`; app nativa Android en Kotlin y Jetpack Compose.
-- Rama con el estado más reciente: `feature/realtime-fleet-and-brand`. El commit de funcionalidad/documentación `c12f718` está subido a `origin`; contiene el ciclo local de diario que venía de `feature/trip-journal-lifecycle` (`444fe07`), el icono alineado a Cockpit y la propuesta de flotas/demanda. `main` no se modificó y no hay PR abierto. La guía de agentes se añade en esta misma rama.
-- CI de Android para `c12f718`: [run 45652876845, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45652876845). Pasaron unit tests, lint, APK debug y emulador API 30. El contrato contra Supabase quedó omitido intencionalmente; no se publicó Release.
-- [Artefacto APK debug](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45652876845/artifacts/15041348483). El entorno local usado en esa tarea no tenía Android SDK; la validación válida fue la CI.
-
-## Qué existe y qué no
-
-- El icono `app/src/main/res/drawable/ic_launcher.xml` usa los colores `#070B09` y `#62E6A4` del tema Cockpit.
-- El diario registra localmente oferta observada → decisión del conductor → completado/cancelado → cobro confirmado. No deriva aceptación ni liquidación de Uber; no duplica cobros.
-- `DriverAccessibilityService` observa texto y nodos visibles; no ejecuta gestos. `OfferTextParser` reconoce ofertas nuevas con contexto de solicitud, tarifa, distancia y duración. **No hay clasificador de viaje aceptado ni sincronización de ese estado.** El OCR real solo está verificado en una muestra.
-- Historial, billetera, vehículo, odómetro y mantenimiento permanecen local-first en DataStore. El cliente llama las funciones estratégicas existentes de reporte/posición; no hay cuentas multiusuario/tenant, API de flota ni ingestión de observaciones de demanda.
-- La estrategia premium de flotas y señal colaborativa está en [`FLEET_AND_REALTIME_STRATEGY.md`](FLEET_AND_REALTIME_STRATEGY.md). Es una propuesta para validar, no una capacidad entregada ni investigación de precios/mercado.
-
-## Próximo paso recomendado
-
-1. Pedir/usar una captura **anonimizada** de la pantalla de Uber Driver justo después de aceptar; ocultar nombre, teléfono, dirección, identificadores y mapa. Sin esa muestra, no inventar patrones de texto ni implementar detección específica.
-2. Si se dispone de evidencia, diseñar una detección local conservadora de transición con estados ambiguos/falsos positivos en pruebas. Marcar como “probable” hasta confirmación; nunca tocar la app de viajes.
-3. Actualizar `docs/KNOWN_LIMITATIONS.md` y el changelog solo cuando cambie el comportamiento real. Para backend o compartir datos, primero definir consentimiento, autenticación, aislamiento por flota, retención, corrección y eliminación; no enviar datos de producción por adelantado.
-4. Validar el problema de flotas con responsables de alquiler antes de implementar sincronización o telemetría. La estrategia existente propone empezar por asignación de vehículos, odómetro y mantenimiento.
-
-## Documentos de referencia
-
-- [`PRODUCT_VISION.md`](PRODUCT_VISION.md): visión, límites y secuencia de producto.
-- [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md): funciones verificadas y pendientes.
-- [`FLEET_AND_REALTIME_STRATEGY.md`](FLEET_AND_REALTIME_STRATEGY.md): propuesta para flotas y observaciones agregadas.
-- [`README.md`](../README.md) y [`CHANGELOG.md`](../CHANGELOG.md): instalación y cambios entregados.
-
-## Pruebas y workflow
-
-Comandos locales: `./gradlew testDebugUnitTest lintDebug assembleDebug`; requieren Android SDK. El workflow manual puede iniciarse en una rama con:
-
-```bash
-gh workflow run android.yml --ref <rama> -f run_live_contract=false
-```
-
-En `android.yml`, `pull_request` y `push` a `main` sí ejecutan el contrato contra backend real; el Release solo corre en `push` a `main`. Revisa la definición del workflow antes de iniciarlo. Para trabajo documental sin cambios Android, no repitas CI solo por costumbre.
-
-## Trabajo de inteligencia de demanda — 2026-12-08
-
-- Rama: feature/demand-intelligence-fusion, creada desde release/piloto-2026-12-06 (0dc381bf2fa585c271d4210c97b4530f653c0b95); no modifica main ni integra la PR #17.
-- Diseño: docs/DEMAND_INTELLIGENCE_FUSION.md.
-- Código: AiReport.prompt reforzado para investigar flujos por zona/franja, usar fuentes primarias, distinguir programado/observado/estimado y no convertir aforo o “agotado” en demanda garantizada.
-- Frescura: DemandSignal guarda opcionalmente sourceUpdatedAt y validUntil; el Radar descarta señales vencidas/desactualizadas y evita puntuar franjas futuras posteriores a su vencimiento. Los informes IA vencen a las 6 h también en el cálculo, no solo en la etiqueta visual.
-- UI: fichas de evento separan hora de consulta, actualización declarada por la fuente y vencimiento.
-- Pruebas nuevas/actualizadas: contrato del prompt, metadatos de fuente, señal vencida, señal desactualizada, vencimiento dentro del horizonte y caducidad de informe IA. Estado de CI pendiente hasta ejecutar la nueva rama.
-- Límites: no existe acceso API público confirmado al heatmap privado de Uber Driver. El camino seguro propuesto es observación manual/opt-in del conductor con timestamp y caducidad corta; no scraping, no automatización de Uber, no capturas enviadas por defecto.
-- Fuentes oficiales y licencias: ver docs/BRIEFING_SOURCE_RESEARCH.md y docs/briefing-research/. No activar nuevas fuentes comerciales sin validar licencia, costo, cobertura y límites.
-- Bloqueo de seguridad preexistente: la PR #17 reconoce una migración pendiente para cerrar tablas privadas; no habilitar expansión multiusuario ni sincronización sensible hasta revisar ese riesgo.
+- [`PRODUCT_VISION.md`](PRODUCT_VISION.md): visión previa.
+- [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md): límites por función; contiene estados históricos que deben contextualizarse con el blueprint.
+- [`DEMAND_INTELLIGENCE_FUSION.md`](DEMAND_INTELLIGENCE_FUSION.md) y [`BRIEFING_SOURCE_RESEARCH.md`](BRIEFING_SOURCE_RESEARCH.md): diseño e investigación de señales.
+- [`FLEET_AND_REALTIME_STRATEGY.md`](FLEET_AND_REALTIME_STRATEGY.md): propuesta de producto para flotas.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Documentación · Blueprint maestro (2026-12-12)
+- Añadido `docs/PRODUCT_BLUEPRINT_MASTER.md` como fuente de verdad de visión, inventario verificable y límites de evidencia; actualizado el handoff y los enlaces de continuidad.
+- **Solo documentación:** no hubo cambios de app, APK, backend ni ejecución de CI.
+
 ## En desarrollo · Radar visual (2026-12-01)
 
 - El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.

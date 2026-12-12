@@ -2,6 +2,8 @@
 
 **Estado:** propuesta de producto; la mayor parte de lo descrito es dirección futura, no capacidad ya entregada. El sitio y el backend productivo permanecen intactos.
 
+> **Fuente de verdad del producto e inventario verificable:** [`PRODUCT_BLUEPRINT_MASTER.md`](PRODUCT_BLUEPRINT_MASTER.md), corte 2026-12-12. Este documento conserva la visión y las propuestas históricas; sus estados de implementación y pruebas pueden estar desactualizados.
+
 ## La idea central
 
 DriverAI no debería ser solo un lector de ofertas. Debe ayudar al conductor a responder durante todo el turno: **¿dónde y cuándo conviene trabajar hoy?, ¿me conviene esta oferta dadas mis metas?, ¿cómo va mi resultado real?, y qué debo preparar para el próximo turno?**

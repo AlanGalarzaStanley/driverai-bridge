@@ -1,5 +1,7 @@
 # Limitaciones conocidas y funciones no verificadas
 
+> **Inventario vigente:** consultar [`PRODUCT_BLUEPRINT_MASTER.md`](PRODUCT_BLUEPRINT_MASTER.md), corte 2026-12-12. La tabla y las notas de este archivo son antecedentes por función; pueden reflejar ramas, APK y CI anteriores.
+
 ## Clasificación
 | Función | Implementada | Probada en dispositivo | Viable distribución privada | Depende de revisión Google Play |
 |---|---|---|---|---|
