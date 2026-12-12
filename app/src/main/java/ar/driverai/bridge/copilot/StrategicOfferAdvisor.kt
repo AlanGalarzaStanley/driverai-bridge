@@ -61,6 +61,7 @@ object StrategicOfferAdvisor {
             confidence != null && confidence >= confidenceThreshold
         val verifiedSignal = input.destinationSignalFresh == true || input.relevantEventWindowVerified
         val status = when {
+            pickup == null || limit == null -> StrategicOfferStatus.INSUFFICIENT_EVIDENCE
             !over -> StrategicOfferStatus.NO_EXCEPTION_NEEDED
             positioningSupported && verifiedSignal -> StrategicOfferStatus.STRATEGIC_EXCEPTION_TO_CONSIDER
             !positioningSupported -> StrategicOfferStatus.INSUFFICIENT_EVIDENCE
@@ -75,7 +76,8 @@ object StrategicOfferAdvisor {
             StrategicOfferStatus.STRATEGIC_EXCEPTION_TO_CONSIDER ->
                 "La recogida supera tu límite de ${limit} min, pero ${destination?.zoneName} tiene ventaja relativa de +${advantage} puntos y hay una señal estratégica vigente. Consideralo como reposicionamiento, no como garantía."
             StrategicOfferStatus.INSUFFICIENT_EVIDENCE ->
-                "La recogida supera tu límite de ${limit} min. No hay evidencia suficiente para justificar una excepción estratégica; el veredicto económico se mantiene separado."
+                if (pickup == null || limit == null) "Falta el tiempo de recogida o tu límite personal; no puedo evaluar una excepción estratégica."
+                else "La recogida supera tu límite de ${limit} min. No hay evidencia suficiente para justificar una excepción estratégica; el veredicto económico se mantiene separado."
         }
         val notes = buildList {
             add("Veredicto económico: ${input.evaluation.verdict.label}. No fue alterado por el Radar.")
