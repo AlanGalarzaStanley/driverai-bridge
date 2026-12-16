@@ -29,14 +29,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
+          problem-matcher: true
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: SDK de Android preinstalado
         run: echo "ANDROID_HOME=$ANDROID_HOME"; ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools | tail -5
@@ -106,13 +107,15 @@ jobs:
           AAPT=$(ls $ANDROID_HOME/build-tools/*/aapt2 | tail -1)
           $AAPT dump badging "$APK" | grep -iE "^package:|uses-permission|sdkVersion|native-code" | tee -a build-info.txt
           sha256sum "$APK" | tee -a build-info.txt
+          APK_SHA256=$(sha256sum "$APK" | awk '{print $1}')
+          echo "APK_SHA256=$APK_SHA256" | tee -a build-info.txt
           APKSIGNER=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
           CERT=$($APKSIGNER verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
           echo "Firma: $SIGNING_KIND" | tee -a build-info.txt
           echo "Certificado SHA-256: $CERT" | tee -a build-info.txt
           cp "$APK" "driverai-debug-${GITHUB_SHA::7}.apk"
           echo "APK_SIZE=$SIZE" >> "$GITHUB_ENV"
-          echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$APK_SHA256" >> "$GITHUB_ENV"
           echo "APK_CERT=$CERT" >> "$GITHUB_ENV"
           echo "APK_VERSION_NAME=$($AAPT dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)" >> "$GITHUB_ENV"
           echo "APK_VERSION_CODE=$($AAPT dump badging "$APK" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" | head -1)" >> "$GITHUB_ENV"
@@ -123,7 +126,7 @@ jobs:
           python3 scripts/ci_summary.py build >> "$GITHUB_STEP_SUMMARY" || echo "No se pudo generar el resumen" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publicar APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: driverai-debug-apk-${{ github.run_number }}
           path: |
@@ -132,7 +135,7 @@ jobs:
           retention-days: 30
 
       - name: Publicar APKs para el emulador
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apks-para-emulador-${{ github.run_number }}
           path: |
@@ -142,7 +145,7 @@ jobs:
 
       - name: Publicar logs y reportes
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: reports-${{ github.run_number }}
           path: |
@@ -158,10 +161,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          problem-matcher: true
+      - uses: gradle/actions/setup-gradle@v6
       - name: Prueba de contrato en vivo
         env:
           LIVE_BACKEND: '1'
@@ -176,7 +182,7 @@ jobs:
         run: |
           echo "### Contrato con backend real" >> "$GITHUB_STEP_SUMMARY"
           if grep -q "BUILD SUCCESSFUL" contract.log 2>/dev/null; then echo "- Resultado: OK" >> "$GITHUB_STEP_SUMMARY"; else echo "- Resultado: FALLÓ o no se ejecutó" >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: contract-${{ github.run_number }}
@@ -188,21 +194,41 @@ jobs:
     timeout-minutes: 45
     needs: build
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Descargar los APKs compilados por el job build (mismo binario que se publica)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: apks-para-emulador-${{ github.run_number }}
           path: app/build/outputs/apk
-      - name: Verificar que es el mismo APK
+      - name: Descargar el manifiesto de identidad del job build
+        uses: actions/download-artifact@v8
+        with:
+          name: driverai-debug-apk-${{ github.run_number }}
+          path: ci-build-info
+      - name: Verificar identidad del APK frente al build
         run: |
-          ls -R app/build/outputs/apk
-          sha256sum app/build/outputs/apk/debug/app-debug.apk | tee emulator-apk-sha256.txt
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          BUILD_INFO=ci-build-info/build-info.txt
+          test -s "$APK"
+          test -s "$BUILD_INFO"
+          EXPECTED=$(sed -n 's/^APK_SHA256=//p' "$BUILD_INFO" | head -1)
+          ACTUAL=$(sha256sum "$APK" | awk '{print $1}')
+          if [[ ! "$EXPECTED" =~ ^[a-fA-F0-9]{64}$ ]]; then
+            echo "::error::No se encontró un SHA-256 válido del APK en build-info.txt"
+            exit 1
+          fi
+          printf 'Build SHA-256: %s\nAPK para emulador SHA-256: %s\n' "$EXPECTED" "$ACTUAL" | tee emulator-apk-sha256.txt
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "::error::El APK descargado para emulador no coincide con el APK del job build"
+            exit 1
+          fi
+          echo "Identidad del APK confirmada: coincide con el artefacto del job build." | tee -a emulator-apk-sha256.txt
       - name: Ejecutar en emulador (API 30, imagen AOSP liviana)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -219,7 +245,7 @@ jobs:
       - name: Resumen de pruebas instrumentadas
         if: always()
         run: python3 scripts/ci_summary.py emulator >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: emulator-${{ github.run_number }}
@@ -238,7 +264,7 @@ jobs:
       contents: write
     steps:
       - name: Descargar APK del job de compilación
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: driverai-debug-apk-${{ github.run_number }}
 
