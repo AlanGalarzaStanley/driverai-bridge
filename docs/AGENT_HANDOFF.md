@@ -1,4 +1,17 @@
-# Handoff — candidata de piloto `release/piloto-2026-12-06` (2026-12-06)
+# Handoff de DriverAI — auditoría Android CI (2026-12-16)
+
+## Estado actual
+
+- **Rama con cambio CI validado:** `feature/android-ci-runtime-validation-2026-12-16`, commit `dc1b780bafbd7e6d858b6db525870d75c97bdd93`, sobre el SHA `8968b51da843ec01e0fe649f8a184473f4e57052` de PR #27. La PR #27 sigue abierta; no se abrió otra PR para evitar disparar el contrato live en `pull_request`.
+- **Cambio aplicado:** `.github/workflows/android.yml` actualiza checkout@v7, setup-java@v6, gradle/actions/setup-gradle@v6, upload-artifact@v7 y download-artifact@v8. `problem-matcher: true` conserva anotaciones Java. El job de build escribe `APK_SHA256` en `build-info.txt`; el job de emulador descarga ese manifiesto y falla si el APK descargado no tiene el mismo SHA-256.
+- **Validación remota:** [run #49915765441](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/49915765441), `workflow_dispatch`, terminó verde para el commit anterior a esta actualización documental. Pasaron unit tests, lint, compilación APK, verificación del artefacto y emulador API 30. El SHA reportado por build y emulador fue `cd63fcb87496496b5e8181dfeb37f18b52ec2c3c405ede4364f4100c268f8709`. Contrato Supabase y Release quedaron omitidos; el APK solo quedó como artefacto temporal de CI.
+- **Corrida de diagnóstico:** [run #49915181969](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/49915181969) se lanzó sobre la base local `187269c`. Falló al compilar el archivo no modificado `AiReport.kt:288`: una función con cuerpo de expresión contiene un `return`. El workflow y las Actions iniciaron correctamente. No corregir ese archivo dentro del cambio CI; el WIP del usuario sigue separado.
+- **Auditoría previa:** el [run #49904976576](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/49904976576) pasó en PR #27. El fallo unitario anterior de PR #26 [run #49522408173](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/49522408173) fue una expectativa incorrecta, corregida en PR #27.
+- **Avisos que siguen:** el nuevo run ya no muestra el aviso de Node 20 ni los avisos `punycode`/`url.parse`, pero `download-artifact@v8` todavía emite una advertencia de Node sobre `Buffer()`. Kotlin también reporta dos deprecaciones Compose en `HomeScreen.kt` y `MainActivity.kt`; no se tocaron porque son cambios de app separados.
+- **Preservación:** las 24 rutas WIP continúan sin cambios en `manus/driverai-latam-demand-copilot-2026-12-09`. `main` y producción permanecen intactas. No hubo escrituras contra el backend productivo ni publicación de Release.
+- **Chequeos locales:** `actionlint`, `bash -n`, `git diff --check` y prueba sintética positiva/negativa del comparador SHA pasaron. El sandbox no tiene Android SDK; la validación Android se hizo en GitHub Actions.
+
+## Handoff histórico de la candidata de piloto (2026-12-06)
 
 - **Rama:** `release/piloto-2026-12-06`, desde `feature/v2-necesaria` `88301a1`. **PR #17** (borrador) contra `feature/v2-necesaria`. `main` no se tocó; no hubo force push.
 - **Integra:** `fix/radar-final-polish` `cc7176b` (= PR #15/#16). PR #14 queda cubierta (su aviso de eventos sin ubicación se reimplementó). `fix/lectura-cobro-firma` no se integró (código superado; solo se rescataron los nombres de secretos de firma).
