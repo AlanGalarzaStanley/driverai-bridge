@@ -150,9 +150,9 @@ fun ShiftPerformanceStrip(shiftStart: Long?, stats: ShiftStats, confirmedTodayAr
         )
         val gph = stats.grossPerHour
         StripCell(
-            "\$/H OFERTAS",
+            "\$/H",
             gph?.let(Fmt::ars) ?: "—",
-            minGrossPerHour?.let { "ref. ${Fmt.ars(it)}" } ?: "estimado",
+            minGrossPerHour?.let { "ref. ${Fmt.ars(it)}" } ?: "ofertas",
             Modifier.weight(1f),
             color = when {
                 gph == null || minGrossPerHour == null -> MaterialTheme.colorScheme.onSurface
@@ -161,9 +161,9 @@ fun ShiftPerformanceStrip(shiftStart: Long?, stats: ShiftStats, confirmedTodayAr
             },
         )
         StripCell(
-            "COBRADO HOY",
+            "COBRADO",
             Fmt.ars(confirmedTodayArs),
-            dailyTargetArs?.let { "meta ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "anotado",
+            dailyTargetArs?.let { "meta ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "hoy",
             Modifier.weight(1f),
             color = Green,
         )

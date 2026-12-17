@@ -70,3 +70,10 @@
 
 - (2026-12-17) Billetera: los resúmenes importados reemplazan cobros individuales de la misma plataforma en su período, pero los ingresos manuales sin plataforma no se concilian automáticamente; la app solo avisa. No hay filtro por plataforma ni por turno todavía.
 - (2026-12-17) Radar: eventos de recintos fuera del catálogo sin zona quedan en cuarentena visible y no suman a ninguna zona. La app no tiene adaptador propio de agendas de recintos/federaciones; depende del informe externo para descubrirlos.
+
+## Copiloto de turno (2026-12-17)
+
+- El traslado entre zonas se estima con la distancia entre centros de zona × 1,35 y velocidades medias supuestas (18 km/h hora pico laboral, 24 km/h resto, 32 km/h noche). No es tránsito en vivo ni navegación.
+- La ventaja "+N % de oportunidad" compara índices relativos ponderados por minutos productivos; no es ganancia en pesos ni cantidad de viajes. Umbrales (90 min de horizonte, +15 % neto, +8 puntos, confianza ≥ 0,45) son heurísticos y no están calibrados con datos reales de calle.
+- El costo del traslado solo entra si están configurados costo por km/combustible y $/h mínimo; sin eso se descuenta solo el tiempo vacío.
+- La zona actual la elige el conductor; no se usa GPS.

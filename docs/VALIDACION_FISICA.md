@@ -56,3 +56,10 @@ Actualizar la tabla de estado por capacidad en `docs/AGENT_HANDOFF.md` solo con 
 3. Importar una captura (anonimizada) de un resumen semanal: revisar importe y fechas; si ya había cobros de esa plataforma en la semana, debe verse el aviso de conciliación y el acumulado semanal no debe duplicarlos.
 4. Repetir la importación con otra captura del mismo resumen: debe avisar que ya estaba importado.
 Registrar resultado real por paso (OK / falla / no probado); no completar con supuestos.
+
+## Copiloto de turno — pasos nuevos (2026-12-17)
+
+1. Abrir la pestaña **Turno**, elegir la zona real en "Estoy en" y anotar la acción mostrada (QUEDATE / MOVETE / PREPARATE / sin señal fuerte) con hora.
+2. Si dice MOVETE o PREPARATE, anotar destino, minutos estimados y hora de salida sugerida; comparar con el tiempo real del traslado en la app de mapas (sin seguir la sugerencia si no conviene).
+3. Durante 2 h, cada 30 min, anotar si la acción cambió y si el cambio tenía motivo visible.
+4. Criterio: la recomendación nunca afirma viajes ni ganancias; los tiempos estimados quedan dentro de ±50 % del real en al menos 3 de 4 traslados.

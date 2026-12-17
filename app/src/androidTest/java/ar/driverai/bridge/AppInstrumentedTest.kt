@@ -367,6 +367,8 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("shift_zone").performClick()
         compose.onNodeWithTag("shift_zone_palermo").performScrollTo().performClick()
         assertTrue(waitFor(3_000) { DriverAiApp.graph.settings.value.currentZone == "Palermo" })
+        compose.onNodeWithTag("shift_title").performScrollTo()
+        shot("turno-ahora")
         compose.onNodeWithTag("shift_strip").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
         shot("turno-copiloto")

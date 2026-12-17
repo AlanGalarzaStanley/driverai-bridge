@@ -1,5 +1,12 @@
 # Changelog
 
+## En desarrollo · Copiloto de turno (2026-12-17)
+
+- Radar y Plan del día se unifican en la pestaña **Turno**: una sola recomendación en tiempo real (QUEDATE, MOVETE, PREPARATE, o "sin señal fuerte") con hasta tres motivos, confianza y procedencia.
+- La recomendación se decide por eficiencia: compara la oportunidad relativa de los próximos 90 minutos en tu zona contra otras, descontando el viaje vacío y, si configuraste costo por km y $/h mínimo, el costo del traslado. Ante un pico concreto que se viene indica a qué hora salir.
+- Selector de zona actual sin GPS, franja de rendimiento del turno ($/h de ofertas aceptadas contra tu referencia, cobrado hoy contra la meta) y línea "Lo que viene" con eventos con fuente y huecos por patrón.
+- Inicio muestra la misma recomendación en versión compacta. El índice sigue siendo relativo: no es cantidad de viajes ni ganancia asegurada.
+
 ## En desarrollo · PR #31 (2026-12-17)
 
 - La tarjeta flotante muestra veredicto, motivo y dos métricas económicas; la recogida se ve en la vista compacta cuando el conductor fijó un límite. Tras «La acepté» se puede **deshacer** en un toque; el doble toque no duplica ni da error.

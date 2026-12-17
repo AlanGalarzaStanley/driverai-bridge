@@ -1,3 +1,16 @@
+# Handoff — Copiloto de turno: Radar + Plan del día unificados (2026-12-17)
+
+- **Rama:** `perplexity/copiloto-turno-2026-12-17`, desde `b6030bd` (cabeza de la PR #31). `main` no se tocó; sin force push ni Release.
+- **Qué cambió:**
+  1. `copilot/ShiftCopilot.kt` (puro, sin red/GPS): decide QUEDARSE / MOVERSE / PREPARARSE / SIN_REFERENCIA / POCA_EVIDENCIA. Compara oportunidad relativa (índice promedio ponderado) de los próximos 90 min en la zona actual contra cada otra zona, multiplicada por minutos productivos (90 − viaje vacío − costo del traslado convertido a minutos con el $/h mínimo). Mueve solo si gana ≥ 15 % neto, ≥ 8 puntos y confianza ≥ 0,45. Si no, busca un pico concreto que **sube** en las próximas 4 h (traslado ≤ 60 min) y calcula la hora de salida (pico − traslado − 10 min). Sin hechos concretos y con confianza baja no sugiere traslados. Momentos próximos salen de `DayPlanner`.
+  2. Pestaña **Turno** (id interno sigue siendo `radar`, tags conservados): Ahora (acción, motivos, confianza, procedencia, ranking de la franja, selector de zona sin GPS), franja de rendimiento del turno, "Lo que viene" (tag `radar_day_plan`), mapa y detalles.
+  3. Inicio: `NowCard` usa el mismo brief en versión compacta. Se eliminó `PlanDelDiaSection.kt`.
+  4. Tests: `ShiftCopilotTest` (8 casos) y pasos nuevos en `radar_muestraPronosticoYFuentes`.
+- **No validado:** tiempos de traslado y umbrales no calibrados en calle; ver `KNOWN_LIMITATIONS.md` y `VALIDACION_FISICA.md` (sección Copiloto de turno).
+- **Próximo paso:** probar en teléfono real con el protocolo; calibrar velocidades/umbrales con traslados reales; luego integrar a la PR #31 o abrir PR propia.
+
+---
+
 # Handoff — PR #31 «decisiones compactas, radar accionable y billetera verificable» (2026-12-17)
 
 - **Rama:** `feature/product-experience-rebuild-2026-12-17` (PR #31, borrador, base `main`). Trabajo de esta toma hecho en `perplexity/pr31-takeover-2026-12-17` y llevado a la PR por fast-forward. `main` no se tocó; sin force push ni Release.
