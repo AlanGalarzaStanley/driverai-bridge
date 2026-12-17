@@ -141,6 +141,9 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             if (weekSummary.unallocatedStatementCount > 0 || monthSummary.unallocatedStatementCount > 0) {
                 Text("Algún resumen importado cruza el límite de este período. Se excluyó del total para no inventar cómo repartirlo.", style = MaterialTheme.typography.bodySmall, color = Amber)
             }
+            if (weekSummary.supersededByStatementCount > 0 || monthSummary.supersededByStatementCount > 0) {
+                Text("Los cobros individuales cubiertos por un resumen importado de la misma plataforma no se suman de nuevo: cuenta el total del resumen.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
             Text("El balance es dinero confirmado anotado menos gastos registrados; no incluye tarifas estimadas ni equivale a ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         val importedStatements = remember(entries) {
@@ -313,6 +316,31 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         modifier = Modifier.fillMaxWidth().testTag("wallet_import_period_end"),
                     )
                     Text("Ingresá el período que cubre el resumen. No repartimos totales semanales o mensuales entre días que no conocemos.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    val previewStart = runCatching { LocalDate.parse(importPeriodStartText.trim()) }.getOrNull()
+                    val previewEnd = runCatching { LocalDate.parse(importPeriodEndText.trim()) }.getOrNull()
+                    if (previewStart != null && previewEnd != null && !previewEnd.isBefore(previewStart)) {
+                        val overlap = MoneyLedgerRepository.statementOverlap(entries, importPlatform, previewStart, previewEnd)
+                        if (overlap.samePlatformCount > 0) {
+                            Text(
+                                "Conciliación: ya anotaste ${overlap.samePlatformCount} cobro(s) de $importPlatform en ese período (${Fmt.ars(overlap.samePlatformArs)}). En los totales que cubren todo el resumen, el resumen los reemplaza; no se suman dos veces.",
+                                style = MaterialTheme.typography.bodySmall, color = Amber,
+                                modifier = Modifier.testTag("wallet_import_overlap_same"),
+                            )
+                        }
+                        if (overlap.unlabeledCount > 0) {
+                            Text(
+                                "Hay ${overlap.unlabeledCount} ingreso(s) manual(es) sin plataforma en ese período (${Fmt.ars(overlap.unlabeledArs)}). Si ya están dentro de este resumen, borralos para no duplicar.",
+                                style = MaterialTheme.typography.bodySmall, color = Amber,
+                                modifier = Modifier.testTag("wallet_import_overlap_unlabeled"),
+                            )
+                        }
+                        if (overlap.overlappingStatementCount > 0) {
+                            Text(
+                                "Ya importaste un resumen de $importPlatform que se superpone con estas fechas. Revisá que no sea el mismo período.",
+                                style = MaterialTheme.typography.bodySmall, color = Red,
+                            )
+                        }
+                    }
                     Text("Texto reconocido · solo vista previa", style = MaterialTheme.typography.labelMedium)
                     Text(draft.lines.take(18).joinToString("\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     importError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
@@ -354,7 +382,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         )
     }
 
-    editingType?.let { type ->        val categories = if (type == MoneyKind.INCOME) listOf(MoneyCategory.TRIP_INCOME, MoneyCategory.BONUS, MoneyCategory.OTHER_INCOME)
+    editingType?.let { type ->
+        val categories = if (type == MoneyKind.INCOME) listOf(MoneyCategory.TRIP_INCOME, MoneyCategory.BONUS, MoneyCategory.OTHER_INCOME)
             else listOf(MoneyCategory.FUEL, MoneyCategory.TOLL, MoneyCategory.PARKING, MoneyCategory.MAINTENANCE, MoneyCategory.OTHER_EXPENSE)
         AlertDialog(
             onDismissRequest = { editingType = null },

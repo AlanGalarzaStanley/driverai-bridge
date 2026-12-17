@@ -318,6 +318,38 @@ class DataAndCopilotTest {
         assertEquals(20000.0, importedMonth.incomeArs, 0.0)
     }
 
+    @Test fun billetera_resumenImportadoReemplazaCobrosDeLaMismaPlataformaSinDuplicar() = runBlocking {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val monday = LocalDate.of(2026, 11, 16)
+        val sunday = monday.plusDays(6)
+        fun at(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val individual = listOf(
+            MoneyEntry("uber-mon", at(monday), MoneyKind.INCOME, 8000.0, MoneyCategory.TRIP_INCOME, tripHistoryId = "t1", sourceLabel = "Uber"),
+            MoneyEntry("didi-tue", at(monday.plusDays(1)), MoneyKind.INCOME, 5000.0, MoneyCategory.TRIP_INCOME, tripHistoryId = "t2", sourceLabel = "DiDi"),
+            MoneyEntry("manual-wed", at(monday.plusDays(2)), MoneyKind.INCOME, 1000.0, MoneyCategory.OTHER_INCOME),
+        )
+        val overlap = MoneyLedgerRepository.statementOverlap(individual, "uber", monday, sunday, zone)
+        assertEquals(1, overlap.samePlatformCount)
+        assertEquals(8000.0, overlap.samePlatformArs, 0.0)
+        assertEquals(1, overlap.unlabeledCount)
+        assertEquals(0, overlap.overlappingStatementCount)
+
+        val repo = MoneyLedgerRepository(store("ocr-reconcile"))
+        assertTrue(repo.addImported(30000.0, "Uber", "fp-1", at(sunday), monday.toString(), sunday.toString()))
+        // Otra captura del mismo resumen produce otro texto OCR: mismo período, plataforma e importe no se duplica.
+        assertFalse(repo.addImported(30000.0, "Uber", "fp-2", at(sunday), monday.toString(), sunday.toString()))
+        val all = individual + repo.entries.first()
+        val week = MoneyLedgerRepository.summarizeRange(all, monday, sunday.plusDays(1), zone)
+        // El resumen de Uber (30000) reemplaza al cobro individual de Uber (8000); DiDi y el manual se suman.
+        assertEquals(36000.0, week.incomeArs, 0.0)
+        assertEquals(1, week.supersededByStatementCount)
+        // En la vista diaria el resumen semanal no se puede atribuir: el cobro individual sigue contando.
+        val mondayOnly = MoneyLedgerRepository.summarize(all, monday, zone)
+        assertEquals(8000.0, mondayOnly.incomeArs, 0.0)
+        assertEquals(1, mondayOnly.unallocatedStatementCount)
+        assertEquals(1, MoneyLedgerRepository.statementOverlap(all, "Uber", monday, sunday, zone).overlappingStatementCount)
+    }
+
     @Test fun odometro_validaMonotoniaYActualizaUnaLecturaPorDia() = runBlocking {
         val repo = VehicleRecordsRepository(store("vehicle"))
         fun entry(day: LocalDate, start: Double, end: Double) = OdometerEntry(day.toString(), start, end, 1L)

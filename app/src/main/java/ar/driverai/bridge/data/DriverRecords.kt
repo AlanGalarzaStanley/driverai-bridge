@@ -73,6 +73,23 @@ data class MoneyDaySummary(
     val entries: List<MoneyEntry>,
     /** Imported statement totals excluded because their date range crosses a summary boundary. */
     val unallocatedStatementCount: Int = 0,
+    /**
+     * Individual confirmed incomes left out of the total because an imported statement of the same
+     * platform already covers their day (the statement is the platform's own total; adding both would double count).
+     */
+    val supersededByStatementCount: Int = 0,
+)
+
+/** What an import would overlap with, so the driver can review it before saving. */
+data class StatementOverlap(
+    /** Confirmed incomes of the same platform inside the period: the statement replaces them in totals. */
+    val samePlatformCount: Int,
+    val samePlatformArs: Double,
+    /** Confirmed incomes without platform inside the period: cannot be reconciled automatically. */
+    val unlabeledCount: Int,
+    val unlabeledArs: Double,
+    /** Another imported statement of the same platform whose period overlaps this one. */
+    val overlappingStatementCount: Int,
 )
 
 class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
@@ -116,6 +133,14 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
         store.edit { prefs ->
             val current = decode(prefs[key])
             if (current.any { it.sourceFingerprint == fingerprint }) return@edit
+            // A second screenshot of the same statement produces different OCR text; the same
+            // platform, period and amount is treated as the same statement too.
+            val sameStatement = current.any {
+                it.sourceFingerprint != null && it.sourceLabel.equals(sourceLabel, ignoreCase = true) &&
+                    it.periodStartDate == parsedStart?.toString() && it.periodEndDate == parsedEnd?.toString() &&
+                    abs(it.amountArs - amountArs) < 0.005
+            }
+            if (sameStatement) return@edit
             val entry = MoneyEntry(
                 id = UUID.randomUUID().toString(),
                 at = at,
@@ -171,6 +196,9 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
         ): MoneyDaySummary {
             require(endExclusive.isAfter(startInclusive)) { "El período debe contener al menos un día." }
             var unallocated = 0
+            var superseded = 0
+            val coveringStatements = entries.mapNotNull { statementPeriod(it)?.let { period -> it to period } }
+                .filter { (_, period) -> !period.first.isBefore(startInclusive) && period.second.isBefore(endExclusive) }
             val selected = entries.filter { entry ->
                 val rawStart = entry.periodStartDate
                 val rawEnd = entry.periodEndDate
@@ -188,14 +216,51 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
                     }
                 } else {
                     val day = localDay(entry.at, zone)
-                    !day.isBefore(startInclusive) && day.isBefore(endExclusive)
+                    val inRange = !day.isBefore(startInclusive) && day.isBefore(endExclusive)
+                    val coveredByStatement = inRange && entry.kind == MoneyKind.INCOME && entry.sourceLabel != null &&
+                        coveringStatements.any { (statement, period) ->
+                            statement.sourceLabel.equals(entry.sourceLabel, ignoreCase = true) &&
+                                !day.isBefore(period.first) && !day.isAfter(period.second)
+                        }
+                    if (coveredByStatement) superseded++
+                    inRange && !coveredByStatement
                 }
             }.sortedByDescending { it.at }
             val income = selected.filter { it.kind == MoneyKind.INCOME }
                 .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
             val expenses = selected.filter { it.kind == MoneyKind.EXPENSE }
                 .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
-            return MoneyDaySummary(income, expenses, income - expenses, selected, unallocated)
+            return MoneyDaySummary(income, expenses, income - expenses, selected, unallocated, superseded)
+        }
+
+        /** Valid inclusive period of an imported statement, or null for regular movements. */
+        fun statementPeriod(entry: MoneyEntry): Pair<LocalDate, LocalDate>? {
+            if (entry.sourceFingerprint == null || entry.kind != MoneyKind.INCOME) return null
+            val start = entry.periodStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+            val end = entry.periodEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+            return if (end.isBefore(start)) null else start to end
+        }
+
+        /** Describe what an import for [sourceLabel] over [start]..[end] (inclusive) overlaps with. */
+        fun statementOverlap(
+            entries: List<MoneyEntry>,
+            sourceLabel: String,
+            start: LocalDate,
+            end: LocalDate,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): StatementOverlap {
+            val inPeriod = entries.filter { entry ->
+                entry.kind == MoneyKind.INCOME && entry.sourceFingerprint == null &&
+                    localDay(entry.at, zone).let { !it.isBefore(start) && !it.isAfter(end) }
+            }
+            val same = inPeriod.filter { it.sourceLabel.equals(sourceLabel, ignoreCase = true) }
+            val unlabeled = inPeriod.filter { it.sourceLabel == null }
+            val statements = entries.count { entry ->
+                entry.sourceLabel.equals(sourceLabel, ignoreCase = true) &&
+                    statementPeriod(entry)?.let { (s, e) -> !e.isBefore(start) && !s.isAfter(end) } == true
+            }
+            fun sum(list: List<MoneyEntry>) = list.sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
+            return StatementOverlap(same.size, sum(same), unlabeled.size, sum(unlabeled), statements)
         }
 
         fun localDay(at: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
