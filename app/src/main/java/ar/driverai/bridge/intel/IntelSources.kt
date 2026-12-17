@@ -91,6 +91,7 @@ class SportsFixturesClient(
             fetchedAt = clock(),
             venueId = venue.id,
             capacity = venue.capacity,
+            factType = SignalFactType.PROGRAMADO,
         )
     }
 
@@ -158,6 +159,7 @@ object WeatherSignal {
             sourceName = "Open-Meteo (CC BY 4.0)",
             sourceUrl = "https://open-meteo.com/",
             fetchedAt = fetchedAt,
+            factType = SignalFactType.PRONOSTICO,
         )
     }
 }

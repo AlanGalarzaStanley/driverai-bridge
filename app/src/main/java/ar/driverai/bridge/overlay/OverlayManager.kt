@@ -31,6 +31,7 @@ import ar.driverai.bridge.data.JournalResult
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.ReasonKind
 import ar.driverai.bridge.engine.Verdict
+import ar.driverai.bridge.intel.Symbols
 import ar.driverai.bridge.ui.MainActivity
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -131,7 +132,7 @@ class OverlayManager(private val app: Context) {
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para registrar la aceptación y verla en Billetera."
         val body = listOfNotNull(primaryReason, destinationLine, historyDisabledNote)
-        val title = "${e.verdict.label} · ${m.fare?.let { Fmt.ars(it) } ?: "tarifa —"}"
+        val title = "${Symbols.verdictText(e.verdict.name, e.verdict.label)} · ${m.fare?.let { Fmt.ars(it) } ?: "tarifa —"}"
         render(title, color, body, actionHistoryId, compact, metricTiles, details, primaryReason)
     }
 

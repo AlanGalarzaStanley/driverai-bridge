@@ -39,9 +39,22 @@ import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.intel.AiReport
 import ar.driverai.bridge.intel.Cities
+import ar.driverai.bridge.intel.DemandSignal
+import ar.driverai.bridge.intel.PredictiveParseOutcome
+import ar.driverai.bridge.intel.PredictiveReportJson
+import ar.driverai.bridge.intel.PredictiveReportMapper
+import ar.driverai.bridge.intel.PredictiveReportPrompt
+import ar.driverai.bridge.intel.PredictiveReportValidator
+import ar.driverai.bridge.intel.ValidationResult
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private data class PredictiveImportPreview(
+    val parsed: PredictiveParseOutcome,
+    val validation: ValidationResult?,
+    val signals: List<DemandSignal>,
+)
 
 /**
  * Pantalla "Actualizar con IA". El conductor elige su IA (ChatGPT, Gemini, Perplexity, Copilot…),
@@ -56,10 +69,14 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
     val cache by g.radar.cache.collectAsState()
     val city = Cities.byId(settings.cityId)
     val now = remember { System.currentTimeMillis() }
-    val prompt = remember(city.id, now) { AiReport.prompt(city, now) }
+    var predictiveMode by remember { mutableStateOf(false) }
+    val prompt = remember(city.id, now, predictiveMode) {
+        if (predictiveMode) PredictiveReportPrompt.prompt(city, now) else AiReport.prompt(city, now)
+    }
     val googleQuery = remember(city.id, now) { AiReport.googleQuery(city, now) }
     var answer by remember { mutableStateOf("") }
     var preview by remember { mutableStateOf<AiReport.Result?>(null) }
+    var predictivePreview by remember { mutableStateOf<PredictiveImportPreview?>(null) }
     var copied by remember { mutableStateOf(false) }
     var showPrompt by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -85,10 +102,35 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         }
     }
 
+    fun previewAnswer(raw: String) {
+        val checkedAt = System.currentTimeMillis()
+        if (raw.contains("\"schema_version\"")) {
+            val parsed = PredictiveReportJson.parse(raw)
+            val validation = parsed.report?.let { report ->
+                PredictiveReportValidator.validate(
+                    report,
+                    checkedAt,
+                    city.zones.map { zone -> zone.id }.toSet(),
+                )
+            }
+            val signals = if (validation?.usable == true) {
+                PredictiveReportMapper.toDemandSignals(validation, city, checkedAt)
+            } else {
+                emptyList()
+            }
+            predictivePreview = PredictiveImportPreview(parsed, validation, signals)
+            preview = null
+        } else {
+            preview = AiReport.parse(raw, city, checkedAt)
+            predictivePreview = null
+        }
+    }
+
     LaunchedEffect(sharedText) {
         if (!sharedText.isNullOrBlank()) {
-            answer = sharedText.take(AiReport.MAX_INPUT_CHARS)
-            preview = AiReport.parse(answer, city, System.currentTimeMillis())
+            val incoming = sharedText.take(AiReport.MAX_INPUT_CHARS)
+            answer = incoming
+            previewAnswer(incoming)
             guideStep = 3
             onSharedConsumed()
         }
@@ -162,6 +204,22 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 ) { Text("Enviar a mi IA") }
             }
             OutlinedButton(
+                onClick = {
+                    predictiveMode = !predictiveMode
+                    copied = false
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("ai_prompt_mode"),
+            ) {
+                Text(if (predictiveMode) "Volver al pedido clásico" else "Usar pedido predictivo estructurado")
+            }
+            SectionCaption(
+                if (predictiveMode) {
+                    "El pedido nuevo devuelve un informe JSON con zonas, vigencia y fuentes. Las señales de IA siguen siendo estimaciones sin verificación independiente."
+                } else {
+                    "Modo clásico: compatible con el formato anterior. Podés cambiar al informe predictivo estructurado cuando quieras."
+                },
+            )
+            OutlinedButton(
                 onClick = { openGoogleSearch(googleQuery) },
                 modifier = Modifier.fillMaxWidth().height(50.dp).padding(top = 8.dp).testTag("ai_google"),
             ) { Text("Abrir Google con búsqueda lista") }
@@ -173,7 +231,12 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
         Section("2 · Pegá la respuesta") {
             OutlinedTextField(
                 value = answer,
-                onValueChange = { answer = it.take(AiReport.MAX_INPUT_CHARS); preview = null; if (it.isNotBlank()) guideStep = 3 },
+                onValueChange = {
+                    answer = it.take(AiReport.MAX_INPUT_CHARS)
+                    preview = null
+                    predictivePreview = null
+                    if (it.isNotBlank()) guideStep = 3
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp).testTag("ai_answer"),
                 label = { Text("Respuesta de la IA") },
                 minLines = 4,
@@ -184,14 +247,18 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     onClick = {
                         val clip = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                         val txt = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                        if (txt.isNotBlank() && txt != prompt) { answer = txt.take(AiReport.MAX_INPUT_CHARS); preview = AiReport.parse(answer, city, System.currentTimeMillis()); guideStep = 3 }
-                        else message = "El portapapeles no tiene la respuesta. Copiala en tu IA y volvé a tocar."
+                        if (txt.isNotBlank() && txt != prompt) {
+                            val incoming = txt.take(AiReport.MAX_INPUT_CHARS)
+                            answer = incoming
+                            previewAnswer(incoming)
+                            guideStep = 3
+                        } else message = "El portapapeles no tiene la respuesta. Copiala en tu IA y volvé a tocar."
                     },
                     modifier = Modifier.weight(1f).testTag("ai_paste"),
                 ) { Text("Pegar") }
                 Button(
                     enabled = answer.isNotBlank(),
-                    onClick = { preview = AiReport.parse(answer, city, System.currentTimeMillis()); message = null; guideStep = 3 },
+                    onClick = { previewAnswer(answer); message = null; guideStep = 3 },
                     modifier = Modifier.weight(1f).testTag("ai_check"),
                 ) { Text("Revisar") }
             }
@@ -230,6 +297,75 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("ai_import"),
                 ) { Text("Cargar ${r.signals.size} al radar") }
+            }
+        }
+
+        predictivePreview?.let { p ->
+            Section("3 · Revisá el informe predictivo", Modifier.fillMaxWidth().testTag("ai_predictive_preview")) {
+                val report = p.parsed.report
+                if (report == null) {
+                    Text(p.parsed.error ?: "No se pudo leer el informe JSON.", color = Amber, modifier = Modifier.testTag("ai_predictive_error"))
+                    p.parsed.warnings.take(6).forEach { SectionCaption(it) }
+                    return@Section
+                }
+
+                report.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                SectionCaption("Informe predictivo · versión ${report.schemaVersion} · generado ${hm.format(Date(report.generatedAt))}")
+                p.parsed.warnings.take(6).forEach { SectionCaption("Aviso: $it") }
+
+                val validation = p.validation
+                if (validation == null || !validation.usable) {
+                    validation?.warnings?.forEach { Text(it, color = Amber, style = MaterialTheme.typography.bodySmall) }
+                    Text("Este informe no es utilizable con la versión actual; no se cargaron señales.", color = Amber)
+                    return@Section
+                }
+
+                SectionCaption("Señales aptas para importar: ${p.signals.size} · señales leídas: ${report.signals.size}. La IA no se considera fuente verificada por sí misma.")
+                validation.signals.take(12).forEach { validated ->
+                    val s = validated.signal
+                    val zoneName = s.zoneIds.firstOrNull()?.let { city.zone(it)?.name } ?: "AMBA / ubicación general"
+                    val mappedSignal = p.signals.firstOrNull { it.id == s.id }
+                    val importConfidence = mappedSignal?.confidence ?: minOf(validated.confidence, 0.40)
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text("${hm.format(Date(s.startAt))} · ${s.title}", fontWeight = FontWeight.SemiBold)
+                        SectionCaption("${s.kind.label} · $zoneName · IA no verificada (etiqueta declarada: ${s.evidence.label}) · confianza de importación ${confidenceLabel(importConfidence)}${if (s.sources.none { !it.url.isNullOrBlank() }) " · sin enlace HTTPS válido" else ""}")
+                    }
+                }
+                if (validation.quarantined.isNotEmpty()) {
+                    Text("En cuarentena (${validation.quarantined.size})", style = MaterialTheme.typography.labelLarge, color = Amber)
+                    validation.quarantined.take(8).forEach { SectionCaption("• ${it.id}: ${it.reason}") }
+                }
+                if (validation.warnings.isNotEmpty()) {
+                    Text("Advertencias", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    validation.warnings.take(8).forEach { SectionCaption("• $it") }
+                }
+                if (validation.noDataZones.isNotEmpty()) {
+                    Text("Zonas sin datos suficientes", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    SectionCaption(validation.noDataZones.take(20).joinToString(", ") { id -> city.zone(id)?.name ?: id })
+                    SectionCaption("Sin datos no significa demanda baja.")
+                }
+                if (validation.forecasts.isNotEmpty()) {
+                    Text("Pronóstico del informe IA (referencia, no medición)", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                    validation.forecasts.take(8).forEach { forecast ->
+                        val f = forecast.forecast
+                        val zoneName = city.zone(f.zoneId)?.name ?: f.zoneId
+                        val level = forecast.level?.label ?: "Sin nivel"
+                        val index = forecast.index?.let { " · índice relativo $it/100" } ?: ""
+                        SectionCaption("$zoneName · $level$index · ${hm.format(Date(f.windowStart))}–${hm.format(Date(f.windowEnd))} · confianza ${confidenceLabel(forecast.confidence)}")
+                    }
+                }
+                SectionCaption("El índice de la IA no son pedidos ni ingresos. El Radar seguirá calculando su propio índice con las señales importadas; las zonas sin datos no se pintan como demanda baja.")
+                Button(
+                    enabled = p.signals.isNotEmpty(),
+                    onClick = {
+                        g.radar.importAiSignals(p.signals, report.summary)
+                        message = if (p.signals.size == 1) "Listo: 1 señal predictiva cargada al Radar." else "Listo: ${p.signals.size} señales predictivas cargadas al Radar."
+                        guideStep = 4
+                        predictivePreview = null
+                        answer = ""
+                    },
+                    modifier = Modifier.fillMaxWidth().height(52.dp).testTag("ai_predictive_import"),
+                ) { Text("Cargar ${p.signals.size} señales al Radar") }
             }
         }
 

@@ -26,6 +26,18 @@ enum class SignalOrigin(val label: String) {
     IA_EXTERNA("Informe IA (verificar)"),
 }
 
+/** Clasificación declarada por la fuente; una señal importada por IA sigue siendo no verificada por DriverAI. */
+@Serializable
+enum class SignalFactType(val label: String) {
+    OBSERVADO("Observado por el conductor"),
+    CONFIRMADO("Confirmado por fuente"),
+    PROGRAMADO("Programado"),
+    ESTIMADO("Estimado"),
+    PRONOSTICO("Pronóstico"),
+    HISTORICO("Histórico"),
+    NO_VERIFICADO("No verificado"),
+}
+
 /**
  * Señal con fuente, vigencia y confianza. Nunca se presenta como demanda medida:
  * es un indicio que el radar convierte en puntos explicables.
@@ -58,6 +70,15 @@ data class DemandSignal(
     val sourceUpdatedAt: Long? = null,
     /** Vencimiento conservador de la señal. Si ya pasó, no debe influir en el Radar. */
     val validUntil: Long? = null,
+    /** Tipo de evidencia declarado; origin sigue determinando si DriverAI lo verificó. */
+    val factType: SignalFactType = SignalFactType.NO_VERIFICADO,
+    val reportedAttendance: Int? = null,
+    val expectedAttendance: Int? = null,
+    /** Aforo publicado por la fuente, separado de la capacidad del catálogo local. */
+    val reportedCapacity: Int? = null,
+    val ticketStatus: String? = null,
+    val affectedModes: List<String> = emptyList(),
+    val impactNote: String? = null,
 ) {
     /**
      * Prioridad operativa relativa (no probabilidad de conseguir viaje).
@@ -93,7 +114,17 @@ data class DemandSignal(
         get() = id.isNotBlank() && title.isNotBlank() && startAt > 0 &&
             intensity.isFinite() && intensity in 0.0..1.0 &&
             confidence.isFinite() && confidence in 0.0..1.0 &&
-            (endAt == null || endAt >= startAt)
+            (endAt == null || endAt >= startAt) &&
+            (sourceUpdatedAt == null || sourceUpdatedAt <= fetchedAt + 5 * 60_000L) &&
+            (validUntil == null || validUntil >= fetchedAt) &&
+            (reportedAttendance == null || reportedAttendance in 0..1_000_000) &&
+            (expectedAttendance == null || expectedAttendance in 0..1_000_000) &&
+            (reportedCapacity == null || reportedCapacity in 0..1_000_000) &&
+            (sourceUpdatedAt == null || sourceUpdatedAt <= fetchedAt + 5 * 60_000L) &&
+            (validUntil == null || validUntil >= fetchedAt) &&
+            (reportedAttendance == null || reportedAttendance in 0..1_000_000) &&
+            (expectedAttendance == null || expectedAttendance in 0..1_000_000) &&
+            (reportedCapacity == null || reportedCapacity in 0..1_000_000)
 }
 
 /** Aporte de una señal concreta al índice de una zona/franja. */

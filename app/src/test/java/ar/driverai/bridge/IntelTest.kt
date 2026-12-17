@@ -133,9 +133,12 @@ class IntelTest {
         val raw = """{"driverai":1,"ciudad":"amba","senales":[{"tipo":"vuelos","titulo":"AEP · pico de vuelos","lugar":"Aeroparque","zona":"aeroparque","inicio":"2026-11-25T22:00:00-03:00","fin":null,"actualizado_fuente":"2026-11-25T11:00:00-03:00","valido_hasta":"2026-11-25T23:00:00-03:00","estado_evidencia":"programado_oficial","aforo_reportado":18000,"asistencia_confirmada":null,"entradas_agotadas":false,"intensidad":"alta","confianza":"alta","detalle_volumen":"AEP: 18 llegadas y 14 partidas entre 22:00-00:00","fuente":"Agenda publicada","url":"https://example.org/flights"}]}"""
         val imported = AiReport.parse(raw, city, now)
         assertEquals(1, imported.signals.size)
-        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00 · Estado declarado por IA (no verificado): programado_oficial · Aforo reportado: 18000 · Agotado declarado: false", imported.signals.single().volumeDetails)
+        assertEquals("AEP: 18 llegadas y 14 partidas entre 22:00-00:00", imported.signals.single().volumeDetails)
         assertEquals(at(2026, 11, 25, 11), imported.signals.single().sourceUpdatedAt)
         assertEquals(at(2026, 11, 25, 23), imported.signals.single().validUntil)
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.PROGRAMADO, imported.signals.single().factType)
+        assertEquals(18000, imported.signals.single().reportedCapacity)
+        assertEquals("no_agotadas_confirmadas", imported.signals.single().ticketStatus)
     }
 
     @Test fun observacionManualDeHeatmapEsLocalYCaducaRapido() {
@@ -143,6 +146,7 @@ class IntelTest {
         val observation = IntelRepository.platformHeatmapObservation("palermo", "Palermo", "Surge", now)!!
         assertEquals(SignalOrigin.CONDUCTOR, observation.origin)
         assertEquals("Uber Driver · observación manual", observation.sourceName)
+        assertEquals(ar.driverai.bridge.intel.SignalFactType.OBSERVADO, observation.factType)
         assertEquals(0.95, observation.intensity, 1e-9)
         assertEquals(now + 15 * 60_000L, observation.validUntil)
         val forecast = DemandRadar.forecast(city, listOf(observation), now, horizonHours = 3)
@@ -161,7 +165,7 @@ class IntelTest {
     @Test fun senalPublicaDesactualizadaNoAportaAlRadar() {
         val now = at(2026, 11, 25, 12)
         val oldStrike = signal(SignalKind.PARO_TRANSPORTE, null, now - 8 * H, now + 2 * H)
-            .copy(fetchedAt = now - 7 * H)
+            .copy(fetchedAt = now, sourceUpdatedAt = now - 7 * H)
         val f = DemandRadar.forecast(city, listOf(oldStrike), now)
         assertTrue(f.signalsUsed.isEmpty())
         assertTrue(f.warnings.any { it.contains("desactualizadas") })
@@ -182,6 +186,28 @@ class IntelTest {
         val fresh = IntelCache(aiSignals = listOf(ai), aiImportedAt = now)
         assertTrue(IntelRepository.allSignals(stale, now = now).isEmpty())
         assertEquals(listOf(ai), IntelRepository.allSignals(fresh, now = now))
+    }
+
+    @Test fun senalesDuplicadasNoInflanElIndice() {
+        val now = at(2026, 11, 25, 12)
+        val official = signal(
+            kind = SignalKind.EVENTO_SHOW,
+            zoneId = "villa_crespo",
+            start = now,
+            end = now + 2 * H,
+            id = "official",
+        ).copy(title = "Show en Movistar Arena", venueId = "movistar_arena", confidence = 0.75)
+        val duplicate = official.copy(
+            id = "duplicate-ai",
+            origin = SignalOrigin.IA_EXTERNA,
+            sourceName = "Informe IA",
+            confidence = 0.55,
+        )
+        val one = DemandRadar.forecast(city, listOf(official), now)
+        val two = DemandRadar.forecast(city, listOf(official, duplicate), now)
+        assertEquals(one.at("villa_crespo", now + 2 * H)!!.index, two.at("villa_crespo", now + 2 * H)!!.index)
+        assertEquals(1, two.signalsUsed.count { it.venueId == "movistar_arena" })
+        assertTrue(two.warnings.any { it.contains("duplicadas") })
     }
 
     @Test fun senalesInvalidasSeDescartan() {
@@ -319,6 +345,8 @@ class IntelTest {
         assertEquals("palermo", o.zoneId)
         assertNotNull(o.index)
         assertTrue(o.shortLine { "22:20" }.startsWith("Destino Palermo"))
+        assertTrue(o.shortLine { "22:20" }.contains("oportunidad estimada"))
+        assertTrue(o.shortLine { "22:20" }.contains("índice relativo"))
     }
 
     // ---------- Plataformas ----------

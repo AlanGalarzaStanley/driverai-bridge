@@ -54,6 +54,7 @@ import ar.driverai.bridge.intel.RadarMapLayout
 import ar.driverai.bridge.intel.RadarMapStatus
 import ar.driverai.bridge.intel.RadarSheetText
 import ar.driverai.bridge.intel.RadarTimeChoices
+import ar.driverai.bridge.intel.SignalOrigin
 import ar.driverai.bridge.intel.ZoneWindow
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -279,12 +280,26 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
         val (from, to) = DemandRadar.impactWindow(s)
         SheetLine("Impacto estimado en pedidos: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
         (s.capacity ?: venue?.capacity)?.takeIf { it > 0 }?.let { cap ->
-            SheetLine("Capacidad del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+            SheetLine("Capacidad de referencia del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        }
+        s.reportedCapacity?.let { cap ->
+            SheetLine("Aforo publicado por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        }
+        if ((s.capacity ?: venue?.capacity ?: 0) > 0 || s.reportedCapacity != null) {
             SheetLine(RadarSheetText.CAPACIDAD_AVISO, muted = true)
         }
+        s.reportedAttendance?.let { SheetLine("Asistencia reportada: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas") }
+        s.expectedAttendance?.let { SheetLine("Asistencia estimada por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas", muted = true) }
+        s.ticketStatus?.let { SheetLine("Entradas: ${it.replace('_', ' ')} (según la fuente)", muted = true) }
+        s.affectedModes.takeIf { it.isNotEmpty() }?.let { SheetLine("Modos afectados: ${it.joinToString(", ")}", muted = true) }
+        s.impactNote?.let { SheetLine("Contexto: $it", muted = true) }
         s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
+        SheetLine("Dato declarado: ${s.factType.label} · ${s.origin.label}", muted = true)
+        if (s.origin == SignalOrigin.IA_EXTERNA) {
+            SheetLine("La fuente citada no fue verificada automáticamente por Driver AI.", muted = true)
+        }
         SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
-        SheetLine("Fuente: ${s.sourceName} · ${s.origin.label}", muted = true)
+        SheetLine("Fuente: ${s.sourceName}", muted = true)
         SheetLine("Consultado por DriverAI: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
         s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
             ?: SheetLine("La fuente no informa cuándo actualizó este dato.", muted = true)
