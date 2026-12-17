@@ -326,7 +326,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     val zoneName = s.zoneIds.firstOrNull()?.let { city.zone(it)?.name } ?: "AMBA / ubicación general"
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text("${hm.format(Date(s.startAt))} · ${s.title}", fontWeight = FontWeight.SemiBold)
-                        SectionCaption("${s.kind.label} · $zoneName · ${s.evidence.label} · ${confidenceLabel(validated.confidence)}${if (s.sourceUrl.isNullOrBlank()) " · sin enlace HTTPS válido" else ""}")
+                        SectionCaption("${s.kind.label} · $zoneName · ${s.evidence.label} · ${confidenceLabel(validated.confidence)}${if (s.sources.none { !it.url.isNullOrBlank() }) " · sin enlace HTTPS válido" else ""}")
                     }
                 }
                 if (validation.quarantined.isNotEmpty()) {
