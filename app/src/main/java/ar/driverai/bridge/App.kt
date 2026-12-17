@@ -9,8 +9,17 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import ar.driverai.bridge.intel.PeakAlerts
+import ar.driverai.bridge.copilot.CopilotLogRepository
+import ar.driverai.bridge.copilot.ShiftAction
+import ar.driverai.bridge.copilot.ShiftBriefSource
 import ar.driverai.bridge.ui.MainActivity
 import kotlinx.coroutines.flow.combine
+import ar.driverai.bridge.copilot.AlertGate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import android.os.Build
 import androidx.datastore.preferences.preferencesDataStore
@@ -94,8 +103,16 @@ class AppGraph(val app: DriverAiApp) {
     )
     val overlay = OverlayManager(app)
     val pipeline = OfferPipeline(this)
+    /** Última dinámica visible en el mapa de la app de viajes (solo números, en memoria, vence en minutos). */
+    val visibleSurge = kotlinx.coroutines.flow.MutableStateFlow<ar.driverai.bridge.copilot.VisibleSurge?>(null)
 
     private val sentPeaks = mutableSetOf<String>()
+    val copilotLog = CopilotLogRepository(app.driverStore)
+    private var lastLoggedKey: String? = null
+    private var lastLoggedAt = 0L
+    /** Último aviso por destino (AlertGate): evita repetir notificación y voz si la recomendación oscila. */
+    private val alertedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var alertsSeeded = false
 
     init {
         // Primero y antes de cualquier escritura: respalda los datos que no se pueden leer para que nada los pise.
@@ -114,7 +131,55 @@ class AppGraph(val app: DriverAiApp) {
                 if (s.voiceEnabled && shift != null) tts.speak(alert.text(now), s.voiceVolume)
             }
         }
+        // Copiloto de turno en segundo plano: registra cada cambio de recomendación y avisa cuando hay que moverse
+        // o salir hacia un pico. Todo se calcula en el teléfono; no se envía nada.
+        scope.launch {
+            // Reloj propio de 1 min: la notificación y la pantalla cruzan los umbrales (seco, hora de salida) a la par.
+            val minuteTicker = kotlinx.coroutines.flow.flow { while (true) { emit(System.currentTimeMillis() / 60_000L); kotlinx.coroutines.delay(60_000L) } }
+            val forecastFlow = combine(radar.dayForecast, radar.forecast) { d, f -> d ?: f }.distinctUntilChanged()
+            combine(forecastFlow, settings, historyRepo.entries, historyRepo.shiftStart, visibleSurge) { fc, s, e, sh, surge ->
+                CopilotInputs(fc, s, e, sh, surge)
+            }.combine(minuteTicker) { inputs, _ -> inputs }
+                .conflate()
+                .map { i ->
+                    val now = System.currentTimeMillis()
+                    val fc = i.forecast ?: return@map null
+                    if (i.shiftStart == null) return@map null
+                    now to ShiftBriefSource.build(fc, i.settings, i.entries, i.shiftStart, now, { ar.driverai.bridge.ui.formatHomeTime(it) }, i.surge)
+                }
+                .flowOn(Dispatchers.Default)
+                .collect { pair ->
+                    if (pair == null) { lastLoggedKey = null; return@collect }
+                    val (now, brief) = pair
+                    val s = settings.value
+                    val m = brief.move
+                    if (m.key != lastLoggedKey || now - lastLoggedAt >= CopilotLogRepository.SAME_KEY_REFRESH_MS) {
+                        lastLoggedKey = m.key; lastLoggedAt = now
+                        try { copilotLog.record(brief, now) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {}
+                    }
+                    if (!alertsSeeded) {
+                        alertsSeeded = true
+                        // Tras reiniciar el proceso, no repetir lo que ya se avisó en los últimos minutos.
+                        runCatching { copilotLog.entries.first() }.getOrNull().orEmpty()
+                            .filter { it.action == ShiftAction.MOVERSE.name && now - it.at < AlertGate.COOLDOWN_MS }
+                            .forEach { e -> alertedAt[e.targetZoneId ?: e.key] = e.at }
+                    }
+                    val alert = AlertGate.alertFor(m, now) ?: return@collect
+                    if (!s.peakAlerts || !AlertGate.shouldAlert(alert, now, alertedAt)) return@collect
+                    alertedAt[AlertGate.slotOf(alert)] = now
+                    notifyCopilot(alert.text)
+                    if (s.voiceEnabled) tts.speak(alert.speak, s.voiceVolume)
+                }
+        }
     }
+
+    private data class CopilotInputs(
+        val forecast: ar.driverai.bridge.intel.RadarForecast?,
+        val settings: DriverSettings,
+        val entries: List<ar.driverai.bridge.data.HistoryEntry>,
+        val shiftStart: Long?,
+        val surge: ar.driverai.bridge.copilot.VisibleSurge?,
+    )
 
     private fun notifyPeak(text: String) {
         val nm = NotificationManagerCompat.from(app)
@@ -129,6 +194,21 @@ class AppGraph(val app: DriverAiApp) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(45 * 60_000L).build()
         runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(31, n) }
+    }
+
+    private fun notifyCopilot(text: String) {
+        val nm = NotificationManagerCompat.from(app)
+        if (!nm.areNotificationsEnabled()) return
+        val open = PendingIntent.getActivity(
+            app, 32,
+            Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "radar").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(app, DriverAiApp.CH_RADAR)
+            .setSmallIcon(R.drawable.ic_stat).setContentTitle("DriverAI · Copiloto").setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open).setAutoCancel(true).setTimeoutAfter(30 * 60_000L).build()
+        runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(32, n) }
     }
 
     private fun notifyDamagedData(count: Int) {

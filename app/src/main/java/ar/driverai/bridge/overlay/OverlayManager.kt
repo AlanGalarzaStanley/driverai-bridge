@@ -28,11 +28,13 @@ import ar.driverai.bridge.capture.DriverAccessibilityService
 import ar.driverai.bridge.capture.EvalRecord
 import ar.driverai.bridge.capture.ScreenCaptureService
 import ar.driverai.bridge.data.JournalResult
+import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.ReasonKind
 import ar.driverai.bridge.engine.Verdict
 import ar.driverai.bridge.intel.Symbols
 import ar.driverai.bridge.ui.MainActivity
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -95,11 +97,28 @@ class OverlayManager(private val app: Context) {
         val rawPickupMin = e.offer.pickupMin.value
         val pickupKm = rawPickupKm ?: m.pickupKm.takeIf { m.pickupAssumed }
         val pickupMin = rawPickupMin ?: m.pickupMin.takeIf { m.pickupAssumed }
+        // Decisión de lectura rápida: solo los dos indicadores principales quedan visibles.
+        // Distancias, recogida, confianza y supuestos permanecen detrás del modo ampliado.
         val metricTiles = listOf(
             MetricTile("BRUTO / HORA", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
             MetricTile("BRUTO / KM", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
-            MetricTile("HASTA PASAJERO", pickupKm?.let { (if (rawPickupKm == null) "≈" else "") + Fmt.num(it) + " km" } ?: "—", if (rawPickupKm == null && pickupKm != null) amber else OverlayMetricColor.forThreshold(rawPickupKm, settings.maxPickupKm, higherIsBetter = false)),
-            MetricTile("TIEMPO DE RECOGIDA", pickupMin?.let { (if (rawPickupMin == null) "≈" else "") + Fmt.num(it, 0) + " min" } ?: "—", if (rawPickupMin == null && pickupMin != null) amber else OverlayMetricColor.forThreshold(rawPickupMin, settings.maxPickupMin, higherIsBetter = false)),
+        ) + listOfNotNull(
+            // La recogida es decisiva solo si el conductor fijó un límite: entonces participa del veredicto
+            // y debe verse sin ampliar. Sin límite queda en el detalle.
+            if (settings.hasPickupLimit) {
+                val value = listOfNotNull(
+                    pickupKm?.let { (if (rawPickupKm == null) "≈" else "") + Fmt.num(it) + " km" },
+                    pickupMin?.let { (if (rawPickupMin == null) "≈" else "") + Fmt.num(it, 0) + " min" },
+                ).joinToString(" · ").ifBlank { "—" }
+                val kmColor = OverlayMetricColor.forThreshold(rawPickupKm, settings.maxPickupKm, higherIsBetter = false)
+                val minColor = OverlayMetricColor.forThreshold(rawPickupMin, settings.maxPickupMin, higherIsBetter = false)
+                val tileColor = when {
+                    kmColor == OverlayMetricColor.RED || minColor == OverlayMetricColor.RED -> OverlayMetricColor.RED
+                    rawPickupKm == null && rawPickupMin == null -> amber
+                    else -> if (settings.maxPickupKm != null) kmColor else minColor
+                }
+                MetricTile("RECOGIDA", value, tileColor)
+            } else null,
         )
         val rating = e.offer.passengerRating
         val ratingLine = when {
@@ -107,10 +126,16 @@ class OverlayManager(private val app: Context) {
             settings.minPassengerRating != null -> "Calificación del pasajero: no detectada"
             else -> null
         }
+        val extraLine = e.offer.includedExtra.value?.takeIf { it > 0.0 }?.let {
+            "Incluye +${Fmt.ars(it)} de dinámica o promoción (ya está dentro de la tarifa)."
+        }
         val primaryReason = when (e.verdict) {
-            Verdict.CONVIENE -> null
+            Verdict.CONVIENE -> e.reasons.firstOrNull { it.kind == ReasonKind.PASA }?.text
+                ?: "Cumple los mínimos económicos configurados."
             Verdict.NO_CONVIENE -> e.reasons.firstOrNull { it.kind == ReasonKind.FALLA }?.text
+                ?: "No cumple uno o más mínimos configurados."
             Verdict.REVISAR -> e.reasons.firstOrNull { it.kind == ReasonKind.AVISO }?.text
+                ?: "Faltan datos fiables para decidir."
         }
         val alternativeLine = e.fareAlternative?.let { alternative ->
             val assumptions = listOfNotNull(
@@ -128,7 +153,11 @@ class OverlayManager(private val app: Context) {
         ).joinToString(" · ").takeIf { it.isNotBlank() }
         val profitLine = m.estimatedProfitBeforeFixed?.let { "Ganancia estimada antes de costos fijos e impuestos: ${Fmt.ars(it)}" }
         val grossNote = if (m.variableCost == null) "Bruto: no descuenta combustible ni desgaste." else null
-        val details = listOfNotNull(totalLine, profitLine, ratingLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
+        val pickupLine = listOfNotNull(
+            pickupKm?.let { "Hasta pasajero: ${if (rawPickupKm == null) "≈" else ""}${Fmt.num(it)} km" },
+            pickupMin?.let { "Recogida: ${if (rawPickupMin == null) "≈" else ""}${Fmt.num(it, 0)} min" },
+        ).joinToString(" · ").takeIf { it.isNotBlank() }
+        val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para registrar la aceptación y verla en Billetera."
         val body = listOfNotNull(primaryReason, destinationLine, historyDisabledNote)
@@ -137,6 +166,11 @@ class OverlayManager(private val app: Context) {
     }
 
     fun showMessage(text: String) = main.post { render("DriverAI", 0xFF62E6A4.toInt(), listOf(text), null, false) }
+
+    /** Confirmación de aceptación con un único toque para deshacerla (vuelve a «observada», sin tocar cobros). */
+    fun showAcceptedWithUndo(historyId: String, text: String) = main.post {
+        render("Aceptada · estimación", 0xFF62E6A4.toInt(), listOf(text), null, false, undoHistoryId = historyId)
+    }
 
     @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
     private fun render(
@@ -148,6 +182,7 @@ class OverlayManager(private val app: Context) {
         metrics: List<MetricTile> = emptyList(),
         details: List<String> = emptyList(),
         emphasizedBody: String? = null,
+        undoHistoryId: String? = null,
     ) {
         main.removeCallbacks(hideRunnable)
         hideCard()
@@ -242,13 +277,16 @@ class OverlayManager(private val app: Context) {
                     DriverAiApp.graph.scope.launch {
                         runCatching { DriverAiApp.graph.historyRepo.markTaken(historyId) }
                             .onSuccess { result ->
-                                val message = when (result) {
-                                    JournalResult.UPDATED -> "Aceptación guardada. La tarifa figura como estimación en Billetera; no es un cobro real."
-                                    JournalResult.NOT_FOUND -> "No se encontró el viaje en el historial; no se guardó la aceptación. Revisá que «Guardar historial» esté activado."
-                                    JournalResult.INVALID_TRANSITION -> "Este viaje ya tiene una decisión registrada. Revisá Registro antes de volver a marcarlo."
-                                    JournalResult.INVALID_AMOUNT -> "No se pudo guardar la aceptación por un dato inválido. Revisá Registro."
+                                val alreadyAccepted = result == JournalResult.INVALID_TRANSITION &&
+                                    DriverAiApp.graph.historyRepo.entries.first().firstOrNull { it.id == historyId }?.tripStatus == TripStatus.ACCEPTED
+                                when {
+                                    result == JournalResult.UPDATED -> showAcceptedWithUndo(historyId, "Aceptación guardada. La tarifa figura como estimación en Billetera; no es un cobro real.")
+                                    // Doble toque: la operación es idempotente, se informa el estado vigente y se ofrece deshacer.
+                                    alreadyAccepted -> showAcceptedWithUndo(historyId, "Ya estaba registrada como aceptada. La tarifa sigue como estimación en Billetera.")
+                                    result == JournalResult.NOT_FOUND -> showMessage("No se encontró el viaje en el historial; no se guardó la aceptación. Revisá que «Guardar historial» esté activado.")
+                                    result == JournalResult.INVALID_TRANSITION -> showMessage("Este viaje ya tiene otra decisión registrada. Revisá Registro antes de volver a marcarlo.")
+                                    else -> showMessage("No se pudo guardar la aceptación por un dato inválido. Revisá Registro.")
                                 }
-                                showMessage(message)
                             }
                             .onFailure {
                                 showMessage("No se pudo guardar la aceptación. El viaje no quedó confirmado; revisá Registro y reintentá.")
@@ -270,6 +308,32 @@ class OverlayManager(private val app: Context) {
                 })
             }
             root.addView(actions)
+        }
+        if (undoHistoryId != null) {
+            root.addView(Button(ctx).apply {
+                text = "Deshacer"
+                isAllCaps = false
+                contentDescription = "Deshacer la aceptación registrada en DriverAI"
+                textSize = 15f
+                minHeight = dp(48); minimumHeight = dp(48)
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0xFFB6C2BB.toInt()) }
+                setOnClickListener {
+                    isEnabled = false
+                    text = "Deshaciendo…"
+                    DriverAiApp.graph.scope.launch {
+                        val result = runCatching { DriverAiApp.graph.historyRepo.markTaken(undoHistoryId, taken = false) }.getOrNull()
+                        showMessage(
+                            when (result) {
+                                JournalResult.UPDATED -> "Aceptación deshecha. El viaje volvió a «observado» y salió de la estimación de Billetera."
+                                JournalResult.INVALID_TRANSITION -> "El viaje ya avanzó (completado, cobrado o cancelado). Corregilo desde Registro."
+                                JournalResult.NOT_FOUND -> "No se encontró el viaje en el historial. Revisá Registro."
+                                else -> "No se pudo deshacer. Revisá Registro."
+                            }
+                        )
+                    }
+                }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(6) })
         }
         val lp = params(type, "card", dp(80))
         attachDrag(root, wm, lp, "card")

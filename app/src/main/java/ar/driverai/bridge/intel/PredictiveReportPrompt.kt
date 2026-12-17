@@ -19,8 +19,8 @@ object PredictiveReportPrompt {
         val end = start.plusHours(12)
         val catalog = city.zones.joinToString("\n") { "- ${it.id}: ${it.name}" }
         return """
-Sos un analista operativo de oportunidades potenciales para un conductor de apps de viajes en AMBA, Argentina.
-Investigá SOLO esta ventana horaria y devolvé datos estructurados que ayuden a decidir dónde podría convenir estar al llegar:
+Sos un analista operativo de oportunidades potenciales para un conductor de apps de viajes en el área configurada por la aplicación.
+Investigá SOLO esta ventana horaria y el área configurada; devolvé datos estructurados que ayuden a decidir dónde podría convenir estar al llegar. La misma metodología debe funcionar en cualquier país, ciudad, idioma local y catálogo de zonas, sin depender de nombres de recintos preprogramados:
 - Desde: ${fmt.format(start)}
 - Hasta: ${fmt.format(end)}
 - Zona horaria: ${city.timeZone}
@@ -29,7 +29,14 @@ Investigá SOLO esta ventana horaria y devolvé datos estructurados que ayuden a
 ZONAS PERMITIDAS (usá estos IDs exactos; no inventes IDs):
 $catalog
 
-INVESTIGÁ fuentes primarias y actuales: calendario oficial de clubes/recintos/organizadores, autoridades de transporte y tránsito, alertas del Servicio Meteorológico Nacional, fuentes de vuelos/cruceros autorizadas. Para cada hecho, comprobá hora, lugar, vigencia y posibles cancelaciones. No hagas scraping de apps autenticadas o mapas internos; si el dato no está disponible, indicalo.
+DESCUBRIMIENTO EXHAUSTIVO (no hagas una búsqueda de lista corta):
+1. Buscá primero qué eventos y factores existen en TODA el área durante la ventana; no te limites a recintos que ya figuren en el catálogo ni a nombres de estadios conocidos.
+2. Cubrí sistemáticamente todos los tipos relevantes: estadios y clubes de fútbol, rugby y otros deportes; hipódromos; campos de polo; arenas, teatros y salas; centros de convenciones y exposiciones; predios feriales; festivales y fiestas populares; universidades y graduaciones; centros comerciales en fechas especiales; hospitales/guardias solo ante señales públicas pertinentes; aeropuertos, terminales, puertos y estaciones; cortes, huelgas, clima y alertas.
+3. Descubrí los recintos desde calendarios oficiales, páginas de organizadores, federaciones, municipios, venta oficial de entradas y medios locales fiables. Para no omitir eventos, hacé búsquedas por categoría y por agenda local, no solo por recinto.
+4. Verificá cada señal con hora, lugar, vigencia, cancelaciones y hora probable de llegada/salida de público cuando exista evidencia. Capacidad no significa asistencia ni demanda.
+5. Si el recinto/evento no existe en el catálogo, NO lo descartes: incluí la señal si está respaldada y asociá zone_ids solo a zonas del catálogo que puedan justificarse geográficamente. Si no podés ubicarla con confianza, usá zone_ids=[] y explicá la limitación en uncertainties/caveats; venue_id puede ser null.
+6. En caveats resumí categorías revisadas y huecos de cobertura reales. No afirmes que hiciste una búsqueda exhaustiva si no pudiste ejecutar esas búsquedas.
+No hagas scraping de apps autenticadas o mapas internos; si el dato no está disponible, indicalo.
 
 REGLAS CRÍTICAS:
 - Devolvé exclusivamente un JSON válido, sin Markdown ni texto fuera del objeto.
@@ -102,7 +109,7 @@ Instrucciones de campos:
 - capacity: aforo/capacidad publicado o null, nunca asistencia.
 - attendance_estimate: asistencia esperada publicada por una fuente confiable o null; si es una inferencia, explicarlo en uncertainties y no presentarlo como dato confirmado.
 - sources: [] si no existe fuente confiable. Para "confirmado_oficialmente" o "fuente_secundaria" incluí al menos una URL HTTPS directa válida y fecha de consulta. De lo contrario, degradá source_type a "inferencia_ia" o "patron_historico".
-- Las zonas deben ser IDs del catálogo. Si no podés ubicar el evento con confianza, no inventes coordenadas ni lo asignes a una zona específica.
+- zone_ids solo puede contener IDs del catálogo. Un evento de un recinto fuera del catálogo sigue siendo relevante: no lo omitas por ese motivo; usá zone_ids=[] si no hay asignación geográfica defendible y explicitá la limitación. Nunca inventes coordenadas ni asignes una zona por mera proximidad nominal.
 - No copies informes anteriores si sus señales vencieron. Priorizá cambios comprobables dentro de la ventana.
 - Usá null y listas vacías cuando no haya datos. No omitas los campos obligatorios.
 

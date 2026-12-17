@@ -111,6 +111,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     report,
                     checkedAt,
                     city.zones.map { zone -> zone.id }.toSet(),
+                    city.venues.map { venue -> venue.id }.toSet(),
                 )
             }
             val signals = if (validation?.usable == true) {
@@ -333,7 +334,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 }
                 if (validation.quarantined.isNotEmpty()) {
                     Text("En cuarentena (${validation.quarantined.size})", style = MaterialTheme.typography.labelLarge, color = Amber)
-                    validation.quarantined.take(8).forEach { SectionCaption("• ${it.id}: ${it.reason}") }
+                    validation.quarantined.take(8).forEach { SectionCaption("• ${it.title ?: it.id}: ${it.reason}") }
                 }
                 if (validation.warnings.isNotEmpty()) {
                     Text("Advertencias", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))

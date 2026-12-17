@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,6 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
+import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.ShiftCalculator
+import ar.driverai.bridge.intel.AiReport
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.CityPack
 import ar.driverai.bridge.intel.CityZone
@@ -74,7 +80,12 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     val city = Cities.byId(settings.cityId)
     var showAdd by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
-    var showPlan by remember { mutableStateOf(false) }
+    val shiftStart by g.historyRepo.shiftStart.collectAsState(initial = null)
+    val history by g.historyRepo.entries.collectAsState(initial = emptyList())
+    val moneyEntries by g.walletRepo.entries.collectAsState(initial = emptyList())
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); clock = System.currentTimeMillis() } }
 
     LaunchedEffect(Unit) { g.radar.refreshIfStale() }
 
@@ -82,42 +93,53 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        ScreenTitle("RADAR", "Dónde y cuándo conviene estar", city.name)
-
+        ScreenTitle("TURNO", "Tu copiloto en tiempo real", city.name)
 
         val f = forecast
         if (f == null) {
             Section("Calculando", Modifier.testTag("radar_loading")) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         } else {
-            RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
-            val now = f.now()
-            val top = now.firstOrNull()
+            val brief = rememberShiftBrief(clock)
+            val stats = remember(history, shiftStart, clock) { ShiftCalculator.compute(history, shiftStart, clock) }
+            val moneyToday = java.time.LocalDate.now().let { today -> remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) } }
+            val aiAt = cache.aiImportedAt
+            val aiFresh = AiReport.isFresh(aiAt, clock)
+
             Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
-                if (top == null) {
-                    SectionCaption("Sin zonas en el catálogo.")
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(top.zoneName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                        StatusPill("${top.level.label} · ${top.index}", levelColor(top.level))
-                    }
-                    top.topReason?.let { SectionCaption(it.label) }
-                    SectionCaption("${confidenceLabel(top.confidence)} · franja ${hhmm.format(Date(top.slotStart))}–${hhmm.format(Date(top.slotEnd))}")
+                ShiftZonePicker(city, brief?.currentZoneName)
+                if (brief != null) ShiftHeroCard(brief)
+                if (brief != null) ShiftFeedbackRow(brief, shiftStart)
+                if (shiftStart == null) {
+                    OutlinedButton(
+                        onClick = { scope.launch { g.historyRepo.startShift(System.currentTimeMillis()) } },
+                        modifier = Modifier.fillMaxWidth().testTag("shift_start"),
+                    ) { Text("Iniciar turno: activar pulso, avisos y bitácora", maxLines = 2) }
+                }
+                if (brief != null && brief.bestNow.isNotEmpty()) {
+                    SectionCaption("Ranking de esta franja · tocá \"¿Por qué?\" para ver el motivo")
+                    brief.bestNow.forEachIndexed { i, w -> ZoneRecommendationCard(i + 1, w) }
                 }
                 f.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.warning) }
-                val aiAt = cache.aiImportedAt
                 SectionCaption(
-                    if (aiAt != null) "Informe IA de las ${hhmm.format(Date(aiAt))} · ${cache.aiSignals.size} señales" else "Sin informe IA de hoy",
+                    "Actualizado ${hhmm.format(Date(f.generatedAt))} · " +
+                        when {
+                            aiFresh -> "informe IA de las ${hhmm.format(Date(aiAt!!))} (${cache.aiSignals.size} señales)"
+                            aiAt != null -> "informe IA vencido"
+                            else -> "sin informe IA de hoy"
+                        } + " · clima y fuentes públicas en Detalles",
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Button(onClick = onOpenAi, modifier = Modifier.weight(1f).testTag("radar_ai")) { Text("Actualizar con IA") }
-                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f).testTag("radar_add_signal")) { Text("Cargar señal") }
+                    Button(onClick = onOpenAi, modifier = Modifier.weight(1f).testTag("radar_ai")) { Text(if (aiFresh) "Refrescar IA" else "Usar IA", maxLines = 1) }
+                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f).testTag("radar_add_signal")) { Text("+ Señal", maxLines = 1) }
                 }
             }
 
-            TextButton(onClick = { showPlan = !showPlan }, modifier = Modifier.fillMaxWidth().testTag("radar_plan_toggle")) {
-                Text(if (showPlan) "Ocultar plan del día" else "Ver plan del día")
-            }
-            if (showPlan) PlanDelDiaSection(onOpenAi = onOpenAi)
+            ShiftPerformanceStrip(shiftStart, stats, moneyToday.incomeArs, settings.minGrossPerHour, settings.dailyTargetArs)
+
+            if (brief != null) ShiftTimeline(brief.moments, onOpenAi, aiFresh)
+
+            RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
+            val now = f.now()
 
             if (details) {
 
@@ -182,6 +204,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                 }
             }
 
+            CopilotLogSection(runCatching { java.time.ZoneId.of(city.timeZone) }.getOrDefault(java.time.ZoneId.of("America/Argentina/Buenos_Aires")), settings.fleetDriverAlias)
+
             RadarWeatherCard()
             ServerContextCard(System.currentTimeMillis())
 
@@ -197,6 +221,36 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     if (showAdd) AddSignalDialog(city = city, onDismiss = { showAdd = false }) { sig ->
         g.radar.addManual(sig)
         showAdd = false
+    }
+}
+
+@Composable
+private fun ZoneRecommendationCard(rank: Int, w: ZoneWindow) {
+    var expanded by remember(w.zoneName, w.slotStart) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(DriverPalette.surfaceRaised, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$rank", style = MaterialTheme.typography.labelLarge, color = TextMuted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(w.zoneName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(w.topReason?.label ?: "Patrón horario e histórico", style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 2)
+            }
+            StatusPill(w.level.label, levelColor(w.level))
+            Text("${w.index}", style = MaterialTheme.typography.titleLarge, color = levelColor(w.level), fontWeight = FontWeight.Bold)
+        }
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.align(Alignment.End).testTag("radar_zone_expand_$rank"),
+        ) { Text(if (expanded) "Ocultar detalles" else "¿Por qué?") }
+        if (expanded) {
+            SectionCaption("Índice relativo: ${w.index}/100 · ${confidenceLabel(w.confidence)}")
+            SectionCaption("Franja: ${hhmm.format(Date(w.slotStart))}–${hhmm.format(Date(w.slotEnd))}")
+            SectionCaption("No representa cantidad de pedidos ni ganancia garantizada.")
+        }
     }
 }
 

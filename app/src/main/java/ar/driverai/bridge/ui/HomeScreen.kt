@@ -66,7 +66,6 @@ import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.ShiftCalculator
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.intel.AiReport
-import ar.driverai.bridge.intel.SignalOrigin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -205,7 +204,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             onDismissRequest = { dialog = null },
             title = { Text("¿Cargás el informe del día?") },
             text = {
-                Text("Es opcional. Pedile a tu IA de confianza los eventos, vuelos y paros de hoy, pegá el resultado y el Plan del día sale con lugares y horarios reales.")
+                Text("Es opcional. Pedile a tu IA de confianza los eventos, vuelos y paros de hoy, pegá el resultado y el copiloto de turno suma lugares y horarios reales.")
             },
             confirmButton = {
                 Button(onClick = { dialog = null; onNavigate("ia") }, modifier = Modifier.testTag("ai_day_ask")) { Text("Pedir informe") }
@@ -311,30 +310,28 @@ private fun StepRow(n: Int, title: String, caption: String, done: Boolean, onCli
     }
 }
 
-/** Tarjeta principal: la mejor zona ahora y el próximo pico, con el acceso a datos en vivo. */
+/** Tarjeta principal: la misma recomendación del copiloto de turno, en versión compacta. */
 @Composable
 private fun NowCard(aiImportedAt: Long?, now: Long, onRadar: () -> Unit, onAi: () -> Unit) {
-    val forecast by DriverAiApp.graph.radar.forecast.collectAsState()
-    val top = forecast?.now()?.firstOrNull()
-    val peak = forecast?.upcomingPeaks()?.firstOrNull { it.slotStart > now }
+    val brief = rememberShiftBrief(now)
     val aiFresh = aiImportedAt != null && now - aiImportedAt < AiReport.STALE_AFTER_MS
-    Section("Dónde conviene estar ahora", Modifier.fillMaxWidth().testTag("home_radar")) {
-        if (top == null) {
+    Section("Copiloto de turno", Modifier.fillMaxWidth().testTag("home_radar")) {
+        if (brief == null) {
             SectionCaption("Calculando zonas…")
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(top.zoneName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).testTag("home_top_zone"))
-                StatusPill(top.level.label.uppercase(), levelColor(top.level))
-            }
-            val reason = top.topReason
-            Text(
-                (reason?.label ?: "Patrón general") + if (reason?.origin == SignalOrigin.IA_EXTERNA) " · informe IA" else "",
-                style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp),
-            )
-            peak?.let {
+            ShiftHeroCard(brief, compact = true)
+            brief.bestNow.firstOrNull()?.let { top ->
                 Text(
-                    "Próximo pico ${formatHomeTime(it.slotStart)} · ${it.zoneName}" + (it.topReason?.label?.let { r -> " · $r" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall, color = AccentMint, modifier = Modifier.padding(top = 6.dp).testTag("home_next_peak"),
+                    "Mejor zona de la franja: ${top.zoneName} (${top.index})",
+                    style = MaterialTheme.typography.bodySmall, color = TextMuted,
+                    modifier = Modifier.padding(top = 4.dp).testTag("home_top_zone"),
+                )
+            }
+            brief.moments.firstOrNull { it.concrete && it.at > now }?.let {
+                Text(
+                    "Próximo: ${formatHomeTime(it.at)} · ${it.title}",
+                    style = MaterialTheme.typography.bodySmall, color = AccentMint, maxLines = 2,
+                    modifier = Modifier.padding(top = 2.dp).testTag("home_next_peak"),
                 )
             }
         }
@@ -342,7 +339,7 @@ private fun NowCard(aiImportedAt: Long?, now: Long, onRadar: () -> Unit, onAi: (
             when {
                 aiFresh -> "Datos en vivo: informe IA de las ${formatHomeTime(aiImportedAt!!)}."
                 aiImportedAt != null -> "El informe IA tiene más de 6 h. Actualizalo para hoy."
-                else -> "Sin datos en vivo de hoy: el radar usa patrones y fuentes públicas."
+                else -> "Sin datos en vivo de hoy: el copiloto usa patrones y fuentes públicas."
             },
             style = MaterialTheme.typography.bodySmall,
             color = if (aiFresh) TextMuted else Amber,
@@ -350,7 +347,7 @@ private fun NowCard(aiImportedAt: Long?, now: Long, onRadar: () -> Unit, onAi: (
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Button(onClick = onAi, modifier = Modifier.weight(1f).height(48.dp).testTag("home_ai")) { Text(if (aiFresh) "Actualizar IA" else "Actualizar con IA") }
-            OutlinedButton(onClick = onRadar, modifier = Modifier.weight(1f).height(48.dp).testTag("home_open_radar")) { Text("Ver radar") }
+            OutlinedButton(onClick = onRadar, modifier = Modifier.weight(1f).height(48.dp).testTag("home_open_radar")) { Text("Abrir turno") }
         }
     }
 }

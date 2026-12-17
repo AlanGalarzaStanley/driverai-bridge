@@ -1,5 +1,28 @@
 # Changelog
 
+## En desarrollo · Dinámica, calificación y auditoría (2026-12-17)
+
+- La tarjeta lee la calificación del pasajero con el formato de Uber «4,92 (348)» (solo dentro de una solicitud) y muestra aparte el extra «+X ARS incluido» sin sumarlo a la tarifa.
+- El copiloto usa como señal observada las ofertas con extra incluido en tu zona y la dinámica visible en el mapa de la app («+$230», «1,4x»), solo el número, en memoria y por 12 min. No ubica la dinámica en el mapa y lo aclara.
+- Correcciones de la auditoría: zona "seca" falsa al llegar a una zona o durante un viaje, "Salí ya" con trabajo entrando, zona de casa usada como ubicación, avisos repetidos (enfriamiento de 20 min), pregunta a la IA remota saneada de teléfonos y direcciones, posible cierre al leer la bitácora, etiquetas $/h y cobrado más precisas. Detalle en `docs/AUDITORIA_2026-12-17.md`.
+
+## En desarrollo · Copiloto de turno (2026-12-17)
+
+- Radar y Plan del día se unifican en la pestaña **Turno**: una sola recomendación en tiempo real (QUEDATE, MOVETE, PREPARATE, o "sin señal fuerte") con hasta tres motivos, confianza y procedencia.
+- La recomendación se decide por eficiencia: compara la oportunidad relativa de los próximos 90 minutos en tu zona contra otras, descontando el viaje vacío y, si configuraste costo por km y $/h mínimo, el costo del traslado. Ante un pico concreto que se viene indica a qué hora salir.
+- Selector de zona actual sin GPS, franja de rendimiento del turno ($/h de ofertas aceptadas contra tu referencia, cobrado hoy contra la meta) y línea "Lo que viene" con eventos con fuente y huecos por patrón.
+- Pulso observado: el copiloto usa las ofertas que realmente llegan al teléfono en tu zona. Si está entrando trabajo, te dice que te quedes; si llevás 20 min o más sin ofertas, baja la vara para sugerirte una zona cercana.
+- Aprende de tu historial: en cada zona y franja horaria compara cuántas ofertas te convinieron contra tu promedio (mínimo 6 ofertas) y corrige el pronóstico de forma acotada.
+- Aviso durante el turno (notificación y voz si está activa) cuando conviene moverse o es hora de salir hacia un pico.
+- Respuesta Voy / Me quedo y Bitácora del piloto con resultados a 30 min y exportación CSV sin datos personales.
+- Inicio muestra la misma recomendación en versión compacta. El índice sigue siendo relativo: no es cantidad de viajes ni ganancia asegurada.
+
+## En desarrollo · PR #31 (2026-12-17)
+
+- La tarjeta flotante muestra veredicto, motivo y dos métricas económicas; la recogida se ve en la vista compacta cuando el conductor fijó un límite. Tras «La acepté» se puede **deshacer** en un toque; el doble toque no duplica ni da error.
+- Billetera: acumulados semanal y mensual, importación de resúmenes por captura con OCR local, revisión manual, deduplicación y conciliación: el resumen de una plataforma reemplaza en los totales a los cobros individuales de esa plataforma en su período.
+- Radar: un evento sin zona resoluble ya no suma puntos a todas las zonas; queda en cuarentena visible con su título.
+
 ## En desarrollo · Radar visual (2026-12-01)
 
 - El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.

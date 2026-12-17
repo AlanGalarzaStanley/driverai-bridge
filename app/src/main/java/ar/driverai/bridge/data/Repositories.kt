@@ -10,6 +10,7 @@ import ar.driverai.bridge.engine.DriverSettings
 import ar.driverai.bridge.engine.Evaluation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -70,13 +71,19 @@ data class HistoryEntry(
     val platform: String? = null,
     /** Zona aproximada de destino detectada; nunca la dirección. */
     val destinationZoneId: String? = null,
+    /** Zona elegida por el conductor cuando llegó la oferta (no es GPS). Alimenta el pulso y el aprendizaje del copiloto. */
+    val originZoneId: String? = null,
+    /** «+X ARS incluido» de la tarjeta (dinámica o promoción ya sumada a la tarifa). Solo el importe. */
+    val includedExtraArs: Double? = null,
 )
 
 class HistoryRepository(private val store: DataStore<Preferences>) {
     private val key = stringPreferencesKey("history_v1")
     private val shiftKey = longPreferencesKey("shift_start")
     private val moneyKey = stringPreferencesKey("money_entries_v1")
-    val entries: Flow<List<HistoryEntry>> = store.data.map { decode(it[key]) }
+    // distinctUntilChanged: cualquier escritura en el mismo DataStore (ajustes, billetera, bitácora) reemite
+    // store.data; sin esto se recalculaban radar y copiloto sin que cambiara el historial.
+    val entries: Flow<List<HistoryEntry>> = store.data.map { it[key] }.distinctUntilChanged().map { decode(it) }
     val shiftStart: Flow<Long?> = store.data.map { it[shiftKey] }
 
     suspend fun add(
@@ -86,6 +93,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         id: String = UUID.randomUUID().toString(),
         platform: ar.driverai.bridge.engine.RidePlatform? = null,
         destinationZoneId: String? = null,
+        originZoneId: String? = null,
     ) {
         val m = e.metrics
         val entry = HistoryEntry(
@@ -100,6 +108,8 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             id = id,
             platform = platform?.name,
             destinationZoneId = destinationZoneId,
+            originZoneId = originZoneId,
+            includedExtraArs = e.offer.includedExtra.value?.takeIf { it.isFinite() && it > 0.0 },
         )
         store.edit { p ->
             val combined = listOf(entry) + decode(p[key])
@@ -222,6 +232,16 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
                 amountArs = amountArs,
                 category = MoneyCategory.TRIP_INCOME,
                 tripHistoryId = id,
+                sourceLabel = current.platform?.let { platform ->
+                    when (platform.uppercase()) {
+                        "UBER" -> "Uber"
+                        "DIDI" -> "DiDi"
+                        "CABIFY" -> "Cabify"
+                        "INDRIVE" -> "inDrive"
+                        "BOLT" -> "Bolt"
+                        else -> platform
+                    }
+                },
             )
             p[moneyKey] = MoneyLedgerRepository.encode((money.filterNot { it.tripHistoryId == id } + payment).takeLast(MoneyLedgerRepository.MAX_ENTRIES))
             p[key] = encode(list.toMutableList().also { items ->
@@ -304,7 +324,8 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         value == null || (value.isFinite() && value > 0.0 && value <= max)
 
     companion object {
-        const val MAX = 100
+        /** ~2-3 semanas de turnos: alcanza para el aprendizaje por zona y franja sin pesar en DataStore. */
+        const val MAX = 500
         private val ser = kotlinx.serialization.builtins.ListSerializer(HistoryEntry.serializer())
         fun decode(raw: String?): List<HistoryEntry> {
             if (raw.isNullOrBlank()) return emptyList()

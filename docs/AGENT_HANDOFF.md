@@ -1,3 +1,56 @@
+# Handoff — Copiloto de turno: Radar + Plan del día unificados (2026-12-17)
+
+- **Rama:** `perplexity/copiloto-turno-2026-12-17`, desde `b6030bd` (cabeza de la PR #31). `main` no se tocó; sin force push ni Release.
+- **Qué cambió:**
+  1. `copilot/ShiftCopilot.kt` (puro, sin red/GPS): decide QUEDARSE / MOVERSE / PREPARARSE / SIN_REFERENCIA / POCA_EVIDENCIA. Compara oportunidad relativa (índice promedio ponderado) de los próximos 90 min en la zona actual contra cada otra zona, multiplicada por minutos productivos (90 − viaje vacío − costo del traslado convertido a minutos con el $/h mínimo). Mueve solo si gana ≥ 15 % neto, ≥ 8 puntos y confianza ≥ 0,45. Si no, busca un pico concreto que **sube** en las próximas 4 h (traslado ≤ 60 min) y calcula la hora de salida (pico − traslado − 10 min). Sin hechos concretos y con confianza baja no sugiere traslados. Momentos próximos salen de `DayPlanner`.
+  2. Pestaña **Turno** (id interno sigue siendo `radar`, tags conservados): Ahora (acción, motivos, confianza, procedencia, ranking de la franja, selector de zona sin GPS), franja de rendimiento del turno, "Lo que viene" (tag `radar_day_plan`), mapa y detalles.
+  3. Inicio: `NowCard` usa el mismo brief en versión compacta. Se eliminó `PlanDelDiaSection.kt`.
+  4. Tests: `ShiftCopilotTest` (8 casos) y pasos nuevos en `radar_muestraPronosticoYFuentes`.
+- **Tramo 2 (pulso, aprendizaje, avisos, bitácora):**
+  - `HistoryEntry.originZoneId` (zona elegida al llegar la oferta; no GPS), seteado en `OfferPipeline.publish`.
+  - `copilot/OfferPulse.kt`: `OfferPulseCalc.pulse` (30 min, solo lecturas automáticas dentro del turno) y `learning` (±1 h, 60 días, ≥ 6 muestras). `ShiftCopilot.learningFactors` acota 0,85–1,20.
+  - `ShiftCopilot.build(..., pulse, learning)`: caliente ×1,25 y QUEDARSE con motivo observado; seca ×0,7, umbral de ventaja a la mitad y confianza mínima 0,35. `ShiftMove.observed/personal/key`.
+  - `copilot/ShiftBriefSource.kt`: mismo brief para la UI y para `AppGraph` (aviso id 32 en canal radar, voz si está activa; registra en `CopilotLogRepository`).
+  - `copilot/CopilotLog.kt`: bitácora DataStore `copilot_log_v1` (máx. 400), respuesta Voy/Me quedo, `CopilotLogStats` (resultados a 30 min, CSV).
+  - UI: Iniciar turno en Turno (`shift_start`), `shift_basis`, `shift_feedback_go/stay`, sección `copilot_log` en detalles.
+  - Guía para choferes: `docs/GUIA_PILOTO_CHOFERES.md`.
+- **Tramo 3 (dinámica, calificación, auditoría):**
+  - `OfferTextParser`: `uberCardRating` «4,92 (348)» solo con contexto de solicitud y tarifa (conf. 0,85); `OfferData.includedExtra` (suma de «+X ARS incluido»); `readVisibleSurge` para pantallas no-oferta (etiquetas cortas «+$X» / «1,4x»; excluye ganancias, solicitudes y extras incluidos).
+  - `copilot/VisibleSurge.kt` (TTL 12 min, mínimos $150 / x1,2) en `AppGraph.visibleSurge`, seteado por `OfferPipeline.noteVisibleSurge`. `HistoryEntry.includedExtraArs`. `OfferPulse.withExtra/maxExtraArs/visibleSurge`; `hot` = ritmo ∨ extra en ≥ 2 ofertas ∨ dinámica visible.
+  - Auditoría independiente y correcciones: `docs/AUDITORIA_2026-12-17.md`. Nuevos `copilot/AlertGate.kt`, `ShiftBriefSource.currentZoneId` (vence a 4 h), `DriverSettings.currentZoneSetAt`, `HistoryRepository.MAX = 500`, `RemoteCopilotContract.redact`.
+- **CI tramo 3:** [run 50176543523](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50176543523) sobre `5e566ce`: build, unit, lint, APK y emulador `OK (22 tests)`, contrato omitido. APK `0.2.0-piloto-5e566ce` (versionCode 274), SHA-256 `25dd6c08552616d0674393a8d45c1a11982a875c66611a62b76eb0c9e5c964f2`.
+- **No validado:** formatos de dinámica en el mapa y de DiDi/Cabify (sin capturas reales); tiempos de traslado y umbrales no calibrados en calle; ver `KNOWN_LIMITATIONS.md` y `VALIDACION_FISICA.md` (sección Copiloto de turno).
+- **Próximo paso:** probar en teléfono real con el protocolo; calibrar velocidades/umbrales con traslados reales; luego integrar a la PR #31 o abrir PR propia.
+
+---
+
+# Handoff — PR #31 «decisiones compactas, radar accionable y billetera verificable» (2026-12-17)
+
+- **Rama:** `feature/product-experience-rebuild-2026-12-17` (PR #31, borrador, base `main`). Trabajo de esta toma hecho en `perplexity/pr31-takeover-2026-12-17` y llevado a la PR por fast-forward. `main` no se tocó; sin force push ni Release.
+- **Base heredada:** `7e27cdb` (otro agente), CI de PR [50128365210](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50128365210) verde completa.
+- **CI de esta toma (sin contrato live, `workflow_dispatch run_live_contract=false`):** [run 50129645623](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50129645623) sobre `f42d4ca`: build, unit tests, lint, APK y emulador API 30 `OK (22 tests)`. APK `0.2.0-piloto-f42d4ca` (versionCode 259), SHA-256 `de6e1b81e4206760884ef31fbae00888f36ef9eba65d4db5c307fd4907fc6174`, igual en build y emulador; firma estable, certificado `f0ef2221…3ede`.
+
+## Cambios de esta toma
+1. **Billetera — conciliación de resúmenes importados:** un resumen de una plataforma reemplaza en los totales a los cobros individuales de esa plataforma dentro de su período (antes se sumaban dos veces). Deduplicación también por plataforma + período + importe (otra captura del mismo resumen da otro texto OCR). El diálogo avisa cobros ya anotados, ingresos manuales sin plataforma y resúmenes superpuestos. Test `billetera_resumenImportadoReemplazaCobrosDeLaMismaPlataformaSinDuplicar`.
+2. **Tarjeta flotante — aceptar y deshacer:** tras «La acepté» la tarjeta confirma y ofrece **Deshacer** en un toque (vuelve a «observado», sin tocar cobros). El doble toque es idempotente: informa que ya estaba aceptada. La recogida aparece en la vista compacta solo si el conductor configuró un límite de recogida (entonces decide el veredicto); si no, queda en el detalle.
+3. **Radar — eventos sin zona:** `zoneId = null` en el Radar significa «toda la ciudad». Un evento con recinto fuera del catálogo y sin zona sumaba puntos a todas las zonas. Ahora va a cuarentena visible con título; el mapper lo descarta como defensa. Clima, paros y feriados sin lugar se aceptan como señales de ciudad. Test `recintoFueraDelCatalogoSinZona_noSeVuelveSenalDeCiudad` (regresión Campo Argentino de Polo).
+
+## Caso Campo Argentino de Polo (verificado 2026-12-17)
+Final del 133° Abierto: sábado 12/12/2026, 16:30, cancha 1 ([sitio oficial](https://abiertoargentinodepolo.com/en/dates)); la agenda de la Ciudad publicó 14:00 ([BA](https://linda.buenosaires.gob.ar/eventos/133deg-abierto-argentino-de-polo)). El recinto **sí** está en el catálogo (`campo_polo` → `palermo`), así que la omisión no fue de catálogo sino de descubrimiento: ninguna fuente automática de la app cubre agendas de recintos/federaciones y el informe de IA externa depende de que el modelo navegue. No se creó fixture con datos inventados. Pendiente: adaptador de agendas oficiales (AAP, Ciudad) con licencia/condiciones revisadas.
+
+## Pendiente / no validado
+- Nada probado en teléfono real ni en la calle. Protocolo: [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) + sección «PR #31».
+- OCR de resúmenes: sin prueba instrumentada con imágenes reales de Uber/DiDi/Cabify; el importe sugerido siempre se revisa a mano.
+- Ingresos manuales sin plataforma no se concilian automáticamente (solo se avisa).
+- La billetera no filtra aún por plataforma ni por turno; solo día/semana/mes.
+
+## Próximo agente
+1. No integrar a `main` sin autorización. Revisar la corrida `pull_request` de la PR #31 tras el fast-forward.
+2. Filtros por plataforma y turno en Billetera; adaptador de agendas oficiales para Radar.
+3. Ejecutar el protocolo físico con el dueño.
+
+---
+
 # Handoff — candidata de piloto `release/piloto-2026-12-06` (2026-12-06)
 
 - **Rama:** `release/piloto-2026-12-06`, desde `feature/v2-necesaria` `88301a1`. **PR #17** (borrador) contra `feature/v2-necesaria`. `main` no se tocó; no hubo force push.

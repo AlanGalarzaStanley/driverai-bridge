@@ -53,6 +53,16 @@ object OfferTextParser {
     private val ratingLabelOnly = Regex(
         """(?i)^(?:calificaci[oó]n\s+(?:del\s+)?pasajero|pasajero\s+(?:calificaci[oó]n|rating)|(?:rider|passenger)\s+rating|rating\s+(?:del\s+)?(?:pasajero|rider|passenger))\s*[:·\-]?$""",
     )
+    /** Formato de tarjeta de Uber verificado con capturas anonimizadas: «4,92 (348)», «5,00 (51)». */
+    private val uberCardRating = Regex("""^\s*([1-5][.,]\d{2})\s*★?\s*\(\s*\d{1,6}\s*\)\s*$""")
+    /** «+430,00 ARS incluido», «+$ 749 incluido para inicio». */
+    private val includedExtraRegex = Regex(
+        """(?i)^\s*\+\s*(?:ARS|\$)?\s*(\d[\d.,]*)\s*(?:ARS)?\s+(?:incluid[oa]s?|incl\.)""",
+    )
+    /** Etiqueta corta de dinámica en el mapa: «+$230», «+ARS 5.800», «+5.800 ARS». */
+    private val mapSurgeAmount = Regex("""^\s*\+\s*(?:(?:ARS|\$)\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:ARS|\$))\s*$""", RegexOption.IGNORE_CASE)
+    /** Multiplicador corto de dinámica: «1,4x», «x1.8», «1.4×». */
+    private val mapSurgeMultiplier = Regex("""^\s*(?:[x×]\s*([1-4](?:[.,]\d{1,2})?)|([1-4](?:[.,]\d{1,2})?)\s*[x×])\s*$""", RegexOption.IGNORE_CASE)
     private val ratingValueOnly = Regex("""^\s*([1-5](?:[.,]\d{1,2})?)\s*(?:★|⭐)?\s*$""")
     private val timeDistRegex = Regex(
         """(?:(\d{1,2})\s*h(?:s|oras?)?\.?\s*)?(\d{1,3})\s*min(?:s|utos)?\.?\s*\(\s*(\d+(?:[.,]\d+)?)\s*(km|mi|m)\s*\)""",
@@ -174,11 +184,21 @@ object OfferTextParser {
                     ?.let(::parseDecimal)?.takeIf { it in 1.0..5.0 }?.let { ratingCandidates += it to "${f.trim()} ${fragments[i + 1].trim()}" }
             }
         }
+        val hasRequestContextEarly = fragments.any { requestContextRegex.containsMatchIn(it) }
+        if (ratingCandidates.isEmpty() && hasRequestContextEarly && fare.isPresent) {
+            // Solo dentro de una tarjeta de solicitud con tarifa: en la pantalla principal la calificación
+            // visible es la del conductor y no tiene el «(N)» de cantidad.
+            fragments.forEach { f ->
+                uberCardRating.matchEntire(f)?.groupValues?.get(1)?.let(::parseDecimal)?.takeIf { it in 1.0..5.0 }
+                    ?.let { ratingCandidates += it to f.trim() }
+            }
+        }
         val distinctRatings = ratingCandidates.map { it.first }.distinct()
         val passengerRating = when {
             distinctRatings.size == 1 -> {
                 val chosen = ratingCandidates.first()
-                Reading(chosen.first, (0.95 * srcFactor).coerceIn(0.0, 1.0), source, chosen.second)
+                val base = if (uberCardRating.matches(chosen.second)) 0.85 else 0.95
+                Reading(chosen.first, (base * srcFactor).coerceIn(0.0, 1.0), source, chosen.second)
             }
             distinctRatings.size > 1 -> {
                 notes += "Se vieron varias calificaciones de pasajero distintas; no se eligió ninguna."
@@ -296,6 +316,7 @@ object OfferTextParser {
             tripMin = r(trip?.minutes, tripConf, trip?.raw),
             product = fragments.firstNotNullOfOrNull { f -> products.firstOrNull { p -> f.equals(p, true) || f.startsWith("$p ", true) } },
             passengerRating = passengerRating,
+            includedExtra = includedExtraOf(fragments, source, srcFactor),
         )
         val hasRequestContext = fragments.any { requestContextRegex.containsMatchIn(it) }
         val hasCoreTrip = offer.tripKm.isPresent && offer.tripMin.isPresent
@@ -336,5 +357,49 @@ object OfferTextParser {
         "mi" -> v * 1.609344
         "m" -> v / 1000.0
         else -> v
+    }
+
+    private fun includedExtraOf(fragments: List<String>, source: DataSource, srcFactor: Double): Reading {
+        val found = fragments.mapNotNull { f ->
+            includedExtraRegex.find(f)?.groupValues?.get(1)?.let(::parseArsAmount)?.let { it to f.trim() }
+        }.distinctBy { it.second }
+        if (found.isEmpty()) return Reading.MISSING
+        val total = found.sumOf { it.first.value }
+        val conf = found.minOf { it.first.confidence } * srcFactor
+        return Reading(total, conf.coerceIn(0.0, 1.0), source, found.joinToString(" + ") { it.second })
+    }
+
+    /**
+     * Dinámica visible en una pantalla que NO es una solicitud (típicamente el mapa de la app de viajes).
+     * Solo números: no se guarda texto de pantalla, ni posición del hexágono, ni coordenadas.
+     * DriverAI no sabe en qué punto exacto del mapa está cada etiqueta.
+     */
+    data class SurgeReading(
+        val maxArs: Double?,
+        val maxMultiplier: Double?,
+        val labels: Int,
+        val confidence: Double,
+    )
+
+    fun readVisibleSurge(fragmentsIn: List<String>, source: DataSource): SurgeReading? {
+        val fragments = fragmentsIn.map { normalize(it, source) }.filter { it.isNotBlank() }
+        if (fragments.isEmpty()) return null
+        if (fragments.any { requestContextRegex.containsMatchIn(it) || nonOfferContextRegex.containsMatchIn(it) }) return null
+        if (fragments.any { includedExtraRegex.containsMatchIn(it) }) return null
+        val amounts = fragments.mapNotNull { f ->
+            mapSurgeAmount.matchEntire(f)?.let { m -> parseArsAmount(m.groupValues[1].ifEmpty { m.groupValues[2] }) }
+        }.filter { it.value in 50.0..50_000.0 }
+        val mults = fragments.mapNotNull { f ->
+            mapSurgeMultiplier.matchEntire(f)?.let { m -> parseDecimal(m.groupValues[1].ifEmpty { m.groupValues[2] }) }
+        }.filter { it in 1.05..4.0 }
+        if (amounts.isEmpty() && mults.isEmpty()) return null
+        val srcFactor = if (source == DataSource.OCR) 0.85 else 1.0
+        val conf = ((amounts.minOfOrNull { it.confidence } ?: 0.9) * srcFactor).coerceIn(0.0, 1.0)
+        return SurgeReading(
+            maxArs = amounts.maxOfOrNull { it.value },
+            maxMultiplier = mults.maxOrNull(),
+            labels = amounts.size + mults.size,
+            confidence = conf,
+        )
     }
 }

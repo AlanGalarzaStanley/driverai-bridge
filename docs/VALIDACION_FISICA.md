@@ -48,3 +48,27 @@ Diagnóstico adjunto: Sí/No
 ## Registro
 Guardar cada hoja en `docs/evidencia-fisica/AAAA-MM-DD-<app>-<telefono>.md` (sin capturas con datos personales).
 Actualizar la tabla de estado por capacidad en `docs/AGENT_HANDOFF.md` solo con hojas existentes.
+
+
+## PR #31 — pasos nuevos (2026-12-17)
+1. Oferta real con el lector activo: la tarjeta compacta debe mostrar veredicto, motivo y bruto/hora y bruto/km; con límite de recogida configurado, también «Recogida». Anotar si se entiende en menos de 2 segundos.
+2. Tocar «La acepté»: debe aparecer «Aceptada · estimación» con **Deshacer**. Tocar Deshacer y verificar en Billetera que la estimación desapareció y que no se creó ningún ingreso.
+3. Importar una captura (anonimizada) de un resumen semanal: revisar importe y fechas; si ya había cobros de esa plataforma en la semana, debe verse el aviso de conciliación y el acumulado semanal no debe duplicarlos.
+4. Repetir la importación con otra captura del mismo resumen: debe avisar que ya estaba importado.
+Registrar resultado real por paso (OK / falla / no probado); no completar con supuestos.
+
+## Copiloto de turno — pasos nuevos (2026-12-17)
+
+1. Abrir la pestaña **Turno**, elegir la zona real en "Estoy en" y anotar la acción mostrada (QUEDATE / MOVETE / PREPARATE / sin señal fuerte) con hora.
+2. Si dice MOVETE o PREPARATE, anotar destino, minutos estimados y hora de salida sugerida; comparar con el tiempo real del traslado en la app de mapas (sin seguir la sugerencia si no conviene).
+3. Durante 2 h, cada 30 min, anotar si la acción cambió y si el cambio tenía motivo visible.
+4. Criterio: la recomendación nunca afirma viajes ni ganancias; los tiempos estimados quedan dentro de ±50 % del real en al menos 3 de 4 traslados.
+5. Pulso: con la lectura activa, anotar si "Observado: N ofertas" coincide con lo que viste en la app de viajes en esos 30 min.
+6. Al final del turno, compartir la Bitácora del piloto (CSV) junto con la hoja de resultado.
+
+## Dinámica y calificación — pasos nuevos (2026-12-17)
+1. Con una oferta de Uber que muestre «4,92 (N)», la tarjeta debe mostrar "Calificación del pasajero: 4,92/5". Anotar si alguna vez tomó la calificación del conductor.
+2. Con una oferta con «+X ARS incluido», la tarjeta debe decir "Incluye +$ X…" y la tarifa no debe cambiar.
+3. Con la pantalla del mapa mostrando dinámica, en Turno debe aparecer "Observado: Uber marca dinámica de hasta +$X…" en menos de 1 min. Anotar si no aparece (el lector no ve las etiquetas) y repetir en modo captura/OCR.
+4. Repetir 1-3 en DiDi y Cabify y mandar capturas anonimizadas para calibrar.
+
