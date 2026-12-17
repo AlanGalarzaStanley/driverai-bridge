@@ -95,11 +95,11 @@ class OverlayManager(private val app: Context) {
         val rawPickupMin = e.offer.pickupMin.value
         val pickupKm = rawPickupKm ?: m.pickupKm.takeIf { m.pickupAssumed }
         val pickupMin = rawPickupMin ?: m.pickupMin.takeIf { m.pickupAssumed }
+        // Decisión de lectura rápida: solo los dos indicadores principales quedan visibles.
+        // Distancias, recogida, confianza y supuestos permanecen detrás del modo ampliado.
         val metricTiles = listOf(
             MetricTile("BRUTO / HORA", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
             MetricTile("BRUTO / KM", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
-            MetricTile("HASTA PASAJERO", pickupKm?.let { (if (rawPickupKm == null) "≈" else "") + Fmt.num(it) + " km" } ?: "—", if (rawPickupKm == null && pickupKm != null) amber else OverlayMetricColor.forThreshold(rawPickupKm, settings.maxPickupKm, higherIsBetter = false)),
-            MetricTile("TIEMPO DE RECOGIDA", pickupMin?.let { (if (rawPickupMin == null) "≈" else "") + Fmt.num(it, 0) + " min" } ?: "—", if (rawPickupMin == null && pickupMin != null) amber else OverlayMetricColor.forThreshold(rawPickupMin, settings.maxPickupMin, higherIsBetter = false)),
         )
         val rating = e.offer.passengerRating
         val ratingLine = when {
@@ -108,9 +108,12 @@ class OverlayManager(private val app: Context) {
             else -> null
         }
         val primaryReason = when (e.verdict) {
-            Verdict.CONVIENE -> null
+            Verdict.CONVIENE -> e.reasons.firstOrNull { it.kind == ReasonKind.PASA }?.text
+                ?: "Cumple los mínimos económicos configurados."
             Verdict.NO_CONVIENE -> e.reasons.firstOrNull { it.kind == ReasonKind.FALLA }?.text
+                ?: "No cumple uno o más mínimos configurados."
             Verdict.REVISAR -> e.reasons.firstOrNull { it.kind == ReasonKind.AVISO }?.text
+                ?: "Faltan datos fiables para decidir."
         }
         val alternativeLine = e.fareAlternative?.let { alternative ->
             val assumptions = listOfNotNull(
@@ -128,7 +131,11 @@ class OverlayManager(private val app: Context) {
         ).joinToString(" · ").takeIf { it.isNotBlank() }
         val profitLine = m.estimatedProfitBeforeFixed?.let { "Ganancia estimada antes de costos fijos e impuestos: ${Fmt.ars(it)}" }
         val grossNote = if (m.variableCost == null) "Bruto: no descuenta combustible ni desgaste." else null
-        val details = listOfNotNull(totalLine, profitLine, ratingLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
+        val pickupLine = listOfNotNull(
+            pickupKm?.let { "Hasta pasajero: ${if (rawPickupKm == null) "≈" else ""}${Fmt.num(it)} km" },
+            pickupMin?.let { "Recogida: ${if (rawPickupMin == null) "≈" else ""}${Fmt.num(it, 0)} min" },
+        ).joinToString(" · ").takeIf { it.isNotBlank() }
+        val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para registrar la aceptación y verla en Billetera."
         val body = listOfNotNull(primaryReason, destinationLine, historyDisabledNote)
