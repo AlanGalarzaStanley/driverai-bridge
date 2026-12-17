@@ -21,7 +21,7 @@ class PredictiveReportPromptTest {
         assertTrue(prompt.contains("no_data_zones"))
         assertTrue(prompt.contains("DESCUBRIMIENTO EXHAUSTIVO"))
         assertTrue(prompt.contains("campos de polo"))
-        assertTrue(prompt.contains("no lo descartes"))
+        assertTrue(prompt.contains("NO lo descartes"))
         assertTrue(prompt.contains("cualquier país"))
     }
 }
