@@ -39,11 +39,16 @@ import ar.driverai.bridge.data.MoneyCategory
 import ar.driverai.bridge.data.MoneyEntry
 import ar.driverai.bridge.data.MoneyKind
 import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.MoneyDaySummary
+import ar.driverai.bridge.data.JournalResult
+import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.data.MoneyAmountParser
 import ar.driverai.bridge.data.PendingTripEstimateSummary
 import ar.driverai.bridge.engine.Fmt
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -55,6 +60,14 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
     val today = LocalDate.now()
     val summary = remember(entries, today) { MoneyLedgerRepository.summarize(entries, today) }
+    val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val weekSummary = remember(entries, weekStart, today) {
+        MoneyLedgerRepository.summarizeRange(entries, weekStart, today.plusDays(1))
+    }
+    val monthStart = today.withDayOfMonth(1)
+    val monthSummary = remember(entries, monthStart, today) {
+        MoneyLedgerRepository.summarizeRange(entries, monthStart, today.plusDays(1))
+    }
     val pendingTrips = remember(history) { PendingTripEstimateSummary.from(history) }
     var editingType by remember { mutableStateOf<MoneyKind?>(null) }
     var amountText by remember { mutableStateOf("") }
@@ -62,6 +75,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var categoryMenu by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<MoneyEntry?>(null) }
+    var pendingActionMessage by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
         ScreenTitle("Control diario", "Billetera", today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-AR"))))
@@ -69,6 +83,11 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             MetricCard("Ingresos anotados", Fmt.ars(summary.incomeArs), "Confirmados por vos", Modifier.weight(1f).testTag("wallet_income_metric"), Green)
             MetricCard("Gastos anotados", Fmt.ars(summary.expensesArs), "Registrados hoy", Modifier.weight(1f).testTag("wallet_expense_metric"), Amber)
+        }
+        Section("Acumulado semanal y mensual", modifier = Modifier.fillMaxWidth().testTag("wallet_period_summaries")) {
+            PeriodSummaryRow("Esta semana · desde lunes", weekSummary, "wallet_period_week")
+            PeriodSummaryRow("Este mes · hasta hoy", monthSummary, "wallet_period_month")
+            Text("El balance es dinero confirmado anotado menos gastos registrados; no incluye tarifas estimadas ni equivale a ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         Text(
             "Los viajes aceptados aparecen aparte como estimación. Para vincular un cobro con un viaje, confirmalo desde Registro; no cargues el mismo importe dos veces.",
@@ -88,12 +107,36 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                 )
                 Text("${pendingTrips.tripCount} viaje(s) aceptado(s) o completado(s) sin cobro vinculado.", style = MaterialTheme.typography.bodyMedium)
                 pendingTrips.pendingTrips.take(3).forEach { trip ->
-                    val status = if (trip.tripStatus == ar.driverai.bridge.data.TripStatus.COMPLETED) {
+                    val status = if (trip.tripStatus == TripStatus.COMPLETED) {
                         "Completado · falta confirmar el cobro"
                     } else {
                         "Aceptado · falta completar el viaje"
                     }
-                    Text("$status · ${trip.fare?.let(Fmt::ars) ?: "sin tarifa"}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(status, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                            Text(trip.fare?.let(Fmt::ars) ?: "Tarifa no detectada", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (trip.tripStatus == TripStatus.ACCEPTED) {
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val result = runCatching { g.historyRepo.markTaken(trip.id, false) }
+                                        pendingActionMessage = when {
+                                            result.isFailure -> "No se pudo deshacer. Abrí Registro y corregí el estado."
+                                            result.getOrNull() == JournalResult.UPDATED -> "Aceptación deshecha; la estimación se quitó de Billetera."
+                                            else -> "El estado ya cambió. Revisá Registro."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.testTag("wallet_undo_accepted_trip"),
+                            ) { Text("Deshacer") }
+                        }
+                    }
                 }
                 if (pendingTrips.tripCount > 3) Text("Y ${pendingTrips.tripCount - 3} viaje(s) más.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 Text("Estimación según la tarifa ofrecida: no es dinero recibido y no se suma al balance.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -101,6 +144,9 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     Text("Abrir Registro para confirmar")
                 }
             }
+        }
+        pendingActionMessage?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Aceptación deshecha")) Green else Amber, modifier = Modifier.padding(vertical = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = { editingType = MoneyKind.INCOME; category = MoneyCategory.TRIP_INCOME; amountText = ""; formError = null }, modifier = Modifier.weight(1f).height(54.dp).testTag("wallet_add_income")) {
@@ -190,6 +236,26 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             confirmButton = { Button(onClick = { scope.launch { g.walletRepo.delete(entry.id); deleteTarget = null } }) { Text("Borrar") } },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } },
         )
+    }
+}
+
+@Composable
+private fun PeriodSummaryRow(label: String, summary: MoneyDaySummary, tag: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Ingresos ${Fmt.ars(summary.incomeArs)} · Gastos ${Fmt.ars(summary.expensesArs)}",
+                style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(Fmt.ars(summary.cashBalanceArs), style = MaterialTheme.typography.titleMedium,
+                color = if (summary.cashBalanceArs < 0.0) Red else AccentMint, fontWeight = FontWeight.Bold)
+            Text("balance", style = MaterialTheme.typography.labelSmall, color = TextMuted)
+        }
     }
 }
 
