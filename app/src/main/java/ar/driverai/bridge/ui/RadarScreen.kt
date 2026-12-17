@@ -120,8 +120,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                         } + " · clima y fuentes públicas en Detalles",
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Button(onClick = onOpenAi, modifier = Modifier.weight(1f).testTag("radar_ai")) { Text(if (aiFresh) "Actualizar IA" else "Eventos con IA", maxLines = 1) }
-                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f).testTag("radar_add_signal")) { Text("Cargar señal", maxLines = 1) }
+                    Button(onClick = onOpenAi, modifier = Modifier.weight(1f).testTag("radar_ai")) { Text(if (aiFresh) "Refrescar IA" else "Usar IA", maxLines = 1) }
+                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f).testTag("radar_add_signal")) { Text("+ Señal", maxLines = 1) }
                 }
             }
 

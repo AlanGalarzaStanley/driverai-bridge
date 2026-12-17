@@ -224,7 +224,7 @@ object ShiftCopilot {
             return ShiftMove(
                 ShiftAction.POCA_EVIDENCIA, "Sin señal fuerte: trabajá donde estás",
                 listOfNotNull(
-                    "No hay eventos ni señales que justifiquen gastar en un traslado vacío.",
+                    "Ninguna señal de esta franja justifica gastar en un traslado vacío.",
                     best?.let { "Si querés comparar: ${it.w.zoneName} (${it.w.index}) contra $curName (${curWin?.index ?: "-"})." },
                 ),
                 targetZoneId = curId, targetZoneName = curName, confidence = curWin?.confidence ?: 0.0,
