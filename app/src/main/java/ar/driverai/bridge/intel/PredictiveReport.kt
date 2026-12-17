@@ -71,6 +71,7 @@ data class ValidationResult(
     val noDataZones: List<String>,
     val quarantined: List<Quarantined>,
     val warnings: List<String>,
+    val reportValidUntil: Long? = null,
 )
 
 /**
@@ -148,35 +149,34 @@ object PredictiveReportValidator {
             forecasts += ValidatedForecast(f, level, index, min(f.confidence.value, FORECAST_CONFIDENCE_CAP))
         }
 
-        return ValidationResult(true, unique, forecasts, r.noDataZones.filter { it in knownZoneIds }, quarantined, warnings)
+        return ValidationResult(true, unique, forecasts, r.noDataZones.filter { it in knownZoneIds }, quarantined, warnings, r.validUntil)
     }
 }
 
 /** Convierte señales validadas al modelo que ya usa el Radar. */
 object PredictiveReportMapper {
-    private fun verification(e: EvidenceType) = when (e) {
-        EvidenceType.CONFIRMED -> Verification.OFFICIAL
-        EvidenceType.SECONDARY -> Verification.SECONDARY
-        else -> Verification.UNVERIFIED
-    }
-
     fun toDemandSignals(result: ValidationResult, city: CityPack, generatedAt: Long): List<DemandSignal> =
         result.signals.map { v ->
             val s = v.signal
             val zone = s.zoneIds.firstOrNull() ?: city.venue(s.venueId)?.zoneId
             val isEvent = s.kind == SignalKind.EVENTO_DEPORTIVO || s.kind == SignalKind.EVENTO_SHOW
             val base = if (isEvent) DemandRadar.intensityForCapacity(v.attendance ?: s.capacity) else 0.5
+            // El informe proviene de una IA externa: la etiqueta de evidencia no equivale a verificación de DriverAI.
             val adjusted = DemandBoost.adjust(
-                s.kind, base, v.confidence,
-                SignalFacts(capacity = s.capacity, expectedAttendance = v.attendance, verification = verification(s.evidence)),
+                s.kind, base, min(v.confidence, 0.55),
+                SignalFacts(capacity = s.capacity, expectedAttendance = v.attendance, verification = Verification.UNVERIFIED),
             )
             val source = s.sources.firstOrNull()
             DemandSignal(
                 id = s.id, kind = s.kind, origin = SignalOrigin.IA_EXTERNA, title = s.title, zoneId = zone,
                 startAt = s.startAt, endAt = s.endAt, intensity = adjusted.intensity, confidence = adjusted.confidence,
                 sourceName = source?.publisher ?: source?.title ?: s.evidence.label,
-                sourceUrl = source?.url, fetchedAt = source?.checkedAt ?: generatedAt, venueId = s.venueId, capacity = s.capacity,
-                volumeDetails = v.attendance?.let { "Asistencia informada: $it (no equivale a viajes)" },
+                sourceUrl = source?.url?.takeIf { it.startsWith("https://", ignoreCase = true) && it.length <= 300 && !it.any(Char::isWhitespace) },
+                fetchedAt = source?.checkedAt ?: generatedAt, venueId = s.venueId,
+                capacity = city.venue(s.venueId)?.capacity?.takeIf { it > 0 },
+                reportedCapacity = s.capacity?.takeIf { it > 0 }, expectedAttendance = v.attendance,
+                validUntil = result.reportValidUntil,
+                volumeDetails = v.attendance?.let { "Asistencia esperada informada por IA; no equivale a viajes: $it" },
             )
         }
 }
