@@ -242,7 +242,13 @@ class AppInstrumentedTest {
         val cardSummary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
         assertTrue("veredicto destacado en resumen", cardSummary.contains("CONVIENE"))
         assertTrue("métrica económica visible", cardSummary.contains("BRUTO / KM"))
-        assertTrue("distancia de recogida visible", cardSummary.contains("HASTA PASAJERO"))
+        assertFalse("la tarjeta compacta oculta métricas secundarias", cardSummary.contains("HASTA PASAJERO"))
+        val expand = device.wait(Until.findObject(By.desc("Cambiar modo compacto")), 3000)
+        assertNotNull("botón para ampliar detalles", expand)
+        expand.click()
+        assertTrue("detalle de recogida disponible al ampliar", waitFor(3000) {
+            DriverAiApp.graph.overlay.lastShownText.orEmpty().contains("HASTA PASAJERO")
+        })
         shot("simulador-tarjeta")
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
@@ -258,9 +264,11 @@ class AppInstrumentedTest {
     @Test fun billetera_registraIngresoYGastoSeparadosDeOfertas() = runBlocking {
         compose.onNodeWithTag("tab_billetera").performClick()
         compose.onNodeWithTag("wallet_add_income").performClick()
+        compose.waitUntil(3_000) { compose.onAllNodesWithTag("wallet_amount").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("wallet_amount").performTextReplacement("12000")
         compose.onNodeWithTag("wallet_save").performClick()
         compose.onNodeWithTag("wallet_add_expense").performClick()
+        compose.waitUntil(3_000) { compose.onAllNodesWithTag("wallet_amount").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("wallet_amount").performTextReplacement("2500")
         compose.onNodeWithTag("wallet_save").performClick()
         compose.onNodeWithText("Movimientos de hoy").assertExists()
