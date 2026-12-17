@@ -70,6 +70,8 @@ data class HistoryEntry(
     val platform: String? = null,
     /** Zona aproximada de destino detectada; nunca la dirección. */
     val destinationZoneId: String? = null,
+    /** Zona elegida por el conductor cuando llegó la oferta (no es GPS). Alimenta el pulso y el aprendizaje del copiloto. */
+    val originZoneId: String? = null,
 )
 
 class HistoryRepository(private val store: DataStore<Preferences>) {
@@ -86,6 +88,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         id: String = UUID.randomUUID().toString(),
         platform: ar.driverai.bridge.engine.RidePlatform? = null,
         destinationZoneId: String? = null,
+        originZoneId: String? = null,
     ) {
         val m = e.metrics
         val entry = HistoryEntry(
@@ -100,6 +103,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             id = id,
             platform = platform?.name,
             destinationZoneId = destinationZoneId,
+            originZoneId = originZoneId,
         )
         store.edit { p ->
             val combined = listOf(entry) + decode(p[key])

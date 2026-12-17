@@ -369,6 +369,11 @@ class AppInstrumentedTest {
         assertTrue(waitFor(3_000) { DriverAiApp.graph.settings.value.currentZone == "Palermo" })
         compose.onNodeWithTag("shift_title").performScrollTo()
         shot("turno-ahora")
+        // Iniciar turno desde el copiloto activa pulso, avisos y bitácora.
+        compose.onNodeWithTag("shift_start").performScrollTo().performClick()
+        assertTrue(waitFor(3_000) { runBlocking { DriverAiApp.graph.historyRepo.shiftStart.first() } != null })
+        assertTrue(waitFor(5_000) { runBlocking { DriverAiApp.graph.copilotLog.entries.first() }.isNotEmpty() })
+        compose.onNodeWithTag("shift_basis").performScrollTo().assertExists()
         compose.onNodeWithTag("shift_strip").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
         shot("turno-copiloto")
@@ -383,6 +388,9 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
         compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
         compose.onNodeWithText("Briefing del turno").performScrollTo().assertExists()
+        compose.onNodeWithTag("copilot_log").performScrollTo().assertExists()
+        shot("turno-bitacora")
+        runBlocking { DriverAiApp.graph.historyRepo.endShift(); DriverAiApp.graph.copilotLog.clear() }
     }
 
     @Test fun informeIA_pegarRevisarYCargarAlRadar() = runBlocking {

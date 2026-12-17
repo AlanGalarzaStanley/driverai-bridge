@@ -218,7 +218,8 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             // El overlay se muestra después de persistir para que “La tomé” nunca gane la carrera
             // contra DataStore y marque una entrada que todavía no existe.
             g.scope.launch {
-                g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId)
+                val origin = Cities.byId(s.cityId).zoneByName(s.currentZone ?: s.homeZone)?.id
+                g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
             }
         } else if (showOverlay) {

@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.copilot.ShiftAction
 import ar.driverai.bridge.copilot.ShiftBrief
-import ar.driverai.bridge.copilot.ShiftCopilot
+import ar.driverai.bridge.copilot.ShiftBriefSource
+import ar.driverai.bridge.copilot.CopilotFeedback
+import ar.driverai.bridge.copilot.CopilotLogStats
 import ar.driverai.bridge.copilot.ShiftMoment
 import ar.driverai.bridge.data.ShiftStats
 import ar.driverai.bridge.engine.Fmt
@@ -50,15 +52,11 @@ fun rememberShiftBrief(now: Long): ShiftBrief? {
     val day by g.radar.dayForecast.collectAsState()
     val short by g.radar.forecast.collectAsState()
     val settings by g.settings.collectAsState()
-    val city = ar.driverai.bridge.intel.Cities.byId(settings.cityId)
+    val entries by g.historyRepo.entries.collectAsState(initial = emptyList())
+    val shiftStart by g.historyRepo.shiftStart.collectAsState(initial = null)
     val f = day ?: short ?: return null
-    val zoneId = city.zoneByName(settings.currentZone ?: settings.homeZone)?.id
-    return remember(f, zoneId, settings.effectiveCostPerKm, settings.minGrossPerHour, now / 60_000L) {
-        ShiftCopilot.build(
-            forecast = f, city = city, currentZoneId = zoneId, now = now,
-            costPerKm = settings.effectiveCostPerKm, referenceGrossPerHour = settings.minGrossPerHour,
-            fmt = ::formatHomeTime,
-        )
+    return remember(f, settings, entries, shiftStart, now / 60_000L) {
+        ShiftBriefSource.build(f, settings, entries, shiftStart, now, ::formatHomeTime)
     }
 }
 
@@ -103,9 +101,15 @@ fun ShiftHeroCard(brief: ShiftBrief, modifier: Modifier = Modifier, compact: Boo
                 val leave = m.leaveAt
                 SectionCaption(if (leave != null) "Salida sugerida ${formatHomeTime(leave)} · llegada ~${formatHomeTime(a)}" else "Llegada estimada ~${formatHomeTime(a)}")
             }
+            val basis = listOfNotNull(
+                "ofertas observadas".takeIf { m.observed },
+                "tu historial".takeIf { m.personal },
+                "hecho con fuente".takeIf { m.concrete },
+            ).ifEmpty { listOf("patrón horario") }
             SectionCaption(
-                (if (m.concrete) "Basado en un hecho con fuente" else "Basado en patrón horario e historial") +
+                "Basado en: " + basis.joinToString(", ") +
                     " · índice relativo, no es cantidad de viajes ni ganancia asegurada. Vos decidís.",
+                Modifier.testTag("shift_basis"),
             )
         }
     }
@@ -203,6 +207,73 @@ fun ShiftTimeline(moments: List<ShiftMoment>, onOpenAi: () -> Unit, aiFresh: Boo
             OutlinedButton(onClick = onOpenAi, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("plan_ask_ai")) {
                 Text("Sumar eventos de hoy con IA")
             }
+        }
+    }
+}
+
+/** Respuesta rápida del conductor a la recomendación vigente (queda en la bitácora del piloto). */
+@Composable
+fun ShiftFeedbackRow(brief: ShiftBrief, shiftActive: Boolean) {
+    if (!shiftActive) return
+    val m = brief.move
+    if (m.action != ShiftAction.MOVERSE && m.action != ShiftAction.PREPARARSE) return
+    val g = DriverAiApp.graph
+    val scope = rememberCoroutineScope()
+    val log by g.copilotLog.entries.collectAsState(initial = emptyList())
+    val current = log.firstOrNull { it.key == m.key } ?: return
+    if (current.feedback != null) {
+        SectionCaption("Anotado: ${CopilotFeedback.valueOf(current.feedback).label}. Te sigo avisando si cambia.", Modifier.testTag("shift_feedback_done"))
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        androidx.compose.material3.Button(
+            onClick = { scope.launch { g.copilotLog.feedback(current.id, CopilotFeedback.VOY, System.currentTimeMillis()) } },
+            modifier = Modifier.weight(1f).testTag("shift_feedback_go"),
+        ) { Text("Voy", maxLines = 1) }
+        OutlinedButton(
+            onClick = { scope.launch { g.copilotLog.feedback(current.id, CopilotFeedback.ME_QUEDO, System.currentTimeMillis()) } },
+            modifier = Modifier.weight(1f).testTag("shift_feedback_stay"),
+        ) { Text("Me quedo", maxLines = 1) }
+    }
+}
+
+/** Bitácora del piloto: cuántas recomendaciones, cuántas seguiste y qué pasó después. Exporta CSV sin datos personales. */
+@Composable
+fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
+    val g = DriverAiApp.graph
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val log by g.copilotLog.entries.collectAsState(initial = emptyList())
+    val history by g.historyRepo.entries.collectAsState(initial = emptyList())
+    val outcomes = remember(log, history) { CopilotLogStats.outcomes(log, history) }
+    val st = remember(outcomes) { CopilotLogStats.stats(outcomes, System.currentTimeMillis()) }
+    Section("Bitácora del piloto", Modifier.fillMaxWidth().testTag("copilot_log")) {
+        if (log.isEmpty()) {
+            SectionCaption("Se llena sola durante el turno: cada recomendación, tu respuesta y las ofertas que llegaron en los 30 min siguientes.")
+            return@Section
+        }
+        Text("${st.recommendations} recomendaciones · ${st.withFeedback} con respuesta", style = MaterialTheme.typography.bodyMedium)
+        Text("Movimientos: ${st.followedMoves} seguidos · ${st.declinedMoves} no", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        if (st.convienenAfterFollowedMove != null || st.convienenAfterStay != null) {
+            SectionCaption(
+                "Ofertas que convienen en 30 min: " +
+                    (st.convienenAfterFollowedMove?.let { "tras moverte ${String.format(java.util.Locale.US, "%.1f", it).replace('.', ',')}" } ?: "tras moverte —") + " · " +
+                    (st.convienenAfterStay?.let { "tras quedarte ${String.format(java.util.Locale.US, "%.1f", it).replace('.', ',')}" } ?: "tras quedarte —") +
+                    ". Muestra chica: sirve para el piloto, no es una prueba.",
+            )
+        }
+        SectionCaption("Incluye solo hora, zona del catálogo, acción y conteos. Sin direcciones, pasajeros ni GPS. Lo compartís vos.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                val body = CopilotLogStats.csv(outcomes, tz, driverAlias)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "DriverAI · bitácora del copiloto")
+                    putExtra(android.content.Intent.EXTRA_TEXT, body)
+                }
+                ctx.startActivity(android.content.Intent.createChooser(send, "Compartir bitácora").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }, modifier = Modifier.weight(1f).testTag("copilot_log_share")) { Text("Compartir CSV", maxLines = 1) }
+            TextButton(onClick = { scope.launch { g.copilotLog.clear() } }, modifier = Modifier.testTag("copilot_log_clear")) { Text("Borrar") }
         }
     }
 }

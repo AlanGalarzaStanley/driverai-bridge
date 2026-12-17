@@ -46,7 +46,14 @@ data class ShiftMove(
     val confidence: Double = 0.0,
     /** true si la recomendación se apoya en un hecho concreto (evento, vuelo, paro, lluvia, informe IA). */
     val concrete: Boolean = false,
-)
+    /** true si pesó el pulso observado (ofertas que llegaron de verdad al teléfono en este turno). */
+    val observed: Boolean = false,
+    /** true si pesó tu historial en esa zona y franja. */
+    val personal: Boolean = false,
+) {
+    /** Clave estable para detectar un cambio de recomendación (alertas y bitácora). */
+    val key: String get() = "${action.name}:${targetZoneId ?: "-"}"
+}
 
 /** Momento próximo del turno (absorbe el antiguo Plan del día). */
 data class ShiftMoment(
@@ -85,6 +92,11 @@ object ShiftCopilot {
     const val PREPARE_MIN_INDEX = 55
     const val BUFFER_MIN = 10
     const val MAX_PREPARE_TRAVEL_MIN = 60
+    /** Peso del pulso observado sobre la zona actual: entra trabajo (+25 %) o lleva un rato seco (−30 %). */
+    const val HOT_MULT = 1.25
+    const val DRY_MULT = 0.7
+    const val DRY_MIN_CONFIDENCE = 0.35
+    const val OBSERVED_CONFIDENCE = 0.7
     const val ROAD_FACTOR = 1.35
     private const val MINUTE = 60_000L
 
@@ -95,12 +107,14 @@ object ShiftCopilot {
         now: Long,
         costPerKm: Double? = null,
         referenceGrossPerHour: Double? = null,
+        pulse: OfferPulse? = null,
+        learning: Map<String, ZoneLearning> = emptyMap(),
         fmt: (Long) -> String,
     ): ShiftBrief {
         val tz = runCatching { ZoneId.of(city.timeZone) }.getOrDefault(ZoneId.of("America/Argentina/Buenos_Aires"))
         val current = city.zone(currentZoneId)
         val bestNow = rankingAt(forecast, now)
-        val move = decide(forecast, city, current?.id, current?.name, now, tz, costPerKm, referenceGrossPerHour, bestNow, fmt)
+        val move = decide(forecast, city, current?.id, current?.name, now, tz, costPerKm, referenceGrossPerHour, bestNow, pulse, learning, fmt)
         return ShiftBrief(
             generatedAt = now,
             currentZoneId = current?.id,
@@ -123,6 +137,8 @@ object ShiftCopilot {
         costPerKm: Double?,
         refGph: Double?,
         bestNow: List<ZoneWindow>,
+        pulse: OfferPulse?,
+        learning: Map<String, ZoneLearning>,
         fmt: (Long) -> String,
     ): ShiftMove {
         val top = bestNow.firstOrNull() ?: return ShiftMove(
@@ -134,17 +150,33 @@ object ShiftCopilot {
                 ShiftAction.SIN_REFERENCIA, "Mejor zona ahora: ${top.zoneName}",
                 listOfNotNull(
                     reasonOf(top),
-                    "Elegí dónde estás para que calcule si conviene el traslado.",
+                    "Elegí dónde estás para que calcule si conviene el traslado y aprenda de tus ofertas.",
                 ),
                 targetZoneId = top.zoneId, targetZoneName = top.zoneName,
                 confidence = top.confidence, concrete = isConcrete(top),
             )
         }
+        val factor = learningFactors(learning)
+        val fCur = factor[curId] ?: 1.0
+        val pulseMult = when {
+            pulse == null -> 1.0
+            pulse.hot -> HOT_MULT
+            pulse.dry -> DRY_MULT
+            else -> 1.0
+        }
+        val pulseLine = pulse?.let { pulseText(it, curName) }
+        val curLearn = learning[curId]?.let { learningText(it, curName) }
+        val dry = pulse?.dry == true
+        val minAdvantage = if (dry) MIN_INDEX_ADVANTAGE / 2 else MIN_INDEX_ADVANTAGE
+        val minConfidence = if (dry) DRY_MIN_CONFIDENCE else MIN_CONFIDENCE
+
         val horizonEnd = now + HORIZON_MIN * MINUTE
         val stay = opportunity(f, curId, now, horizonEnd)
-        val stayScore = (stay?.first ?: 0.0) * HORIZON_MIN
+        val stayIdx = (stay?.first ?: 0.0) * fCur * pulseMult
+        val stayConf = stay?.second ?: 0.0
+        val stayScore = stayIdx * HORIZON_MIN
 
-        // 1) ¿Conviene moverse ya?
+        // 1) ¿Conviene moverse ya? Oportunidad × minutos productivos (sin viaje vacío ni costo del traslado).
         data class Cand(val w: ZoneWindow, val t: TravelEstimate, val score: Double, val idx: Double, val conf: Double)
         val cands = city.zones.asSequence().filter { it.id != curId }.mapNotNull { z ->
             val t = travel(curId, z.id, now, tz, costPerKm) ?: return@mapNotNull null
@@ -153,26 +185,27 @@ object ShiftCopilot {
             val costMin = costMinutes(t.costArs, refGph)
             val productive = (HORIZON_MIN - t.minutes - costMin).coerceAtLeast(0.0)
             val w = bestNow.firstOrNull { it.zoneId == z.id } ?: f.at(z.id, now) ?: return@mapNotNull null
-            Cand(w, t, opp.first * productive, opp.first, opp.second)
+            val idx = opp.first * (factor[z.id] ?: 1.0)
+            Cand(w, t, idx * productive, idx, opp.second)
         }.toList()
         val best = cands.maxByOrNull { it.score }
-        val stayIdx = stay?.first ?: 0.0
-        val stayConf = stay?.second ?: 0.0
         if (best != null && stayScore > 0) {
             val gain = best.score / stayScore - 1.0
             val conf = minOf(best.conf, stayConf)
-            if (gain >= MIN_NET_GAIN && best.idx - stayIdx >= MIN_INDEX_ADVANTAGE && conf >= MIN_CONFIDENCE) {
+            if (gain >= MIN_NET_GAIN && best.idx - stayIdx >= minAdvantage && conf >= minConfidence) {
                 val arrive = now + best.t.minutes * MINUTE
                 return ShiftMove(
                     ShiftAction.MOVERSE, "Movete a ${best.w.zoneName}",
                     listOfNotNull(
+                        pulseLine.takeIf { dry },
                         reasonOf(best.w),
+                        learning[best.w.zoneId]?.let { learningText(it, best.w.zoneName) },
                         travelText(best.t),
                         "Aun descontando el viaje vacío, rinde +${pct(gain)}% de oportunidad que quedarte en $curName (próx. ${HORIZON_MIN} min).",
-                    ),
+                    ).take(4),
                     targetZoneId = best.w.zoneId, targetZoneName = best.w.zoneName,
                     arriveAt = arrive, travel = best.t, netGainPct = pct(gain), confidence = conf,
-                    concrete = isConcrete(best.w),
+                    concrete = isConcrete(best.w), observed = dry, personal = learning.containsKey(best.w.zoneId),
                 )
             }
         }
@@ -195,13 +228,13 @@ object ShiftCopilot {
         if (prepare != null) {
             val (p, t, _) = prepare
             val leave = p.slotStart - ((t?.minutes ?: 0) + BUFFER_MIN) * MINUTE
-            val stayLine = stayLine(curName, stayIdx)
+            val stayLine = pulseLine ?: stayLine(curName, stay?.first ?: 0.0)
             if (p.zoneId == curId) {
                 return ShiftMove(
                     ShiftAction.PREPARARSE, "Quedate en $curName: se viene un pico a las ${fmt(p.slotStart)}",
                     listOfNotNull(reasonOf(p), stayLine),
                     targetZoneId = p.zoneId, targetZoneName = p.zoneName, leaveAt = null, arriveAt = p.slotStart,
-                    confidence = p.confidence, concrete = true,
+                    confidence = p.confidence, concrete = true, observed = pulseLine != null,
                 )
             }
             return if (leave <= now) ShiftMove(
@@ -213,35 +246,67 @@ object ShiftCopilot {
                 ShiftAction.PREPARARSE, "Quedate en $curName. A las ${fmt(leave)} salí a ${p.zoneName}",
                 listOfNotNull(reasonOf(p), t?.let(::travelText), stayLine),
                 targetZoneId = p.zoneId, targetZoneName = p.zoneName, leaveAt = leave, arriveAt = p.slotStart,
-                travel = t, confidence = p.confidence, concrete = true,
+                travel = t, confidence = p.confidence, concrete = true, observed = pulseLine != null,
             )
         }
 
-        // 3) Quedarse, con o sin evidencia fuerte.
+        // 3) Quedarse. El pulso observado manda sobre el patrón: si está entrando trabajo, no te muevas.
         val curWin = f.at(curId, now)
+        if (pulse?.hot == true) {
+            return ShiftMove(
+                ShiftAction.QUEDARSE, "Quedate en $curName: está entrando trabajo",
+                listOfNotNull(pulseLine, curLearn, best?.let { "Moverte a ${it.w.zoneName} no compensa el viaje vacío con este ritmo." }).take(3),
+                targetZoneId = curId, targetZoneName = curName,
+                confidence = maxOf(curWin?.confidence ?: 0.0, OBSERVED_CONFIDENCE), observed = true, personal = curLearn != null,
+            )
+        }
         val anyConcrete = bestNow.any(::isConcrete)
         if (!anyConcrete && (curWin?.confidence ?: 0.0) < MIN_CONFIDENCE) {
             return ShiftMove(
                 ShiftAction.POCA_EVIDENCIA, "Sin señal fuerte: trabajá donde estás",
                 listOfNotNull(
+                    pulseLine,
                     "Ninguna señal de esta franja justifica gastar en un traslado vacío.",
                     best?.let { "Si querés comparar: ${it.w.zoneName} (${it.w.index}) contra $curName (${curWin?.index ?: "-"})." },
-                ),
+                ).take(3),
                 targetZoneId = curId, targetZoneName = curName, confidence = curWin?.confidence ?: 0.0,
+                observed = pulseLine != null,
             )
         }
         val why = when {
             best == null -> "No hay otra zona cercana con pronóstico comparable."
-            best.idx - stayIdx < MIN_INDEX_ADVANTAGE -> "Ninguna zona cercana está claramente mejor (${best.w.zoneName}: ${best.w.index})."
+            best.idx - stayIdx < minAdvantage -> "Ninguna zona cercana está claramente mejor (${best.w.zoneName}: ${best.w.index})."
             else -> "${best.w.zoneName} está más alta, pero el viaje vacío (${best.t.minutes} min) se come la ventaja."
         }
         return ShiftMove(
             ShiftAction.QUEDARSE, "Quedate en $curName",
-            listOfNotNull(curWin?.let(::reasonOf), why),
+            listOfNotNull(pulseLine, curWin?.let(::reasonOf), curLearn, why).take(3),
             targetZoneId = curId, targetZoneName = curName, confidence = curWin?.confidence ?: stayConf,
-            concrete = curWin?.let(::isConcrete) ?: false,
+            concrete = curWin?.let(::isConcrete) ?: false, observed = pulseLine != null, personal = curLearn != null,
         )
     }
+
+    /**
+     * Factor por zona según tu historial en esta franja: compara la tasa de ofertas que te convinieron en cada
+     * zona contra tu promedio. Acotado a 0,85–1,20 para que corrija el pronóstico sin reemplazarlo.
+     */
+    fun learningFactors(learning: Map<String, ZoneLearning>): Map<String, Double> {
+        if (learning.isEmpty()) return emptyMap()
+        val total = learning.values.sumOf { it.samples }
+        val overall = if (learning.size >= 2) learning.values.sumOf { it.convieneRate * it.samples } / total else 0.5
+        return learning.mapValues { (_, l) -> (1.0 + (l.convieneRate - overall) * 0.8).coerceIn(0.85, 1.2) }
+    }
+
+    private fun pulseText(p: OfferPulse, zone: String?): String? = when {
+        p.hot -> "Observado: ${p.offers} ofertas en ${p.windowMin} min en ${zone ?: "tu zona"} (${p.convienen} te convienen)."
+        p.dry -> "Observado: llevás ${p.minutesSinceLast} min sin ofertas en ${zone ?: "tu zona"}."
+        p.offers > 0 -> "Observado: ${p.offers} ofertas en ${p.windowMin} min (${p.convienen} te convienen)."
+        else -> null
+    }
+
+    private fun learningText(l: ZoneLearning, zone: String?): String =
+        "Tu historial a esta hora en ${zone ?: "esa zona"}: te convino el ${(l.convieneRate * 100).roundToInt()} % de ${l.samples} ofertas" +
+            (l.avgGrossPerHour?.let { " · ${"$"}${String.format(java.util.Locale.US, "%,.0f", it).replace(',', '.')}/h promedio" } ?: "") + "."
 
     // ---------- próximos momentos ----------
 

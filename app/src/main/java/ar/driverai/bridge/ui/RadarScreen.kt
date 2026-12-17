@@ -40,6 +40,7 @@ import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.ShiftCalculator
 import ar.driverai.bridge.intel.AiReport
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.CityPack
 import ar.driverai.bridge.intel.CityZone
@@ -82,6 +83,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     val shiftStart by g.historyRepo.shiftStart.collectAsState(initial = null)
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
     val moneyEntries by g.walletRepo.entries.collectAsState(initial = emptyList())
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); clock = System.currentTimeMillis() } }
 
@@ -106,6 +108,13 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
                 ShiftZonePicker(city, brief?.currentZoneName)
                 if (brief != null) ShiftHeroCard(brief)
+                if (brief != null) ShiftFeedbackRow(brief, shiftStart != null)
+                if (shiftStart == null) {
+                    OutlinedButton(
+                        onClick = { scope.launch { g.historyRepo.startShift(System.currentTimeMillis()) } },
+                        modifier = Modifier.fillMaxWidth().testTag("shift_start"),
+                    ) { Text("Iniciar turno: activar pulso, avisos y bitácora", maxLines = 2) }
+                }
                 if (brief != null && brief.bestNow.isNotEmpty()) {
                     SectionCaption("Ranking de esta franja · tocá \"¿Por qué?\" para ver el motivo")
                     brief.bestNow.forEachIndexed { i, w -> ZoneRecommendationCard(i + 1, w) }
@@ -194,6 +203,8 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                     }
                 }
             }
+
+            CopilotLogSection(java.time.ZoneId.of(city.timeZone), settings.fleetDriverAlias)
 
             RadarWeatherCard()
             ServerContextCard(System.currentTimeMillis())

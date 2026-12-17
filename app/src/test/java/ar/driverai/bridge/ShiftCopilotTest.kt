@@ -1,6 +1,14 @@
 package ar.driverai.bridge
 
+import ar.driverai.bridge.copilot.CopilotFeedback
+import ar.driverai.bridge.copilot.CopilotLogEntry
+import ar.driverai.bridge.copilot.CopilotLogStats
+import ar.driverai.bridge.copilot.OfferPulse
+import ar.driverai.bridge.copilot.OfferPulseCalc
 import ar.driverai.bridge.copilot.ShiftAction
+import ar.driverai.bridge.copilot.ZoneLearning
+import ar.driverai.bridge.data.HistoryEntry
+import ar.driverai.bridge.engine.DataSource
 import ar.driverai.bridge.copilot.ShiftCopilot
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.Contribution
@@ -110,5 +118,86 @@ class ShiftCopilotTest {
         val noche = LocalDateTime.of(2026, 11, 25, 2, 0).atZone(tz).toInstant().toEpochMilli()
         assertTrue(ShiftCopilot.speedKmh(pico, tz) < ShiftCopilot.speedKmh(now, tz))
         assertTrue(ShiftCopilot.speedKmh(noche, tz) > ShiftCopilot.speedKmh(now, tz))
+    }
+
+    private fun offer(at: Long, conviene: Boolean, zone: String? = "palermo", source: DataSource = DataSource.ACCESSIBILITY, gph: Double = 15_000.0) =
+        HistoryEntry(at = at, verdict = if (conviene) "CONVIENE" else "NO_CONVIENE", fare = 5000.0, totalKm = 8.0, totalMin = 20.0,
+            grossPerKm = 625.0, grossPerHour = gph, source = source, id = "o$at", originZoneId = zone)
+
+    @Test fun pulso_cuentaSoloOfertasLeidasEnElTurnoYLaZona() {
+        val shift = now - 60 * min
+        val e = listOf(
+            offer(now - 5 * min, true), offer(now - 10 * min, true), offer(now - 20 * min, false),
+            offer(now - 8 * min, true, zone = "recoleta"),            // otra zona
+            offer(now - 6 * min, true, source = DataSource.MANUAL),   // cargada a mano
+            offer(now - 90 * min, true),                              // antes del turno
+        )
+        val p = OfferPulseCalc.pulse(e, now, shift, "palermo")!!
+        assertEquals(3, p.offers)
+        assertEquals(2, p.convienen)
+        assertEquals(5, p.minutesSinceLast)
+        assertTrue(p.hot)
+        assertEquals(null, OfferPulseCalc.pulse(e, now, null, "palermo"))
+    }
+
+    @Test fun pulsoSeco_cuentaDesdeElInicioDelTurno() {
+        val p = OfferPulseCalc.pulse(emptyList(), now, now - 25 * min, "palermo")!!
+        assertEquals(25, p.minutesSinceLast)
+        assertTrue(p.dry)
+    }
+
+    @Test fun zonaCaliente_observadoGanaAlPronosticoYNoTeMueve() {
+        val zones = mapOf<String, (Int) -> Pair<Int, Boolean>>("palermo" to { _ -> 30 to false }, "villa_crespo" to { _ -> 80 to true })
+        val hot = OfferPulse(30, offers = 5, convienen = 3, minutesSinceLast = 2, medianGrossPerHour = 16_000.0)
+        // Sin pulso se mueve (ver primer test); con trabajo entrando, el factor +25 % no alcanza para 30 vs 80,
+        // así que comprobamos el caso más justo: zona cercana algo mejor.
+        val near = mapOf<String, (Int) -> Pair<Int, Boolean>>("palermo" to { _ -> 50 to false }, "villa_crespo" to { _ -> 66 to true })
+        val sin = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, fmt = fmt)
+        assertEquals(ShiftAction.MOVERSE, sin.move.action)
+        val con = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, pulse = hot, fmt = fmt)
+        assertEquals(ShiftAction.QUEDARSE, con.move.action)
+        assertTrue(con.move.observed)
+        assertTrue(con.move.reasons.first().startsWith("Observado: 5 ofertas"))
+        assertTrue(zones.isNotEmpty())
+    }
+
+    @Test fun zonaSeca_bajaElUmbralYSugiereMoverse() {
+        val near = mapOf<String, (Int) -> Pair<Int, Boolean>>("palermo" to { _ -> 50 to false }, "villa_crespo" to { _ -> 56 to false })
+        val sin = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, fmt = fmt)
+        assertNotEquals(ShiftAction.MOVERSE, sin.move.action)
+        val dry = OfferPulse(30, offers = 0, convienen = 0, minutesSinceLast = 28, medianGrossPerHour = null)
+        val con = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, pulse = dry, fmt = fmt)
+        assertEquals(ShiftAction.MOVERSE, con.move.action)
+        assertTrue(con.move.reasons.first().contains("28 min sin ofertas"))
+    }
+
+    @Test fun aprendizaje_requiereMuestrasYAcotaElFactor() {
+        val tzLocal = tz
+        val e = (1..6).map { offer(now - it * 86_400_000L, conviene = true, zone = "palermo") } +
+            (1..6).map { offer(now - it * 86_400_000L - 1000, conviene = false, zone = "recoleta") } +
+            (1..3).map { offer(now - it * 86_400_000L - 2000, conviene = true, zone = "belgrano") }
+        val l = OfferPulseCalc.learning(e, now, tzLocal)
+        assertEquals(setOf("palermo", "recoleta"), l.keys)
+        val f = ShiftCopilot.learningFactors(l)
+        assertEquals(1.2, f["palermo"]!!, 1e-9)
+        assertEquals(0.85, f["recoleta"]!!, 1e-9)
+        assertTrue(ShiftCopilot.learningFactors(mapOf("x" to ZoneLearning("x", 10, 0.5, null)))["x"] == 1.0)
+    }
+
+    @Test fun bitacora_resultadosYCsvSinDatosPersonales() {
+        val e1 = CopilotLogEntry("a", now - 90 * min, ShiftAction.MOVERSE.name, "Movete a Palermo", "recoleta", "palermo", 30, 0.7, true, false, false, CopilotFeedback.VOY.name)
+        val e2 = CopilotLogEntry("b", now - 50 * min, ShiftAction.QUEDARSE.name, "Quedate en Palermo", "palermo", "palermo", null, 0.6, false, true, false)
+        val h = listOf(offer(now - 80 * min, true), offer(now - 75 * min, true), offer(now - 40 * min, false))
+        val out = CopilotLogStats.outcomes(listOf(e1, e2), h)
+        assertEquals(2, out[0].convienen30)
+        assertEquals(10, out[0].firstOfferMin)
+        val st = CopilotLogStats.stats(out, now)
+        assertEquals(1, st.followedMoves)
+        assertEquals(2.0, st.convienenAfterFollowedMove!!, 1e-9)
+        assertEquals(0.0, st.convienenAfterStay!!, 1e-9)
+        val csv = CopilotLogStats.csv(out, tz, "Chofer, 7")
+        assertTrue(csv.lines().first().startsWith("conductor,hora,accion"))
+        assertTrue(csv.contains("Chofer  7,"))
+        assertEquals(3, csv.trim().lines().size)
     }
 }
