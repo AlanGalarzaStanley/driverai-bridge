@@ -3,7 +3,7 @@
 Estado: **E** = ejecutada y pasó · **CI** = ejecutada y pasó en GitHub Actions · **P** = pendiente (requiere teléfono real o Uber).
 
 ## Cambios de `manus/premium-driver-cockpit`
-- Lector de accesibilidad: recoge texto efímero de eventos de Uber cuando Android devuelve otra ventana, limpia datos al cambiar de app/ventana y no actúa sobre controles. **CI con simulador: pasó (run 32); prueba física de solicitud entrante: P.**
+- Lector de accesibilidad: recoge texto efímero de eventos de Uber cuando Android devuelve otra ventana, limpia datos al cambiar de app/ventana y no actúa sobre controles. **El conductor confirma que la lectura de ofertas funciona en Uber; falta registrar una matriz reproducible de dispositivo/Android/versión de Uber y distinguir qué casos pasan por accesibilidad u OCR.**
 - Rating del pasajero: umbral explícito 1–5; rating ausente/ambiguo/de baja confianza → REVISAR; rating bajo no produce tarifa piso; no se confunde una etiqueta genérica de usuario. **Unitarias, lint y emulador: CI (run 32).**
 - Open-Meteo: solo build debug privada, punto fijo CABA Centro, sin GPS, con atribución/licencia; release apagado hasta fuente/plan autorizado. **CI (tests con respuesta simulada): pasó (run 32); petición real/uso en teléfono: P.**
 - Home/cockpit muestra billetera, km y estado de fuentes; vuelos, cruceros, eventos y demanda por franja siguen sin feed verificado.
@@ -77,9 +77,9 @@ El run `45628698011` validó el commit `d1619ce` en runner Linux x86_64 y emulad
 ## D. Lectura de ofertas reales de Uber
 | Prueba | Estado |
 |---|---|
-| ¿Uber Driver expone el texto de la oferta por accesibilidad? | **P** — la prueba automática previa no detectó; falta repetir en la nueva versión |
-| ¿OCR puede leer una oferta real? | **E (una muestra)** — el APK `713f1fe` leyó una oferta; no cubre todos los diseños |
-| Precisión del parser con textos reales (usar Diagnóstico → "Registrar lectura reducida" → copiar registro reducido; no compartir captura ni texto crudo) | **E parcial** — 1 lectura OCR; faltan más ofertas y validar Accesibilidad |
+| ¿La lectura de ofertas funciona en Uber Driver? | **Confirmada por el conductor**; falta documentar versión/dispositivo, ruta (accesibilidad u OCR), formatos y tasa de lecturas correctas |
+| ¿OCR puede leer una oferta real? | **E (una muestra histórica)** — el APK `713f1fe` leyó una oferta; la confirmación actual del conductor no identifica por sí sola qué ruta leyó cada oferta |
+| Precisión y cobertura por ruta (usar Diagnóstico → "Registrar lectura reducida" → copiar registro reducido; no compartir captura ni texto crudo) | **Parcial** — Uber funciona según el conductor; falta medir aciertos, duplicados, falsos positivos y separar accesibilidad de OCR |
 
 ## E. Regresión y seguridad
 | Prueba | Estado |
@@ -89,7 +89,7 @@ El run `45628698011` validó el commit `d1619ce` en runner Linux x86_64 y emulad
 | Web y funciones Supabase no modificadas | E (no se tocaron) |
 
 ## Protocolo para la siguiente prueba física
-1. Usar el APK validado `0.1.0-c39ba09` o posterior (ver `BUILD_AND_INSTALL.md`). Anotar modelo, Android y versión de Uber Driver; no anotar datos personales.
+1. Usar el APK más reciente con CI verde (ver `BUILD_AND_INSTALL.md`). Anotar modelo, Android y versión de Uber Driver; no anotar datos personales.
 2. En Ajustes, cargar al menos un umbral personal —no usar valores inventados— para que el veredicto pueda evaluarse.
 3. En Inicio, activar la lectura automática y habilitar el servicio de Accesibilidad de DriverAI.
 4. En Diagnóstico, activar **Registrar lectura reducida** antes de abrir Uber Driver.

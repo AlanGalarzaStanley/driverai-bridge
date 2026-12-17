@@ -98,6 +98,47 @@ fun DiagnosticsScreen(activity: Activity) {
             row("Tarjeta flotante", g.overlay.canShowOverlay(), if (g.overlay.isCardVisible) "visible" else "oculta")
             Text("Escaneos: ${g.pipeline.scans} · Ofertas detectadas: ${g.pipeline.offersDetected}")
         }
+        Section("Diagnóstico del lector") {
+            Text(
+                "Si una oferta no se leyó, tocá «Copiar diagnóstico» y mandalo al soporte del piloto. " +
+                    "Incluye qué campos se encontraron y cuáles faltaron, nunca texto de la pantalla, direcciones ni capturas.",
+                style = MaterialTheme.typography.bodySmall, color = TextMuted,
+            )
+            Text("Latencia evento→decisión: ${g.pipeline.latency.summary()}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("diag_latency"))
+            Text("Duplicados evitados: ${g.pipeline.duplicatesSuppressed} · ${g.pipeline.ocrGate.summary()}", style = MaterialTheme.typography.bodySmall)
+            val traces = remember(refresh, g.pipeline.scans) { g.pipeline.traces.all() }
+            traces.takeLast(3).reversed().forEach { t ->
+                Text("· ${t.recognition.label}: ${t.missingFields.takeIf { it.isNotEmpty() }?.let { "faltan " + it.joinToString(", ") } ?: "campos completos"} (${t.source.name})",
+                    style = MaterialTheme.typography.bodySmall)
+            }
+            fun exportText(): String = ar.driverai.bridge.capture.DiagnosticExport.build(
+                appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) ${BuildConfig.BUILD_TYPE}",
+                device = "${Build.MANUFACTURER} ${Build.MODEL} Android ${Build.VERSION.RELEASE}",
+                permissions = mapOf(
+                    "accesibilidad" to DriverAccessibilityService.isEnabled(activity),
+                    "servicio_conectado" to (DriverAccessibilityService.instance != null),
+                    "superposicion" to Settings.canDrawOverlays(activity),
+                    "captura_activa" to capturing,
+                    "notificaciones" to NotificationManagerCompat.from(activity).areNotificationsEnabled(),
+                ),
+                traces = g.pipeline.traces.all(),
+                latency = g.pipeline.latency,
+                ocr = g.pipeline.ocrGate,
+                scans = g.pipeline.scans,
+                offers = g.pipeline.offersDetected,
+                duplicatesSuppressed = g.pipeline.duplicatesSuppressed,
+            )
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    activity.getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("DriverAI diagnóstico", exportText()))
+                }, modifier = Modifier.testTag("btn_copy_reader_diagnostic")) { Text("Copiar diagnóstico") }
+                OutlinedButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, exportText())
+                    activity.startActivity(Intent.createChooser(send, "Enviar diagnóstico"))
+                }, modifier = Modifier.testTag("btn_share_reader_diagnostic")) { Text("Compartir") }
+            }
+        }
         Section("Backend Supabase") {
             Button(onClick = {
                 backendMsg = "Probando…"

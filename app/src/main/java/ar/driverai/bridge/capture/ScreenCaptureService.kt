@@ -81,12 +81,17 @@ class ScreenCaptureService : Service() {
     private fun resetIdle() { handler.removeCallbacks(idleStop); handler.postDelayed(idleStop, IDLE_MS) }
 
     /** Captura un único cuadro, lo procesa localmente y lo descarta. */
-    fun captureOnce() {
+    /** @param manual true si el conductor tocó «Leer oferta»; solo entonces se muestran avisos de fallo. */
+    fun captureOnce(manual: Boolean = true) {
         resetIdle()
         val g = DriverAiApp.graph
         g.pipeline.setStatus(PipelineStatus.LEYENDO)
         val image = reader?.acquireLatestImage()
-        if (image == null) { g.pipeline.setStatus(PipelineStatus.ERROR); g.overlay.showMessage("No se pudo capturar la pantalla. Probá de nuevo."); return }
+        if (image == null) {
+            g.pipeline.setStatus(PipelineStatus.ERROR)
+            if (manual) g.overlay.showMessage("No se pudo capturar la pantalla. Probá de nuevo.")
+            return
+        }
         val bitmap: Bitmap
         try {
             val plane = image.planes[0]
@@ -100,10 +105,19 @@ class ScreenCaptureService : Service() {
             try {
                 val lines = OcrEngine.recognizeLines(bitmap)
                 val found = g.pipeline.onScreenText(lines, DataSource.OCR)
-                if (!found) g.overlay.showMessage("No se detectó una oferta legible en pantalla.")
+                // El OCR automático no avisa fallos: sería ruido mientras se maneja. El diagnóstico lo registra.
+                if (!found && manual) {
+                    val message = if (lines.isEmpty()) {
+                        "No se reconoció texto en la captura. Asegurate de que la oferta esté visible e intentá de nuevo."
+                    } else {
+                        "Se leyó texto, pero no se reconoció una oferta. Dejá visibles la tarifa, el detalle del viaje y «Me interesa» o «Aceptar»."
+                    }
+                    g.overlay.showMessage(message)
+                }
             } catch (e: Exception) {
                 g.pipeline.setStatus(PipelineStatus.ERROR)
-                g.overlay.showMessage("Error de OCR. Probá de nuevo.")
+                g.pipeline.ocrGate.onResult(false)
+                if (manual) g.overlay.showMessage("Error de OCR. Probá de nuevo.")
             } finally { bitmap.recycle() }
         }
     }

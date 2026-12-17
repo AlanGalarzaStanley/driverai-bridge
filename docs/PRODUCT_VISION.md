@@ -10,6 +10,42 @@ El copiloto empieza el turno con un panorama del día —eventos, clima, vuelos,
 
 La ventaja no nace de una respuesta genérica de IA. Nace de combinar deprisa datos oportunos, rentabilidad verificable, historial propio y herramientas útiles para el trabajo, indicando siempre fuente, vigencia e incertidumbre.
 
+## Posicionamiento: Gridwise + Ruta Rentable para LATAM
+
+- **Gridwise** domina en EE.UU. el seguimiento de ingresos, la demanda por eventos y aeropuertos, y los informes. No evalúa ofertas en vivo ni opera en LATAM.
+- **Ruta Rentable, Viaje Rentable y UDDI** resuelven el semáforo de la oferta en LATAM, pero no anticipan dónde y cuándo trabajar.
+- **DriverAI** une las dos cosas en un copiloto en tiempo real: evalúa la oferta en cinco apps, muestra el radar de demanda por zona y hora, la demanda prevista en el destino, el límite de recogida, los informes y la exportación. Todo funciona local-first y sin automatizar toques.
+
+Detalle del modelo y las fuentes: [`RADAR_DEMANDA.md`](RADAR_DEMANDA.md).
+
+### Hoja de ruta propuesta
+1. Validar en teléfonos reales la lectura de DiDi, Cabify, inDrive y Bolt con muestras anonimizadas.
+2. Calibrar el índice: comparar el radar con las ofertas observadas por franja (historial propio) y ajustar los pesos.
+3. Desplegar `driverai-senales` con fuentes licenciadas (fixtures pagos, AA2000, AGP, comunicados de paros) para que la release no dependa de la carga manual.
+4. Agregar paquetes de ciudad (Córdoba, Rosario, Santiago, CDMX, Bogotá, Lima) con zonas, recintos y moneda.
+5. Ofrecer señal colaborativa entre conductores solo con consentimiento, autenticación y agregación anónima.
+6. Plan premium: radar completo, alertas proactivas por voz antes de cada pico e informes contables.
+
+## Brief del MVP (2026-11-25)
+
+**Para quién:** conductores de apps en el AMBA y flotas chicas (piloto de hasta 50 autos, ver [`PILOTO_FLOTA.md`](PILOTO_FLOTA.md)).
+**Promesa:** "Te digo en segundos si la oferta conviene y dónde conviene estar en la próxima hora."
+
+Principios de la pantalla principal:
+1. **Una pregunta por tarjeta**: *¿Dónde conviene estar?* (Ahora), *¿Estoy leyendo ofertas?* (Turno), *¿Qué fue la última oferta?* y *¿Cómo voy hoy?*.
+2. **Lo avanzado se esconde**: el contexto del servidor, las fuentes y la carga manual viven en "Ver detalles" del Radar; Ajustes muestra solo los mínimos, la recogida, la meta, las apps y los avisos.
+3. **Primeros pasos guiados** en tres pasos (mínimos, lectura, datos con IA), que se pueden ocultar.
+4. **Cuatro pestañas**: Inicio, Radar, Billetera y Más. Evaluar a mano y el copiloto se abren desde Inicio.
+
+### Ideas de pensamiento lateral
+- **Implementado:** la IA del propio conductor como "sensor" de eventos en tiempo real (Informe IA), alertas proactivas de pico y el resumen semanal por WhatsApp para la flota, sin servidor.
+- **Siguientes:**
+  - Fin de turno cerca de casa: sugerir zonas de demanda en la dirección de regreso.
+  - Tablero de aciertos: comparar lo previsto con lo observado y mostrar cuánto acierta el radar.
+  - Umbrales que aprenden del historial: proponer el mínimo $/km con el que el conductor ya gana su meta.
+  - Modo solo voz para manejar.
+  - Panel del responsable de flota, más adelante, con backend consentido.
+
 ## Punto de partida confirmado
 
 - El APK `713f1fe` pasó Android CI y el emulador.
@@ -17,8 +53,8 @@ La ventaja no nace de una respuesta genérica de IA. Nace de combinar deprisa da
 - La lectura automática por Accesibilidad todavía debe volver a probarse con esa versión.
 - La app ya tiene umbrales de tarifa, bruto por km/hora y margen; puede derivar costo variable por km de consumo y precio de combustible; guarda historial numérico, permite marcar una oferta como “La tomé” y estima bruto/hora del turno.
 - En la rama `manus/briefing-end-to-end` se está incorporando un primer paso explícito al iniciar el turno: consultar el reporte estratégico heredado y guardar un resumen mínimo local. Ese endpoint no identifica fuente, vigencia ni confianza de cada dato; por tanto, no es el escaneo diario de señales ni un índice de demanda nuevo y calibrado.
-- Siguen pendientes el briefing alimentado por fuentes autorizadas, índice de demanda por zona/franja, billetera completa, registro de gastos y sincronización con Gridwise LATAM.
-- El historial actual es un inicio, no una contabilidad: registrar “La tomé” no confirma que el viaje se completó ni que se cobró. Oferta, viaje aceptado, viaje terminado e ingreso liquidado deben mantenerse separados.
+- El historial local ya separa oferta observada, decisión del conductor, viaje completado y cobro confirmado; los cobros asociados se reflejan una sola vez en la billetera. Distancia/tiempo reales siguen siendo opcionales y manuales.
+- Siguen pendientes el briefing alimentado por fuentes autorizadas, índice de demanda por zona/franja calibrado, cierre contable completo (incluidos impuestos y costos fijos), sincronización con Gridwise LATAM y expansión de monedas/mercados más allá del piloto ARS.
 
 ## El producto en cuatro piezas
 
@@ -47,7 +83,7 @@ El turno es el puente entre una predicción y la realidad. El diario debe distin
 
 - **Oferta observada** y valores estimados.
 - **Aceptada / rechazada / cancelada**, solo cuando el conductor lo confirme; la app no toca Uber.
-- **Viaje completado** y, por separado, ingreso real recibido o corregido por el conductor.
+- **Viaje completado** y, por separado, ingreso real recibido o corregido por el conductor. La versión Android ahora permite registrar este recorrido localmente y vincular el cobro confirmado a Billetera; no deriva pagos de ofertas.
 - **Gastos** del turno: combustible, peajes, estacionamiento y otros costos que quiera registrar.
 - **Resultado del turno**: bruto, gastos variables, costos asignados, neto estimado, horas conectadas/trabajadas, km, objetivo diario y rendimiento por hora/km.
 
@@ -98,12 +134,14 @@ La IA explica un cálculo determinístico, resume el turno y contesta preguntas 
 
 ## Secuencia recomendada
 
-1. **Cerrar calibración del lector.** Repetir OCR en más ofertas y revalidar Accesibilidad automática; separar tarifa, recogida, viaje y confianza. Configurar umbrales personales.
+1. **Cerrar el ciclo del copiloto.** Repetir OCR en más ofertas y revalidar Accesibilidad automática; separar tarifa, recogida, viaje y confianza. Validar una transición de “viaje aceptado” con texto visible, sin ejecutar interacciones, antes de automatizar cualquier estado. Configurar umbrales personales.
 2. **Diseñar el “Briefing de turno” como la primera función estratégica.** Elegir zona y horario; mostrar clima, eventos, vuelos/barcos y patrones horarios con fuentes, caducidad y confianza. Empezar en una zona y sin predicciones de ganancia.
-3. **Construir en paralelo el diario y la billetera mínima local.** Registrar qué se predijo, qué oferta llegó, qué decidió el conductor y qué ingreso/gasto ocurrió. Esto crea la verdad de terreno necesaria para calibrar demanda y economía.
+3. **Evolucionar el diario y la billetera mínima local.** La app ya registra qué oferta llegó, qué decidió el conductor, si se completó y qué cobro confirmó; gastos y cobros quedan local-first. Falta mejorar correcciones/observación de resultados y luego usar datos agregados solo con consentimiento para calibrar demanda y economía.
 4. **Cruzar demanda y rentabilidad gradualmente.** Primero presentar índices independientes; después evaluar si las señales del destino mejoran resultados reales, manteniendo pisos económicos y explicaciones.
-5. **Agregar vehículo, mantenimiento y vencimientos.** Configuración de costos, recordatorios locales y corrección por fecha/km.
+5. **Validar el producto premium de flotas.** Empezar por vehículos, asignaciones, odómetro, mantenimiento y vencimientos; priorizar datos locales y probar el flujo con encargados antes de construir telemetría o un panel extenso.
 6. **Conectar DriverAI Bridge y Gridwise LATAM.** Diseñar identidad, API, consentimiento, retención, corrección y eliminación antes de cambiar backend o sitio. Añadir fuentes externas con licencias/contratos verificados.
+
+La propuesta de flotas y la señal colaborativa de actividad están detalladas en [`FLEET_AND_REALTIME_STRATEGY.md`](FLEET_AND_REALTIME_STRATEGY.md). Es una hipótesis de producto; no implica que haya backend multiusuario, ingestión de eventos o mapa de demanda implementados.
 
 ## Modelo de datos que conviene preservar
 
@@ -127,4 +165,4 @@ La primera versión debe ser **local-first**. No persistir texto crudo de Uber, 
 
 ## Decisión de producto
 
-**El siguiente bloque estratégico es “Inicio de turno: escaneo + índice de demanda”, acoplado desde el principio a un diario mínimo de resultados y costos.** El briefing entrega valor desde el primer turno; el diario permite saber si el índice y las recomendaciones ayudan de verdad. La decisión de una oferta debe combinar economía del viaje, demanda probable en destino y alternativa en la zona actual, siempre separando datos, predicción y confianza.
+**El siguiente bloque es validar el ciclo de oferta y estado aceptado con una muestra real, mientras se valida en paralelo el problema operativo de las flotas.** Después, priorizar el briefing de turno con fuentes y confianza y medirlo contra resultados del diario. La decisión de una oferta debe combinar economía del viaje, demanda probable en destino y alternativa en la zona actual, siempre separando datos, predicción y confianza.

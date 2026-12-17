@@ -7,6 +7,10 @@ plugins {
 
 val gitSha: String = (System.getenv("GITHUB_SHA") ?: "local").take(7)
 
+// Firma estable opcional (docs/SIGNING.md). La CI decodifica el secreto DRIVERAI_KEYSTORE_BASE64 en un
+// archivo temporal y exporta su ruta; sin esas variables se usa la firma debug del runner.
+val pilotKeystore: File? = System.getenv("DRIVERAI_KEYSTORE_FILE")?.let(::File)?.takeIf { it.isFile }
+
 android {
     namespace = "ar.driverai.bridge"
     compileSdk = 35
@@ -16,7 +20,8 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "0.1.0-$gitSha"
+        // versionName: <versión>-piloto-<sha corto>. versionCode: número de corrida de CI (creciente).
+        versionName = "0.2.0-piloto-$gitSha"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // arm64 (Samsung S10 y la mayoría), armv7 (equipos viejos), x86_64 (emulador de CI)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
@@ -24,9 +29,21 @@ android {
         buildConfigField("String", "GIT_SHA", "\"$gitSha\"")
     }
 
+    signingConfigs {
+        if (pilotKeystore != null) {
+            create("pilot") {
+                storeFile = pilotKeystore
+                storePassword = System.getenv("DRIVERAI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DRIVERAI_KEY_ALIAS")
+                keyPassword = System.getenv("DRIVERAI_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
-            // Firma de depuración estándar de Android. No hay claves de producción en el repo.
+            // Sin claves en el repo: firma estable del piloto si la CI tiene los secretos; si no, debug del runner.
+            if (pilotKeystore != null) signingConfig = signingConfigs.getByName("pilot")
             buildConfigField("boolean", "SIMULATOR_WATCH", "true")
         }
         release {

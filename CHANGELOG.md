@@ -1,13 +1,92 @@
 # Changelog
 
+## En desarrollo · Radar visual (2026-12-01)
+
+- El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.
+- Los puntos de eventos muestran fichas con tipo, ventana de impacto estimada, volumen disponible y confianza; los recintos principales usan coordenadas específicas cuando están catalogados.
+- Las listas de zonas, picos y el plan textual del día quedan detrás de «Ver señales, fuentes y clima» para reducir la carga de lectura.
+- La intensidad visual representa un índice heurístico explicable, no demanda observada ni probabilidad de viaje. El mapa necesita conexión y el proveedor de teselas debe revisarse antes de escalar el uso.
+
+
+## En desarrollo · Radar priorizado (2026-12-01)
+
+- Las señales de Radar se ordenan por prioridad operativa explicable: tipo, intensidad, confianza y escala del recinto cuando hay capacidad conocida.
+- La capacidad del teatro/arena modula el peso del evento en el índice; se muestra como aforo potencial, no como asistencia confirmada.
+- El informe externo solicita conteos de llegadas y partidas de vuelos por franja y arribos/partidas de cruceros; importa y muestra el detalle de volumen sin convertir datos ausentes en cero.
+- Las alertas de pico ahora incluyen confianza y una recomendación prudente de evaluar el reposicionamiento según tránsito y tiempo de viaje.
+- Añadida prueba unitaria de jerarquía por capacidad y de importación del detalle de vuelos.
+
 ## En desarrollo
+### Protección ante borrado accidental del historial (2026-12-01; CI pendiente)
+- El botón para borrar el historial ahora pide confirmación, explica que la acción no se puede deshacer y aclara que los cobros ya registrados en Billetera no se modifican.
+- Se añadió una prueba instrumentada para verificar que cancelar conserva el historial y confirmar lo elimina. Falta CI.
+
+## En desarrollo
+### Vigencia de informes externos y confianza del Radar (2026-12-01; CI verde)
+- La auditoría de product owner prioriza integridad de datos, confianza de lectura, rentabilidad real por turno y contexto de demanda con fuente/antigüedad explícitas.
+- Investigación inicial del público objetivo y preguntas para entrevistas: `docs/DRIVER_RESEARCH.md`.
+- La frescura del informe externo de IA se evalúa de forma centralizada: el onboarding no lo marca como vigente para siempre y el turno ofrece actualizarlo si venció. PR #6 integrado en `feature/v2-necesaria`; CI [run 46699677151, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/46699677151), incluyendo contrato backend y pruebas instrumentadas en emulador. La prueba en teléfono sigue pendiente.
+
+## En desarrollo
+### Confirmación compacta y estimaciones pendientes (2026-11-27, CI verde; prueba en teléfono pendiente)
+- La tarjeta compacta muestra un CTA accesible “La acepté” con objetivo táctil de 50 dp; al guardarse correctamente, confirma que la tarifa quedó como estimación pendiente en Billetera, no como ingreso real. Si el historial está desactivado, explica cómo habilitarlo; errores y transiciones inválidas no se presentan como éxito.
+- `markTaken` devuelve el resultado del diario. La aceptación es de un solo paso válido: una segunda confirmación no duplica el viaje ni el movimiento de dinero.
+- La retención normal sigue limitada a 100 evaluaciones, pero las aceptadas o completadas sin cobro permanecen hasta resolverse, aunque temporalmente excedan ese límite; los cobros vinculados siguen separándose correctamente si una entrada liquidada sale del historial.
+- Se agregaron pruebas unitarias de doble confirmación, no encontrado y retención, además de una prueba instrumentada del botón compacto y su reflejo en Billetera. La compilación local requiere Android SDK, ausente en este sandbox.
+- La CI inicial [run 45943464271](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45943464271) falló solo porque el test buscaba una etiqueta exacta, aunque Billetera agrega la tarifa en el mismo texto. El test ahora busca esa etiqueta como subcadena. CI [run 45944488905, verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45944488905) pasó unit tests, lint, APK debug y las 16 pruebas instrumentadas en emulador API 30; se omitió el contrato contra Supabase y no hubo Release. [APK debug, artefacto 15174048009 (retención de 30 días)](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45944488905/artifacts/15174048009). SHA-256: `095ca90b99960ec54b2c99bf8738e6ca3b588b66a6b5b43bc3595e1bf0796034`.
+- No se cambió la lectura automática: el código ya acumula eventos durante un debounce y combina texto de eventos/árbol solo del mismo paquete. Una revisión técnica concluyó que más acumulación sin evidencia de una oferta real podría mezclar tarjetas; falta revalidar Uber en teléfono con una muestra anonimizada.
+
+### Lectura automática y tarjeta de oferta (2026-11-26, CI verde; prueba en teléfono pendiente)
+- Accesibilidad vuelve a escanear el árbol visible hasta dos veces cuando los textos iniciales aún no forman una oferta; puede usar texto del evento si Android pone otra ventana al frente, pero nunca combina árboles de paquetes distintos.
+- La tarjeta prioriza CONVIENE (verde), NO CONVIENE (rojo) o REVISAR (ámbar), tarifa y cuatro métricas: bruto/hora, bruto/km, distancia y minutos hasta el pasajero. Los colores comparan únicamente umbrales configurados; valores estimados se marcan como aproximados y ámbar, y datos sin umbral quedan neutrales.
+- El modo compacto es ahora el predeterminado para ajustes nuevos; el modo expandido conserva explicación, contexto y controles manuales.
+- Se añadieron pruebas del selector de textos por paquete, de los colores de umbral, una aserción instrumentada de la tarjeta y una fixture anonimizada del formato Comfort visible en la captura (sin direcciones). El parser distingue recogida, viaje y resumen total; la lectura automática en Uber real sigue sin validarse en teléfono.
+- El parser reconoce también “Me interesa” como contexto de una oferta listada, sin relajar la exigencia de tarifa y métricas ni automatizar acciones en Uber. Una fixture sintética anonimizada comprueba que la tarifa base (7.575 ARS) no absorbe bonos ni ARS/km, y que el resumen (29 min/7,3 km) no reemplaza el detalle (22 min/6,2 km; recogida 7 min/1,1 km). El mensaje de captura ahora diferencia texto OCR vacío de texto que no se clasificó como oferta.
+- CI [run 45768434221](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45768434221) pasó pruebas unitarias, lint, APK debug y emulador API 30; el contrato productivo se omitió. [APK debug, artefacto 15093361424](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45768434221/artifacts/15093361424). La fixture ejecuta el parser con fuente OCR simulada: todavía falta confirmar ML Kit sobre la pantalla real y qué expone Uber a Accesibilidad en el teléfono.
+
+### Billetera y contraste (2026-11-26, CI verde)
+- Billetera muestra viajes aceptados o completados sin cobro vinculado en una sección aparte, calculada desde el diario; la tarifa ofrecida es una estimación, no se escribe como movimiento ni entra en ingresos o balance. Incluye acceso a Registro para confirmar el cobro real.
+- Los totales ahora se llaman “Balance anotado hoy”, “Ingresos anotados” y “Gastos anotados”. Inicio diferencia las tarifas ofrecidas estimadas de los cobros de viajes vinculados.
+- Se corrigió el color de contenido heredado del Scaffold en tema oscuro y se reemplazó el gris fijo por el color de texto atenuado de la paleta.
+- CI [run 45760031369](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45760031369) pasó unit tests, lint, APK y pruebas instrumentadas en emulador API 30; el contrato productivo se omitió y no hubo Release.
+
+### MVP para piloto (2026-11-25)
+- **Inicio simplificado**: cuatro tarjetas (Ahora, Turno, Última oferta, Hoy), primeros pasos guiados que se pueden ocultar y cuatro pestañas (Inicio, Radar, Billetera, Más). Evaluar a mano y el copiloto se abren desde Inicio.
+- **Actualizar con IA**: pedido listo para copiar o compartir a una IA externa; la respuesta se pega o se comparte a DriverAI, se valida localmente y se carga al radar con la confianza acotada.
+- **Alertas de pico**: notificación (y voz con el turno activo) 40 minutos antes de un pico con un motivo concreto.
+- **Mínimos rápidos**: sugiere el mínimo $/km a partir del combustible, el consumo y la meta por hora.
+- **Resumen para tu flota** en Informes: texto y fila CSV para compartir por WhatsApp, sin servidor.
+- Ajustes con "Opciones avanzadas"; el Radar mueve fuentes, contexto del servidor y carga manual a "Ver detalles".
+- Documentos: `docs/PILOTO_FLOTA.md`, brief del MVP en `PRODUCT_VISION.md` y la sección Informe IA en `RADAR_DEMANDA.md`.
+
 ### Agregado
+- **Radar de demanda** (nueva pestaña). Calcula un índice 0–100 por zona del AMBA y franja de 30 minutos para las próximas 6 horas, con la confianza por separado y los motivos explicados.
+  - Combina el patrón por perfil de zona y tipo de día, los feriados de ArgentinaDatos, los partidos de TheSportsDB, la lluvia (en la build privada) y tu propio historial.
+  - Admite señales cargadas por el conductor: paros de colectivos, subte o trenes; partidos, recitales, vuelos EZE/AEP, cruceros y lluvia.
+  - Modela la ventana real de impacto de cada señal: la salida del público, el arribo más el tiempo de equipaje y el desembarco escalonado.
+- **Demanda en el destino**: la tarjeta flotante muestra el nivel previsto en la zona de destino a la hora estimada de llegada. Solo se guarda el id de zona, nunca la dirección.
+- **Lectura multi-app**: Uber (verificado) y, en beta, DiDi, Cabify, inDrive y Bolt. Cada app se activa o desactiva en Ajustes, y el historial guarda la app de origen.
+- **Límite de recogida**: máximo de km y de minutos hasta el pasajero. Si se excede, el resultado es NO CONVIENE y no se sugiere una tarifa alternativa. Si el dato no se lee, el resultado es REVISAR.
+- **Informes**: métricas por app (ofertas, aceptación, $/km, $/h, % de ofertas convenientes), por hora del día, tus mejores horas y la billetera por semana. Exportación CSV del historial y la billetera, con protección contra fórmulas.
+- Copiloto: "¿dónde espero?" y "¿qué eventos hay?" responden primero con el radar local; el servidor queda como dato secundario y no verificado. Nuevas preguntas: "¿hay paro?" y "¿cuál es mi mejor hora?".
+- Tarjeta de radar en Inicio y `docs/RADAR_DEMANDA.md`, que documenta el modelo, las fuentes y la propuesta del servidor `driverai-senales` (sin desplegar).
+
+### Cambiado
+- Navegación: Inicio · Radar · Oferta · Billetera · Más. Vehículo pasa a Más, junto con Informes.
+- El parser reconoce el contexto de solicitud de otras apps ("Ofrecé tu tarifa", "Nuevo pedido") y sus productos (DiDi Express, Cabify Lite, etc.).
+- **Diario de viaje de punta a punta** en Historial: oferta observada → aceptada/rechazada → completada/cancelada → cobro confirmado por el conductor.
+- Los viajes completados admiten kilómetros y minutos reales opcionales; el cobro se vincula a Billetera en una transacción local y se puede corregir o deshacer sin duplicarlo.
+- Los cobros vinculados no se pueden borrar por separado en Billetera; se corrigen o revierten desde Actividad de ofertas para mantener ambos registros alineados.
+- Si una oferta pagada sale del historial acotado, su ingreso se conserva y se desvincula para que siga siendo editable en Billetera; una aceptación errónea también se puede devolver a oferta observada.
+- Copiloto de turno diferencia tarifas de ofertas aceptadas de ingresos cobrados y vinculados, sin llamar ganancia neta a la diferencia.
 - Cliente **Open-Meteo** en el teléfono (sin API key) para clima real de BA.
 - Sección **Clima (verificado)** en Inicio, separada del reporte del servidor.
 - `docs/TRUTH_LAYER.md`: contrato de hechos vs estimaciones.
 - **Design system Cockpit** centralizado en `Theme.kt`: `DriverColors`, `ScreenScaffold`, `Section`, `MetricTile`, `PrimaryCta`, `GhostCta`, `StatusPill`, `VerdictBanner`, `CockpitField`.
 
 ### Mejorado
+- Migración local transparente: registros antiguos marcados “La tomé” pasan a “Aceptada por vos”, sin asumir que el viaje terminó o se cobró.
+- Borrar el historial de ofertas conserva los movimientos reales de Billetera y los desvincula antes de eliminar sus ofertas.
 - **Rediseño visual integral (Cockpit)** en todas las pantallas:
   - Inicio, Evaluar, Historial, Ajustes y Chequeo usan el mismo lenguaje visual.
   - Fondo void/hull, acentos cyan/go, tipografía mono-sans, métricas en tiles, CTAs consistentes.
