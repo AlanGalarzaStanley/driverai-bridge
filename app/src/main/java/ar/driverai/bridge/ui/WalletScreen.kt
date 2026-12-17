@@ -58,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.DayOfWeek
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -92,6 +93,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var importError by remember { mutableStateOf<String?>(null) }
     var importPlatform by remember { mutableStateOf("Uber") }
     var importPlatformMenu by remember { mutableStateOf(false) }
+    var importPeriodStartText by remember { mutableStateOf(LocalDate.now().toString()) }
+    var importPeriodEndText by remember { mutableStateOf(LocalDate.now().toString()) }
     val context = LocalContext.current
 
     val imageImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -110,6 +113,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     } else {
                         importDraft = OcrImportDraft(lines, statementFingerprint(lines))
                         importPlatform = "Uber"
+                        importPeriodStartText = LocalDate.now().toString()
+                        importPeriodEndText = LocalDate.now().toString()
                         amountText = suggestStatementAmount(lines)?.let { String.format(Locale.ROOT, "%.2f", it) } ?: ""
                         category = MoneyCategory.TRIP_INCOME
                         importError = null
@@ -257,11 +262,26 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     OutlinedTextField(
                         value = amountText,
                         onValueChange = { amountText = it; importError = null },
-                        label = { Text("Ingreso cobrado (ARS)") },
+                        label = { Text("Total del resumen (ARS)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.fillMaxWidth().testTag("wallet_import_amount"),
                     )
+                    OutlinedTextField(
+                        value = importPeriodStartText,
+                        onValueChange = { importPeriodStartText = it; importError = null },
+                        label = { Text("Desde (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("wallet_import_period_start"),
+                    )
+                    OutlinedTextField(
+                        value = importPeriodEndText,
+                        onValueChange = { importPeriodEndText = it; importError = null },
+                        label = { Text("Hasta inclusive (AAAA-MM-DD)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("wallet_import_period_end"),
+                    )
+                    Text("Ingresá el período que cubre el resumen. No repartimos totales semanales o mensuales entre días que no conocemos.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Text("Texto reconocido · solo vista previa", style = MaterialTheme.typography.labelMedium)
                     Text(draft.lines.take(18).joinToString("\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     importError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
@@ -270,11 +290,21 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             confirmButton = {
                 Button(onClick = {
                     val amount = MoneyAmountParser.parse(amountText)
+                    val periodStart = runCatching { LocalDate.parse(importPeriodStartText.trim()) }.getOrNull()
+                    val periodEnd = runCatching { LocalDate.parse(importPeriodEndText.trim()) }.getOrNull()
                     if (amount == null || !amount.isFinite() || amount <= 0.0) {
                         importError = "Revisá el importe: debe ser válido, positivo y tener hasta dos decimales."
+                    } else if (periodStart == null || periodEnd == null || periodEnd.isBefore(periodStart)) {
+                        importError = "Revisá las fechas del resumen: usá AAAA-MM-DD y no pongas un final anterior al inicio."
                     } else {
+                        val recordedAt = periodEnd.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
                         scope.launch {
-                            val result = runCatching { g.walletRepo.addImported(amount, importPlatform, draft.fingerprint) }
+                            val result = runCatching {
+                                g.walletRepo.addImported(
+                                    amount, importPlatform, draft.fingerprint, recordedAt,
+                                    periodStart.toString(), periodEnd.toString(),
+                                )
+                            }
                             when {
                                 result.isFailure -> importError = result.exceptionOrNull()?.message ?: "No se pudo guardar el resumen."
                                 result.getOrNull() == true -> {
