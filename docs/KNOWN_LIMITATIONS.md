@@ -77,3 +77,6 @@
 - La ventaja "+N % de oportunidad" compara índices relativos ponderados por minutos productivos; no es ganancia en pesos ni cantidad de viajes. Umbrales (90 min de horizonte, +15 % neto, +8 puntos, confianza ≥ 0,45) son heurísticos y no están calibrados con datos reales de calle.
 - El costo del traslado solo entra si están configurados costo por km/combustible y $/h mínimo; sin eso se descuenta solo el tiempo vacío.
 - La zona actual la elige el conductor; no se usa GPS.
+- El pulso observado solo ve las ofertas que llegan a este teléfono y que el lector pudo leer; una lectura apagada parece una zona "seca". Pesos (+25 % caliente, −30 % seca, 20 min) son heurísticos.
+- El aprendizaje por zona depende de que el conductor mantenga actualizada la zona elegida; si no la cambia, las ofertas se atribuyen a la zona equivocada.
+- La bitácora mide ofertas que llegaron después de cada recomendación, no ingresos; no prueba causalidad (muestra chica, sin grupo de control).

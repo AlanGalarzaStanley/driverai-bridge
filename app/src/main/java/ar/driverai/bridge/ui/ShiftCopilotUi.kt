@@ -252,7 +252,7 @@ fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
             SectionCaption("Se llena sola durante el turno: cada recomendación, tu respuesta y las ofertas que llegaron en los 30 min siguientes.")
             return@Section
         }
-        Text("${st.recommendations} recomendaciones · ${st.withFeedback} con respuesta", style = MaterialTheme.typography.bodyMedium)
+        Text("${st.recommendations} ${if (st.recommendations == 1) "recomendación" else "recomendaciones"} · ${st.withFeedback} con respuesta", style = MaterialTheme.typography.bodyMedium)
         Text("Movimientos: ${st.followedMoves} seguidos · ${st.declinedMoves} no", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         if (st.convienenAfterFollowedMove != null || st.convienenAfterStay != null) {
             SectionCaption(

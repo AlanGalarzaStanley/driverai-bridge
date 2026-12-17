@@ -5,6 +5,10 @@
 - Radar y Plan del día se unifican en la pestaña **Turno**: una sola recomendación en tiempo real (QUEDATE, MOVETE, PREPARATE, o "sin señal fuerte") con hasta tres motivos, confianza y procedencia.
 - La recomendación se decide por eficiencia: compara la oportunidad relativa de los próximos 90 minutos en tu zona contra otras, descontando el viaje vacío y, si configuraste costo por km y $/h mínimo, el costo del traslado. Ante un pico concreto que se viene indica a qué hora salir.
 - Selector de zona actual sin GPS, franja de rendimiento del turno ($/h de ofertas aceptadas contra tu referencia, cobrado hoy contra la meta) y línea "Lo que viene" con eventos con fuente y huecos por patrón.
+- Pulso observado: el copiloto usa las ofertas que realmente llegan al teléfono en tu zona. Si está entrando trabajo, te dice que te quedes; si llevás 20 min o más sin ofertas, baja la vara para sugerirte una zona cercana.
+- Aprende de tu historial: en cada zona y franja horaria compara cuántas ofertas te convinieron contra tu promedio (mínimo 6 ofertas) y corrige el pronóstico de forma acotada.
+- Aviso durante el turno (notificación y voz si está activa) cuando conviene moverse o es hora de salir hacia un pico.
+- Respuesta Voy / Me quedo y Bitácora del piloto con resultados a 30 min y exportación CSV sin datos personales.
 - Inicio muestra la misma recomendación en versión compacta. El índice sigue siendo relativo: no es cantidad de viajes ni ganancia asegurada.
 
 ## En desarrollo · PR #31 (2026-12-17)

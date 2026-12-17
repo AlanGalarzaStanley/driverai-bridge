@@ -63,3 +63,5 @@ Registrar resultado real por paso (OK / falla / no probado); no completar con su
 2. Si dice MOVETE o PREPARATE, anotar destino, minutos estimados y hora de salida sugerida; comparar con el tiempo real del traslado en la app de mapas (sin seguir la sugerencia si no conviene).
 3. Durante 2 h, cada 30 min, anotar si la acción cambió y si el cambio tenía motivo visible.
 4. Criterio: la recomendación nunca afirma viajes ni ganancias; los tiempos estimados quedan dentro de ±50 % del real en al menos 3 de 4 traslados.
+5. Pulso: con la lectura activa, anotar si "Observado: N ofertas" coincide con lo que viste en la app de viajes en esos 30 min.
+6. Al final del turno, compartir la Bitácora del piloto (CSV) junto con la hoja de resultado.

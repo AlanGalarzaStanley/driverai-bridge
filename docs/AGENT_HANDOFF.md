@@ -6,6 +6,14 @@
   2. Pestaña **Turno** (id interno sigue siendo `radar`, tags conservados): Ahora (acción, motivos, confianza, procedencia, ranking de la franja, selector de zona sin GPS), franja de rendimiento del turno, "Lo que viene" (tag `radar_day_plan`), mapa y detalles.
   3. Inicio: `NowCard` usa el mismo brief en versión compacta. Se eliminó `PlanDelDiaSection.kt`.
   4. Tests: `ShiftCopilotTest` (8 casos) y pasos nuevos en `radar_muestraPronosticoYFuentes`.
+- **Tramo 2 (pulso, aprendizaje, avisos, bitácora):**
+  - `HistoryEntry.originZoneId` (zona elegida al llegar la oferta; no GPS), seteado en `OfferPipeline.publish`.
+  - `copilot/OfferPulse.kt`: `OfferPulseCalc.pulse` (30 min, solo lecturas automáticas dentro del turno) y `learning` (±1 h, 60 días, ≥ 6 muestras). `ShiftCopilot.learningFactors` acota 0,85–1,20.
+  - `ShiftCopilot.build(..., pulse, learning)`: caliente ×1,25 y QUEDARSE con motivo observado; seca ×0,7, umbral de ventaja a la mitad y confianza mínima 0,35. `ShiftMove.observed/personal/key`.
+  - `copilot/ShiftBriefSource.kt`: mismo brief para la UI y para `AppGraph` (aviso id 32 en canal radar, voz si está activa; registra en `CopilotLogRepository`).
+  - `copilot/CopilotLog.kt`: bitácora DataStore `copilot_log_v1` (máx. 400), respuesta Voy/Me quedo, `CopilotLogStats` (resultados a 30 min, CSV).
+  - UI: Iniciar turno en Turno (`shift_start`), `shift_basis`, `shift_feedback_go/stay`, sección `copilot_log` en detalles.
+  - Guía para choferes: `docs/GUIA_PILOTO_CHOFERES.md`.
 - **No validado:** tiempos de traslado y umbrales no calibrados en calle; ver `KNOWN_LIMITATIONS.md` y `VALIDACION_FISICA.md` (sección Copiloto de turno).
 - **Próximo paso:** probar en teléfono real con el protocolo; calibrar velocidades/umbrales con traslados reales; luego integrar a la PR #31 o abrir PR propia.
 
