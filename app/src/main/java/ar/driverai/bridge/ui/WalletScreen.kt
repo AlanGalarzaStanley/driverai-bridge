@@ -192,7 +192,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             }
         }
         pendingActionMessage?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Aceptación deshecha")) Green else Amber, modifier = Modifier.padding(vertical = 4.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Aceptación deshecha") || it.startsWith("Resumen importado;")) Green else Amber, modifier = Modifier.padding(vertical = 4.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = { editingType = MoneyKind.INCOME; category = MoneyCategory.TRIP_INCOME; amountText = ""; formError = null }, modifier = Modifier.weight(1f).height(54.dp).testTag("wallet_add_income")) {
@@ -219,7 +219,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                 Section(entry.category.displayLabel()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
-                            Text(if (entry.kind == MoneyKind.INCOME) "Ingreso confirmado" else "Gasto", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                            Text(entry.sourceLabel?.let { "Resumen importado · $it" } ?: if (entry.kind == MoneyKind.INCOME) "Ingreso confirmado" else "Gasto", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                             Text(DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(entry.at).atZone(java.time.ZoneId.systemDefault())), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                         Text(
