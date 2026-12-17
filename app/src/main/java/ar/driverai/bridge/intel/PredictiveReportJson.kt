@@ -146,13 +146,25 @@ object PredictiveReportJson {
         else -> null
     }
 
+    private fun safeHttpsUrl(raw: String?): String? {
+        val value = raw?.trim()?.takeIf { it.length in 9..300 && !it.any(Char::isWhitespace) } ?: return null
+        val uri = runCatching { java.net.URI(value) }.getOrNull() ?: return null
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) return null
+        return uri.toASCIIString()
+    }
+
     private fun sourcesOf(o: JsonObject): List<SourceRef> = (o["sources"] as? JsonArray).orEmpty().mapNotNull { el ->
-        when (el) {
-            is JsonObject -> SourceRef(el.str("title"), el.str("publisher"), el.str("url"), el.time("published_at"), el.time("checked_at"))
+        val source = when (el) {
+            is JsonObject -> SourceRef(
+                el.str("title"), el.str("publisher"), safeHttpsUrl(el.str("url")),
+                el.time("published_at"), el.time("checked_at"),
+            )
             is JsonPrimitive -> el.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
-                if (it.startsWith("http")) SourceRef(null, null, it, null, null) else SourceRef(it, null, null, null, null)
+                if (it.startsWith("http", ignoreCase = true)) SourceRef(null, null, safeHttpsUrl(it), null, null)
+                else SourceRef(it, null, null, null, null)
             }
             else -> null
         }
+        source?.takeIf { !it.title.isNullOrBlank() || !it.publisher.isNullOrBlank() || !it.url.isNullOrBlank() }
     }
 }
