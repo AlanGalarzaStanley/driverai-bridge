@@ -56,6 +56,10 @@ data class MoneyEntry(
     val category: MoneyCategory,
     /** Links a confirmed trip payment to its offer history record; null for manual entries. */
     val tripHistoryId: String? = null,
+    /** Visible source label for a statement imported by the user (for example, Uber or DiDi). */
+    val sourceLabel: String? = null,
+    /** Stable fingerprint of normalized OCR text; used to prevent duplicate statement imports. */
+    val sourceFingerprint: String? = null,
 )
 
 data class MoneyDaySummary(
@@ -76,6 +80,42 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
         }
         val entry = MoneyEntry(UUID.randomUUID().toString(), at, kind, amountArs, category)
         store.edit { prefs -> prefs[key] = encode((decode(prefs[key]) + entry).takeLast(MAX_ENTRIES)) }
+    }
+
+    /**
+     * Saves a user-reviewed OCR statement as confirmed income. The raw image is never stored;
+     * a fingerprint of the locally recognized text prevents importing the same statement twice.
+     * Returns false when that statement has already been imported.
+     */
+    suspend fun addImported(
+        amountArs: Double,
+        sourceLabel: String,
+        fingerprint: String,
+        at: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val cents = amountArs * 100.0
+        require(amountArs.isFinite() && amountArs > 0.0 && amountArs <= MoneyAmountParser.MAX_AMOUNT_ARS && abs(cents - round(cents)) < 1e-6) {
+            "El importe debe ser positivo, no superar ${MoneyAmountParser.MAX_AMOUNT_ARS.toLong()} ARS y tener hasta dos decimales."
+        }
+        require(sourceLabel.isNotBlank()) { "Elegí la plataforma del resumen." }
+        require(fingerprint.isNotBlank()) { "No se pudo identificar el resumen para evitar duplicados." }
+        var inserted = false
+        store.edit { prefs ->
+            val current = decode(prefs[key])
+            if (current.any { it.sourceFingerprint == fingerprint }) return@edit
+            val entry = MoneyEntry(
+                id = UUID.randomUUID().toString(),
+                at = at,
+                kind = MoneyKind.INCOME,
+                amountArs = amountArs,
+                category = MoneyCategory.TRIP_INCOME,
+                sourceLabel = sourceLabel,
+                sourceFingerprint = fingerprint,
+            )
+            prefs[key] = encode((current + entry).takeLast(MAX_ENTRIES))
+            inserted = true
+        }
+        return inserted
     }
 
     suspend fun delete(id: String): Boolean {
