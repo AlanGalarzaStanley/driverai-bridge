@@ -81,6 +81,13 @@ class PredictiveReportTest {
         assertTrue(r.signals[0].notes.any { it.contains("verificación") })
     }
 
+    @Test fun evidenciaConfirmadaSinUrlHttps_vaACuarentena() {
+        val noUrl = src.copy(url = null)
+        val r = validate(report(listOf(sig(sources = listOf(noUrl)))))
+        assertTrue(r.signals.isEmpty())
+        assertTrue(r.quarantined.single().reason.contains("URL HTTPS"))
+    }
+
     @Test fun asistenciaMayorQueAforo_seDescarta() {
         val r = validate(report(listOf(sig(capacity = 10_000, attendance = 50_000))))
         assertNull(r.signals[0].attendance)
