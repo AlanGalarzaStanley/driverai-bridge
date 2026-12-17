@@ -289,13 +289,33 @@ class DataAndCopilotTest {
         assertEquals(1300.0, month.cashBalanceArs, 0.0)
 
         val repo = MoneyLedgerRepository(store("ocr-import"))
-        assertTrue(repo.addImported(20000.0, "Uber", "statement-fingerprint", at(monday)))
-        assertFalse(repo.addImported(20000.0, "Uber", "statement-fingerprint", at(monday.plusDays(1))))
+        val reportEnd = monday.plusDays(6)
+        assertTrue(repo.addImported(
+            20000.0, "Uber", "statement-fingerprint", at(reportEnd),
+            monday.toString(), reportEnd.toString(),
+        ))
+        assertFalse(repo.addImported(
+            20000.0, "Uber", "statement-fingerprint", at(reportEnd.plusDays(1)),
+            monday.toString(), reportEnd.toString(),
+        ))
         val imported = repo.entries.first().single()
         assertEquals("Uber", imported.sourceLabel)
         assertEquals("statement-fingerprint", imported.sourceFingerprint)
+        assertEquals(monday.toString(), imported.periodStartDate)
+        assertEquals(reportEnd.toString(), imported.periodEndDate)
         assertEquals(MoneyKind.INCOME, imported.kind)
         assertEquals(20000.0, imported.amountArs, 0.0)
+        val importedWeek = MoneyLedgerRepository.summarizeRange(
+            listOf(imported), monday, reportEnd.plusDays(1), zone,
+        )
+        assertEquals(20000.0, importedWeek.incomeArs, 0.0)
+        val importedAsDay = MoneyLedgerRepository.summarize(listOf(imported), monday, zone)
+        assertEquals(0.0, importedAsDay.incomeArs, 0.0)
+        assertEquals(1, importedAsDay.unallocatedStatementCount)
+        val importedMonth = MoneyLedgerRepository.summarizeRange(
+            listOf(imported), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), zone,
+        )
+        assertEquals(20000.0, importedMonth.incomeArs, 0.0)
     }
 
     @Test fun odometro_validaMonotoniaYActualizaUnaLecturaPorDia() = runBlocking {
