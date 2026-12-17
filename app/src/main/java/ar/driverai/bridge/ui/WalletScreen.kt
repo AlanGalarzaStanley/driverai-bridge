@@ -138,6 +138,9 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         Section("Acumulado semanal y mensual", modifier = Modifier.fillMaxWidth().testTag("wallet_period_summaries")) {
             PeriodSummaryRow("Esta semana · desde lunes", weekSummary, "wallet_period_week")
             PeriodSummaryRow("Este mes · hasta hoy", monthSummary, "wallet_period_month")
+            if (weekSummary.unallocatedStatementCount > 0 || monthSummary.unallocatedStatementCount > 0) {
+                Text("Algún resumen importado cruza el límite de este período. Se excluyó del total para no inventar cómo repartirlo.", style = MaterialTheme.typography.bodySmall, color = Amber)
+            }
             Text("El balance es dinero confirmado anotado menos gastos registrados; no incluye tarifas estimadas ni equivale a ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         Text(
@@ -146,6 +149,9 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             color = TextMuted,
             modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
         )
+        if (summary.unallocatedStatementCount > 0) {
+            Text("Hay un resumen importado que cubre varios días y no se puede atribuir solo a hoy; no lo sumé al ingreso diario.", style = MaterialTheme.typography.bodySmall, color = Amber)
+        }
         Section("Viajes aceptados · estimación separada", modifier = Modifier.fillMaxWidth().testTag("wallet_pending_trip_estimate")) {
             if (pendingTrips.tripCount == 0) {
                 Text("No hay viajes aceptados o completados sin cobro anotado.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -224,7 +230,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                 Section(entry.category.displayLabel()) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
-                            Text(entry.sourceLabel?.let { "Resumen importado · $it" } ?: if (entry.kind == MoneyKind.INCOME) "Ingreso confirmado" else "Gasto", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                            Text(entry.sourceLabel?.let { label -> if (entry.periodStartDate != null && entry.periodEndDate != null) "Resumen · $label · ${entry.periodStartDate} a ${entry.periodEndDate}" else "Resumen importado · $label" } ?: if (entry.kind == MoneyKind.INCOME) "Ingreso confirmado" else "Gasto", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                             Text(DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(entry.at).atZone(java.time.ZoneId.systemDefault())), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                         Text(
