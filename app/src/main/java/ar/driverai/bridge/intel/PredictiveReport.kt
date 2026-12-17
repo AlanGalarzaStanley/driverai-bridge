@@ -111,7 +111,10 @@ object PredictiveReportValidator {
             val windowEnd = s.impactTo ?: s.endAt ?: (s.startAt + 3 * HOUR)
             if (windowEnd < now) { quarantined += Quarantined(s.id, "Vencida."); continue }
             val needsSource = s.evidence == EvidenceType.CONFIRMED || s.evidence == EvidenceType.SECONDARY
-            if (needsSource && s.sources.isEmpty()) { quarantined += Quarantined(s.id, "Sin fuente para una evidencia que la requiere."); continue }
+            if (needsSource && s.sources.none { it.url?.startsWith("https://", ignoreCase = true) == true }) {
+                quarantined += Quarantined(s.id, "Sin fuente con URL HTTPS para una evidencia que la requiere.")
+                continue
+            }
 
             val notes = mutableListOf<String>()
             var cap = s.evidence.confidenceCap
