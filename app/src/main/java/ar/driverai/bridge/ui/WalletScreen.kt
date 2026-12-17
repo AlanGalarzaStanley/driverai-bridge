@@ -202,6 +202,12 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                 Text("+ Gasto")
             }
         }
+        OutlinedButton(
+            onClick = { imageImportLauncher.launch("image/*") },
+            enabled = !isImportingStatement,
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("wallet_import_statement"),
+        ) { Text(if (isImportingStatement) "Leyendo resumen…" else "Importar resumen por captura (OCR)") }
+        Text("La imagen se procesa en el teléfono. Revisás el importe antes de guardarlo; no se conserva la captura.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         Text("Movimientos de hoy", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(vertical = 6.dp))
         if (summary.entries.isEmpty()) {
