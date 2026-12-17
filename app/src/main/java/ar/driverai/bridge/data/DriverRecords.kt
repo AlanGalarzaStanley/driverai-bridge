@@ -60,6 +60,10 @@ data class MoneyEntry(
     val sourceLabel: String? = null,
     /** Stable fingerprint of normalized OCR text; used to prevent duplicate statement imports. */
     val sourceFingerprint: String? = null,
+    /** Inclusive start date of a summarized statement; null means this movement belongs to the local day of at. */
+    val periodStartDate: String? = null,
+    /** Inclusive end date of a summarized statement; null means this movement belongs to the local day of at. */
+    val periodEndDate: String? = null,
 )
 
 data class MoneyDaySummary(
@@ -67,6 +71,8 @@ data class MoneyDaySummary(
     val expensesArs: Double,
     val cashBalanceArs: Double,
     val entries: List<MoneyEntry>,
+    /** Imported statement totals excluded because their date range crosses a summary boundary. */
+    val unallocatedStatementCount: Int = 0,
 )
 
 class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
@@ -92,6 +98,8 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
         sourceLabel: String,
         fingerprint: String,
         at: Long = System.currentTimeMillis(),
+        periodStartDate: String? = null,
+        periodEndDate: String? = null,
     ): Boolean {
         val cents = amountArs * 100.0
         require(amountArs.isFinite() && amountArs > 0.0 && amountArs <= MoneyAmountParser.MAX_AMOUNT_ARS && abs(cents - round(cents)) < 1e-6) {
@@ -99,6 +107,11 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
         }
         require(sourceLabel.isNotBlank()) { "Elegí la plataforma del resumen." }
         require(fingerprint.isNotBlank()) { "No se pudo identificar el resumen para evitar duplicados." }
+        val parsedStart = periodStartDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val parsedEnd = periodEndDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        require((periodStartDate == null && periodEndDate == null) || (parsedStart != null && parsedEnd != null && !parsedEnd.isBefore(parsedStart))) {
+            "El período del resumen debe usar fechas válidas (AAAA-MM-DD) y no puede terminar antes de empezar."
+        }
         var inserted = false
         store.edit { prefs ->
             val current = decode(prefs[key])
@@ -111,6 +124,8 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
                 category = MoneyCategory.TRIP_INCOME,
                 sourceLabel = sourceLabel,
                 sourceFingerprint = fingerprint,
+                periodStartDate = parsedStart?.toString(),
+                periodEndDate = parsedEnd?.toString(),
             )
             prefs[key] = encode((current + entry).takeLast(MAX_ENTRIES))
             inserted = true
@@ -155,15 +170,32 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
             zone: ZoneId = ZoneId.systemDefault(),
         ): MoneyDaySummary {
             require(endExclusive.isAfter(startInclusive)) { "El período debe contener al menos un día." }
-            val selected = entries.filter {
-                val day = localDay(it.at, zone)
-                !day.isBefore(startInclusive) && day.isBefore(endExclusive)
+            var unallocated = 0
+            val selected = entries.filter { entry ->
+                val rawStart = entry.periodStartDate
+                val rawEnd = entry.periodEndDate
+                if (rawStart != null || rawEnd != null) {
+                    val periodStart = rawStart?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    val periodEnd = rawEnd?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                    if (periodStart == null || periodEnd == null || periodEnd.isBefore(periodStart)) {
+                        unallocated++
+                        false
+                    } else {
+                        val overlaps = !periodEnd.isBefore(startInclusive) && periodStart.isBefore(endExclusive)
+                        val contained = !periodStart.isBefore(startInclusive) && periodEnd.isBefore(endExclusive)
+                        if (overlaps && !contained) unallocated++
+                        contained
+                    }
+                } else {
+                    val day = localDay(entry.at, zone)
+                    !day.isBefore(startInclusive) && day.isBefore(endExclusive)
+                }
             }.sortedByDescending { it.at }
             val income = selected.filter { it.kind == MoneyKind.INCOME }
                 .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
             val expenses = selected.filter { it.kind == MoneyKind.EXPENSE }
                 .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
-            return MoneyDaySummary(income, expenses, income - expenses, selected)
+            return MoneyDaySummary(income, expenses, income - expenses, selected, unallocated)
         }
 
         fun localDay(at: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
