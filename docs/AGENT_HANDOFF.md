@@ -18,6 +18,7 @@
   - `OfferTextParser`: `uberCardRating` «4,92 (348)» solo con contexto de solicitud y tarifa (conf. 0,85); `OfferData.includedExtra` (suma de «+X ARS incluido»); `readVisibleSurge` para pantallas no-oferta (etiquetas cortas «+$X» / «1,4x»; excluye ganancias, solicitudes y extras incluidos).
   - `copilot/VisibleSurge.kt` (TTL 12 min, mínimos $150 / x1,2) en `AppGraph.visibleSurge`, seteado por `OfferPipeline.noteVisibleSurge`. `HistoryEntry.includedExtraArs`. `OfferPulse.withExtra/maxExtraArs/visibleSurge`; `hot` = ritmo ∨ extra en ≥ 2 ofertas ∨ dinámica visible.
   - Auditoría independiente y correcciones: `docs/AUDITORIA_2026-12-17.md`. Nuevos `copilot/AlertGate.kt`, `ShiftBriefSource.currentZoneId` (vence a 4 h), `DriverSettings.currentZoneSetAt`, `HistoryRepository.MAX = 500`, `RemoteCopilotContract.redact`.
+- **CI tramo 3:** [run 50176543523](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50176543523) sobre `5e566ce`: build, unit, lint, APK y emulador `OK (22 tests)`, contrato omitido. APK `0.2.0-piloto-5e566ce` (versionCode 274), SHA-256 `25dd6c08552616d0674393a8d45c1a11982a875c66611a62b76eb0c9e5c964f2`.
 - **No validado:** formatos de dinámica en el mapa y de DiDi/Cabify (sin capturas reales); tiempos de traslado y umbrales no calibrados en calle; ver `KNOWN_LIMITATIONS.md` y `VALIDACION_FISICA.md` (sección Copiloto de turno).
 - **Próximo paso:** probar en teléfono real con el protocolo; calibrar velocidades/umbrales con traslados reales; luego integrar a la PR #31 o abrir PR propia.
 
