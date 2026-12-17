@@ -10,6 +10,7 @@ import ar.driverai.bridge.intel.PredictiveReportValidator
 import ar.driverai.bridge.intel.PredictiveSignal
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
+import ar.driverai.bridge.intel.SignalFactType
 import ar.driverai.bridge.intel.SourceRef
 import ar.driverai.bridge.intel.ZoneForecast
 import org.junit.Assert.assertEquals
@@ -133,6 +134,13 @@ class PredictiveReportTest {
         assertEquals(SignalOrigin.IA_EXTERNA, ds[0].origin)
         assertEquals("Club X", ds[0].sourceName)
         assertEquals(60_000 / 85_000.0, ds[0].intensity, 1e-9)
+        assertEquals(0.40, ds[0].confidence, 1e-9) // Una IA externa no se convierte en fuente verificada por su propia etiqueta.
+        assertEquals(85_000, ds[0].reportedCapacity)
+        assertEquals(60_000, ds[0].expectedAttendance)
+        assertEquals(Cities.AMBA.venue("monumental")?.capacity, ds[0].capacity)
+        assertEquals(now + 6 * h, ds[0].validUntil)
+        assertEquals(SignalFactType.NO_VERIFICADO, ds[0].factType)
+        assertTrue(ds[0].sourceUrl!!.startsWith("https://"))
         assertTrue(ds[0].volumeDetails!!.contains("no equivale a viajes"))
         assertEquals(now - 10 * 60_000L, ds[0].fetchedAt)
     }
