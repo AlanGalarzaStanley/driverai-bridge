@@ -19,5 +19,9 @@ class PredictiveReportPromptTest {
         assertTrue(prompt.contains("Capacidad de un recinto != asistencia"))
         assertTrue(prompt.contains("URL HTTPS directa válida"))
         assertTrue(prompt.contains("no_data_zones"))
+        assertTrue(prompt.contains("DESCUBRIMIENTO EXHAUSTIVO"))
+        assertTrue(prompt.contains("campos de polo"))
+        assertTrue(prompt.contains("no lo descartes"))
+        assertTrue(prompt.contains("cualquier país"))
     }
 }
