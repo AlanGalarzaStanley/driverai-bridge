@@ -365,7 +365,7 @@ class AppInstrumentedTest {
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("shift_action").fetchSemanticsNodes().isNotEmpty() })
         compose.onNodeWithTag("shift_title").assertExists()
         compose.onNodeWithTag("shift_zone").performClick()
-        compose.onNodeWithTag("shift_zone_palermo").performClick()
+        compose.onNodeWithTag("shift_zone_palermo").performScrollTo().performClick()
         assertTrue(waitFor(3_000) { DriverAiApp.graph.settings.value.currentZone == "Palermo" })
         compose.onNodeWithTag("shift_strip").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
