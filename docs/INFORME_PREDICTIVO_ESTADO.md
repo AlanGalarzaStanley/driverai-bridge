@@ -4,8 +4,9 @@
 
 ## HECHO (implementado + probado)
 - `intel/PredictiveReport.kt`: modelos (`EvidenceType`, `PredictiveSignal`, `ZoneForecast`, `PredictiveReport`), `PredictiveReportValidator` y `PredictiveReportMapper`.
-  - Tope de confianza por tipo de evidencia: confirmado 0,90 · secundaria 0,70 · conductor 0,60 · histórico 0,60 · inferencia de IA 0,45 · sin datos: no se usa. Pronósticos de IA: tope 0,55. Fuente sin fecha de verificación: tope 0,50.
-  - Cuarentena con motivo: versión no soportada, informe vencido, zona desconocida, sin ubicación, fin anterior al inicio, señal vencida, evidencia oficial/secundaria sin fuente, pronóstico sin nivel ni índice. Duplicados (misma clase, lugar y franja de 30 min): queda la evidencia más fuerte. Asistencia mayor que el aforo: se descarta la asistencia.
+  - La validación conserva topes por tipo de evidencia para revisar la estructura del informe, pero el mapeo final a Radar trata todo informe externo como **no verificado** (confianza máxima 0,40); una etiqueta escrita por la IA no convierte una señal en oficial. Pronósticos de IA limitados a 0,55.
+  - Cuarentena con motivo: versión no soportada, informe vencido, zona desconocida, sin ubicación, fin anterior al inicio, señal vencida, evidencia confirmatoria/secundaria sin URL HTTPS válida, pronóstico sin nivel ni índice. Duplicados (misma clase, lugar y franja de 30 min): queda la evidencia más fuerte. Asistencia mayor que el aforo: se descarta la asistencia.
+  - El mapeo separa capacidad de referencia del catálogo, aforo reportado y asistencia esperada. La vigencia global del informe se propaga a las señales importadas.
   - **"Sin datos" no es cero**: `noDataZones` se conserva como estado propio.
   - Niveles de índice iguales a los del motor (≥80 muy alta, ≥60 alta, ≥35 media).
 - `intel/PredictiveReportJson.kt`: lector tolerante del JSON (acepta bloque con ```json, fechas ISO con offset o sin offset = Buenos Aires, tipos de evidencia/clase/nivel/confianza en español e inglés). Lo que no se puede leer se descarta con aviso; evidencia desconocida se trata como inferencia de IA.
