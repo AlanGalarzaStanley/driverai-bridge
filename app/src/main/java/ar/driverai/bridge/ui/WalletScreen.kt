@@ -263,7 +263,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         modifier = Modifier.fillMaxWidth().testTag("wallet_import_amount"),
                     )
                     Text("Texto reconocido · solo vista previa", style = MaterialTheme.typography.labelMedium)
-                    Text(draft.lines.take(18).joinToString("\\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(draft.lines.take(18).joinToString("\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     importError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
                 }
             },
@@ -358,7 +358,7 @@ private fun decodeStatementBitmap(context: Context, uri: Uri): Bitmap? {
 
 private fun statementFingerprint(lines: List<String>): String {
     val normalized = lines.map { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") }
-        .filter { it.isNotBlank() }.joinToString("\\n")
+        .filter { it.isNotBlank() }.joinToString("\n")
     val bytes = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
     return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }
@@ -366,7 +366,7 @@ private fun statementFingerprint(lines: List<String>): String {
 /** Suggests an amount only from a line labelled as a total/earning; the user must review it. */
 private fun suggestStatementAmount(lines: List<String>): Double? {
     val keywords = listOf("total", "ganancia", "ingreso", "cobrado", "resumen", "earnings", "payout", "revenue", "monto", "neto", "bruto", "liquidación")
-    val amountPattern = Regex("""(?<!\\d)(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+,\\d{1,2}|\\d+\\.\\d{1,2}|\\d+)(?!\\d)""")
+    val amountPattern = Regex("""(?<!\d)(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+,\d{1,2}|\d+\.\d{1,2}|\d+)(?!\d)""")
     data class Candidate(val score: Int, val amount: Double)
     val candidates = lines.flatMap { line ->
         val normalized = line.lowercase(Locale.ROOT)
