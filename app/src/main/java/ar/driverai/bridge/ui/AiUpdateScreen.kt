@@ -324,9 +324,11 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 validation.signals.take(12).forEach { validated ->
                     val s = validated.signal
                     val zoneName = s.zoneIds.firstOrNull()?.let { city.zone(it)?.name } ?: "AMBA / ubicación general"
+                    val mappedSignal = p.signals.firstOrNull { it.id == s.id }
+                    val importConfidence = mappedSignal?.confidence ?: minOf(validated.confidence, 0.40)
                     Column(Modifier.padding(vertical = 4.dp)) {
                         Text("${hm.format(Date(s.startAt))} · ${s.title}", fontWeight = FontWeight.SemiBold)
-                        SectionCaption("${s.kind.label} · $zoneName · ${s.evidence.label} · ${confidenceLabel(validated.confidence)}${if (s.sources.none { !it.url.isNullOrBlank() }) " · sin enlace HTTPS válido" else ""}")
+                        SectionCaption("${s.kind.label} · $zoneName · IA no verificada (etiqueta declarada: ${s.evidence.label}) · confianza de importación ${confidenceLabel(importConfidence)}${if (s.sources.none { !it.url.isNullOrBlank() }) " · sin enlace HTTPS válido" else ""}")
                     }
                 }
                 if (validation.quarantined.isNotEmpty()) {
