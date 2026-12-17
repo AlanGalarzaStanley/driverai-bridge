@@ -222,6 +222,16 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
                 amountArs = amountArs,
                 category = MoneyCategory.TRIP_INCOME,
                 tripHistoryId = id,
+                sourceLabel = current.platform?.let { platform ->
+                    when (platform.uppercase()) {
+                        "UBER" -> "Uber"
+                        "DIDI" -> "DiDi"
+                        "CABIFY" -> "Cabify"
+                        "INDRIVE" -> "inDrive"
+                        "BOLT" -> "Bolt"
+                        else -> platform
+                    }
+                },
             )
             p[moneyKey] = MoneyLedgerRepository.encode((money.filterNot { it.tripHistoryId == id } + payment).takeLast(MoneyLedgerRepository.MAX_ENTRIES))
             p[key] = encode(list.toMutableList().also { items ->
