@@ -343,6 +343,41 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     }
 }
 
+private data class OcrImportDraft(val lines: List<String>, val fingerprint: String)
+
+private fun decodeStatementBitmap(context: Context, uri: Uri): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    val longest = maxOf(bounds.outWidth, bounds.outHeight)
+    var sample = 1
+    while (longest / sample > 1800) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    return context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+}
+
+private fun statementFingerprint(lines: List<String>): String {
+    val normalized = lines.map { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") }
+        .filter { it.isNotBlank() }.joinToString("\\n")
+    val bytes = MessageDigest.getInstance("SHA-256").digest(normalized.toByteArray(Charsets.UTF_8))
+    return bytes.joinToString("") { "%02x".format(it.toInt() and 0xff) }
+}
+
+/** Suggests an amount only from a line labelled as a total/earning; the user must review it. */
+private fun suggestStatementAmount(lines: List<String>): Double? {
+    val keywords = listOf("total", "ganancia", "ingreso", "cobrado", "resumen", "earnings", "payout", "revenue", "monto", "neto", "bruto", "liquidación")
+    val amountPattern = Regex("""(?<!\\d)(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+,\\d{1,2}|\\d+\\.\\d{1,2}|\\d+)(?!\\d)""")
+    data class Candidate(val score: Int, val amount: Double)
+    val candidates = lines.flatMap { line ->
+        val normalized = line.lowercase(Locale.ROOT)
+        val score = keywords.maxOfOrNull { keyword -> if (normalized.contains(keyword)) keyword.length else 0 } ?: 0
+        if (score == 0) emptyList() else amountPattern.findAll(line).mapNotNull { match ->
+            MoneyAmountParser.parse(match.groupValues[1])?.let { Candidate(score, it) }
+        }.toList()
+    }
+    return candidates.maxWithOrNull(compareBy<Candidate> { it.score }.thenBy { it.amount })?.amount
+}
+
 @Composable
 private fun PeriodSummaryRow(label: String, summary: MoneyDaySummary, tag: String) {
     Row(
