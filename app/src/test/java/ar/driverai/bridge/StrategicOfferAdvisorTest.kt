@@ -77,9 +77,10 @@ class StrategicOfferAdvisorTest {
     }
 
     @Test fun recogidaDentroDelLimiteNoNecesitaExcepcion() {
+        val withinLimit = evaluation(pickupMin = 7.0)
         val result = StrategicOfferAdvisor.advise(
             StrategicOfferInput(
-                evaluation = evaluation(pickupMin = 7.0),
+                evaluation = withinLimit,
                 personalPickupLimitMinutes = 8.0,
                 currentZone = zone("quilmes", "Quilmes", 20),
                 destinationZone = zone("centro", "Centro", 75),
@@ -87,7 +88,8 @@ class StrategicOfferAdvisorTest {
             ),
         )
         assertEquals(StrategicOfferStatus.NO_EXCEPTION_NEEDED, result.status)
-        assertEquals(Verdict.NO_CONVIENE, result.economicVerdict)
+        // El asesor nunca altera el veredicto económico: devuelve el del motor, sea cual sea con estos umbrales.
+        assertEquals(withinLimit.verdict, result.economicVerdict)
     }
 
     @Test fun datoDeRecogidaAusenteNoSeConfundeConExcepcionNoNecesaria() {
