@@ -100,10 +100,29 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
 
         fun encode(entries: List<MoneyEntry>): String = AppJson.encodeToString(serializer, entries)
 
-        fun summarize(entries: List<MoneyEntry>, day: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): MoneyDaySummary {
-            val selected = entries.filter { localDay(it.at, zone) == day }.sortedByDescending { it.at }
-            val income = selected.filter { it.kind == MoneyKind.INCOME }.sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
-            val expenses = selected.filter { it.kind == MoneyKind.EXPENSE }.sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
+        fun summarize(entries: List<MoneyEntry>, day: LocalDate = LocalDate.now(), zone: ZoneId = ZoneId.systemDefault()): MoneyDaySummary =
+            summarizeRange(entries, day, day.plusDays(1), zone)
+
+        /**
+         * Aggregate confirmed money for the half-open local-date interval [startInclusive, endExclusive).
+         * Keeping date conversion in one place avoids UTC/local-day drift and supports daily, weekly and
+         * monthly views without counting provisional trip estimates as cash.
+         */
+        fun summarizeRange(
+            entries: List<MoneyEntry>,
+            startInclusive: LocalDate,
+            endExclusive: LocalDate,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): MoneyDaySummary {
+            require(endExclusive.isAfter(startInclusive)) { "El período debe contener al menos un día." }
+            val selected = entries.filter {
+                val day = localDay(it.at, zone)
+                !day.isBefore(startInclusive) && day.isBefore(endExclusive)
+            }.sortedByDescending { it.at }
+            val income = selected.filter { it.kind == MoneyKind.INCOME }
+                .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
+            val expenses = selected.filter { it.kind == MoneyKind.EXPENSE }
+                .sumOf { (it.amountArs * 100.0).roundToLong() } / 100.0
             return MoneyDaySummary(income, expenses, income - expenses, selected)
         }
 
