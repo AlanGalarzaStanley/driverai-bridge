@@ -1,5 +1,11 @@
 package ar.driverai.bridge.ui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,10 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
+import ar.driverai.bridge.capture.OcrEngine
 import ar.driverai.bridge.data.MoneyCategory
 import ar.driverai.bridge.data.MoneyEntry
 import ar.driverai.bridge.data.MoneyKind
@@ -46,11 +54,14 @@ import ar.driverai.bridge.data.MoneyAmountParser
 import ar.driverai.bridge.data.PendingTripEstimateSummary
 import ar.driverai.bridge.engine.Fmt
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.DayOfWeek
 import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.security.MessageDigest
 
 @Composable
 fun WalletScreen(onHistory: () -> Unit = {}) {
@@ -76,6 +87,12 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var formError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<MoneyEntry?>(null) }
     var pendingActionMessage by remember { mutableStateOf<String?>(null) }
+    var isImportingStatement by remember { mutableStateOf(false) }
+    var importDraft by remember { mutableStateOf<OcrImportDraft?>(null) }
+    var importError by remember { mutableStateOf<String?>(null) }
+    var importPlatform by remember { mutableStateOf("Uber") }
+    var importPlatformMenu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
         ScreenTitle("Control diario", "Billetera", today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-AR"))))
