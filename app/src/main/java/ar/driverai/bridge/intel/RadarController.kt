@@ -94,6 +94,8 @@ class RadarController(
     fun addManual(signal: DemandSignal) { scope.launch { repo.addManual(signal) } }
     fun removeManual(id: String) { scope.launch { repo.removeManual(id) } }
     fun importAi(result: AiReport.Result) { scope.launch { repo.importAi(result.signals, result.summary) } }
+    /** Importa señales estructuradas después de validar evidencia, zonas y vigencia. */
+    fun importAiSignals(signals: List<DemandSignal>, summary: String?) { scope.launch { repo.importAi(signals, summary) } }
     fun clearAi() { scope.launch { repo.clearAi() } }
     fun removeAi(id: String) { scope.launch { repo.removeAi(id) } }
 
