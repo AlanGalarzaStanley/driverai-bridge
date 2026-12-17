@@ -91,17 +91,12 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         } else {
             RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
             val now = f.now()
-            val top = now.firstOrNull()
-            Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
-                if (top == null) {
-                    SectionCaption("Sin zonas en el catálogo.")
+            Section("Mejores zonas ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
+                if (now.isEmpty()) {
+                    SectionCaption("Todavía no hay zonas calculadas.")
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(top.zoneName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                        StatusPill("${top.level.label} · ${top.index}", levelColor(top.level))
-                    }
-                    top.topReason?.let { SectionCaption(it.label) }
-                    SectionCaption("${confidenceLabel(top.confidence)} · franja ${hhmm.format(Date(top.slotStart))}–${hhmm.format(Date(top.slotEnd))}")
+                    SectionCaption("Elegí una tarjeta para ver el motivo. Es una estimación relativa, no una promesa de viajes.")
+                    now.take(3).forEachIndexed { i, window -> ZoneRecommendationCard(i + 1, window) }
                 }
                 f.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.warning) }
                 val aiAt = cache.aiImportedAt
@@ -197,6 +192,36 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     if (showAdd) AddSignalDialog(city = city, onDismiss = { showAdd = false }) { sig ->
         g.radar.addManual(sig)
         showAdd = false
+    }
+}
+
+@Composable
+private fun ZoneRecommendationCard(rank: Int, w: ZoneWindow) {
+    var expanded by remember(w.zoneName, w.slotStart) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(DriverPalette.surfaceRaised, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("$rank", style = MaterialTheme.typography.labelLarge, color = TextMuted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(w.zoneName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(w.topReason?.label ?: "Patrón horario e histórico", style = MaterialTheme.typography.bodySmall, color = TextMuted, maxLines = 2)
+            }
+            StatusPill(w.level.label, levelColor(w.level))
+            Text("${w.index}", style = MaterialTheme.typography.titleLarge, color = levelColor(w.level), fontWeight = FontWeight.Bold)
+        }
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.align(Alignment.End).testTag("radar_zone_expand_$rank"),
+        ) { Text(if (expanded) "Ocultar detalles" else "¿Por qué?") }
+        if (expanded) {
+            SectionCaption("Índice relativo: ${w.index}/100 · ${confidenceLabel(w.confidence)}")
+            SectionCaption("Franja: ${hhmm.format(Date(w.slotStart))}–${hhmm.format(Date(w.slotEnd))}")
+            SectionCaption("No representa cantidad de pedidos ni ganancia garantizada.")
+        }
     }
 }
 
