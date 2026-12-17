@@ -8,7 +8,7 @@
 | Funciones estratégicas Supabase (reporte/posición; sin diario/Billetera) | Sí | Unitarias + contrato en vivo anterior | Sí | No |
 | Clima Open-Meteo de CABA Centro (debug privado) | Sí | CI pendiente; no validado en teléfono | Solo prueba personal; release desactivado hasta plan/fuente autorizados | No |
 | Lectura por accesibilidad (simulador) | Sí | Emulador | Sí | Sí (declaración) |
-| **Lectura por accesibilidad de Uber real** | Sí | **Pendiente de revalidar** (un intento previo no detectó) | Sí, si Uber expone el texto | Sí |
+| **Lectura de ofertas de Uber Driver (accesibilidad/OCR)** | Sí | **Confirmada por el conductor en Uber**; falta una matriz de pruebas con distintas versiones y formatos | Sí, dentro de Uber y con consentimiento/permisos del usuario | Sí (declaración de accesibilidad/captura según ruta) |
 | Lectura por captura + OCR | Sí | Una oferta real anterior leída con APK `713f1fe`; parser probado con fixtures OCR sintéticas. **Formato de lista actualizado aún pendiente de probar en teléfono** | Sí, si Uber no bloquea la captura | Revisión de foreground service |
 | Tarjeta flotante | Sí | Emulador | Sí | No |
 | Voz (TTS) / dictado | Sí | **No** en teléfono | Sí | No |
@@ -22,13 +22,13 @@
 | Alertas de pico (notificación/voz) | Sí | Unitarias; falta teléfono real (Android 13+ pide permiso de notificaciones) | Sí | No |
 | Resumen semanal para flota | Sí, manual (compartir) | Unitarias | Sí | No |
 | Partidos TheSportsDB | Sí | Unitarias con MockWebServer; consulta real verificada manualmente | Clave de prueba solo en debug; en release, clave propia | No |
-| Lectura de DiDi, Cabify, inDrive y Bolt | Sí (beta) | **No**: sin muestras reales | Sí, si la app expone texto | Sí (declaración) |
+| Lectura de DiDi, Cabify, inDrive y Bolt | Exploratoria/beta | **No verificada**: sin muestras reales; el soporte confirmado es Uber | No anunciar como compatible hasta validar cada app | Sí (declaración) |
 | Demanda en zona de destino | Sí | Unitarias | Sí | No |
 | Informes y exportación CSV | Sí | Unitarias | Sí | No |
 | Cuentas de flota, sincronización de vehículos e ingestión de observaciones | No | No | No | No |
 
 ## Limitaciones
-1. **Compatibilidad real aún parcial.** Una primera versión no reconoció el formato `11.405 ARS`; el parser se corrigió en `713f1fe`. Después, el conductor confirmó que esa versión leyó una oferta real por OCR (tarifa, km y minutos); recibió REVISAR porque no había configurado umbrales. Es solo una muestra. La lectura automática por accesibilidad sigue pendiente de revalidación y no se afirma compatibilidad general.
+1. **Compatibilidad confirmada solo con Uber Driver.** El conductor confirma que la lectura de ofertas funciona en Uber. No extender esa afirmación a DiDi, Cabify, inDrive ni Bolt: esas aplicaciones siguen sin validación real. La compatibilidad puede variar por versión de Android/Uber y por el formato de tarjeta. Mantener OCR y accesibilidad como rutas separadas en las pruebas, sin asumir que una prueba de emulador demuestra funcionamiento físico.
 2. El parser solo declara una oferta entendida cuando detecta una señal textual de solicitud entrante y tarifa, kilómetros y minutos del viaje; no completa valores faltantes. Esto reduce falsos positivos de historiales, pero puede dejar sin reconocer una tarjeta que no exponga esas señales. El resumen compacto sin detalle puede quedar con baja confianza y REVISAR. El diseño de Uber puede cambiar; no se afirma compatibilidad general.
    - En la revisión del 2026-11-26 se añadieron dos reintentos breves y un fallback al texto del evento cuando la ventana activa reportada por Android pertenece a otro paquete. La lista con botón “Me interesa” ahora cuenta como contexto, pero solo junto con tarifa y métricas suficientes. Una fixture sin direcciones verifica que bonos y ARS/km no se sumen a la tarifa base, y que el resumen 29 min/7,3 km no sustituya el detalle etiquetado (recogida 7 min/1,1 km y viaje 22 min/6,2 km). CI [run 45768434221](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45768434221) pasó. Se probó el parser con líneas sintéticas bajo fuente OCR, no ML Kit sobre la imagen real; la lectura en teléfono y el árbol que Uber expone a Accesibilidad siguen pendientes. La captura informa por separado si no reconoció texto o si lo reconoció pero no clasificó una oferta.
 3. Si Uber usa `FLAG_SECURE`, el OCR verá la pantalla negra; si no expone texto por accesibilidad, solo quedará OCR o manual.
