@@ -60,7 +60,7 @@ data class PredictiveReport(
     val caveats: List<String>,
 )
 
-data class Quarantined(val id: String, val reason: String)
+data class Quarantined(val id: String, val reason: String, val title: String? = null)
 data class ValidatedSignal(val signal: PredictiveSignal, val confidence: Double, val attendance: Int?, val notes: List<String>)
 data class ValidatedForecast(val forecast: ZoneForecast, val level: DemandLevel?, val index: Int?, val confidence: Double)
 
@@ -80,6 +80,8 @@ data class ValidationResult(
  */
 object PredictiveReportValidator {
     const val SUPPORTED_VERSION = 1
+    /** Clases de señal que no tienen lugar físico y legítimamente afectan a toda la ciudad. */
+    val CITYWIDE_KINDS = setOf(SignalKind.PARO_TRANSPORTE, SignalKind.CLIMA, SignalKind.FERIADO)
     private const val MINUTE = 60_000L
     private const val HOUR = 3_600_000L
     private const val FORECAST_CONFIDENCE_CAP = 0.55
@@ -94,7 +96,11 @@ object PredictiveReportValidator {
     private fun empty(usable: Boolean, warning: String) =
         ValidationResult(usable, emptyList(), emptyList(), emptyList(), emptyList(), listOf(warning))
 
-    fun validate(r: PredictiveReport, now: Long, knownZoneIds: Set<String>): ValidationResult {
+    /**
+     * @param knownVenueIds recintos del paquete de ciudad. Si se informa, una señal sin zona cuyo venue_id no está
+     * en el catálogo va a cuarentena visible (con título) en vez de tratarse como señal de toda la ciudad.
+     */
+    fun validate(r: PredictiveReport, now: Long, knownZoneIds: Set<String>, knownVenueIds: Set<String>? = null): ValidationResult {
         if (r.schemaVersion != SUPPORTED_VERSION) return empty(false, "Versión de esquema no soportada (${r.schemaVersion}).")
         if (r.validUntil != null && r.validUntil < now) return empty(false, "El informe está vencido.")
         val warnings = mutableListOf<String>()
@@ -106,7 +112,11 @@ object PredictiveReportValidator {
             if (s.evidence == EvidenceType.NO_DATA) { quarantined += Quarantined(s.id, "Sin datos: no se usa como señal."); continue }
             val zones = s.zoneIds.filter { it in knownZoneIds }
             if (s.zoneIds.isNotEmpty() && zones.isEmpty()) { quarantined += Quarantined(s.id, "Zona desconocida."); continue }
-            if (s.zoneIds.isEmpty() && s.venueId == null) { quarantined += Quarantined(s.id, "Sin ubicación."); continue }
+            if (s.zoneIds.isEmpty() && s.venueId == null && s.kind !in CITYWIDE_KINDS) { quarantined += Quarantined(s.id, "Sin ubicación.", s.title); continue }
+            if (s.zoneIds.isEmpty() && s.venueId != null && knownVenueIds != null && s.venueId !in knownVenueIds) {
+                quarantined += Quarantined(s.id, "Recinto fuera del catálogo y sin zona: no se asigna a ninguna zona ni suma puntos. Revisalo a mano.", s.title)
+                continue
+            }
             if (s.endAt != null && s.endAt < s.startAt) { quarantined += Quarantined(s.id, "El fin es anterior al inicio."); continue }
             val windowEnd = s.impactTo ?: s.endAt ?: (s.startAt + 3 * HOUR)
             if (windowEnd < now) { quarantined += Quarantined(s.id, "Vencida."); continue }
@@ -159,9 +169,12 @@ object PredictiveReportValidator {
 /** Convierte señales validadas al modelo que ya usa el Radar. */
 object PredictiveReportMapper {
     fun toDemandSignals(result: ValidationResult, city: CityPack, generatedAt: Long): List<DemandSignal> =
-        result.signals.map { v ->
+        result.signals.mapNotNull { v ->
             val s = v.signal
             val zone = s.zoneIds.firstOrNull() ?: city.venue(s.venueId)?.zoneId
+            // zoneId == null significa «toda la ciudad» para el Radar. Un evento sin zona resoluble no puede
+            // convertirse en señal de ciudad: sumaría puntos a todas las zonas.
+            if (zone == null && s.kind !in PredictiveReportValidator.CITYWIDE_KINDS) return@mapNotNull null
             val isEvent = s.kind == SignalKind.EVENTO_DEPORTIVO || s.kind == SignalKind.EVENTO_SHOW
             val base = if (isEvent) DemandRadar.intensityForCapacity(v.attendance ?: s.capacity) else 0.5
             // El informe proviene de una IA externa: la etiqueta de evidencia no equivale a verificación de DriverAI.
