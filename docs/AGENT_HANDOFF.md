@@ -1,3 +1,30 @@
+# Handoff — PR #31 «decisiones compactas, radar accionable y billetera verificable» (2026-12-17)
+
+- **Rama:** `feature/product-experience-rebuild-2026-12-17` (PR #31, borrador, base `main`). Trabajo de esta toma hecho en `perplexity/pr31-takeover-2026-12-17` y llevado a la PR por fast-forward. `main` no se tocó; sin force push ni Release.
+- **Base heredada:** `7e27cdb` (otro agente), CI de PR [50128365210](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50128365210) verde completa.
+- **CI de esta toma (sin contrato live, `workflow_dispatch run_live_contract=false`):** [run 50129645623](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50129645623) sobre `f42d4ca`: build, unit tests, lint, APK y emulador API 30 `OK (22 tests)`. APK `0.2.0-piloto-f42d4ca` (versionCode 259), SHA-256 `de6e1b81e4206760884ef31fbae00888f36ef9eba65d4db5c307fd4907fc6174`, igual en build y emulador; firma estable, certificado `f0ef2221…3ede`.
+
+## Cambios de esta toma
+1. **Billetera — conciliación de resúmenes importados:** un resumen de una plataforma reemplaza en los totales a los cobros individuales de esa plataforma dentro de su período (antes se sumaban dos veces). Deduplicación también por plataforma + período + importe (otra captura del mismo resumen da otro texto OCR). El diálogo avisa cobros ya anotados, ingresos manuales sin plataforma y resúmenes superpuestos. Test `billetera_resumenImportadoReemplazaCobrosDeLaMismaPlataformaSinDuplicar`.
+2. **Tarjeta flotante — aceptar y deshacer:** tras «La acepté» la tarjeta confirma y ofrece **Deshacer** en un toque (vuelve a «observado», sin tocar cobros). El doble toque es idempotente: informa que ya estaba aceptada. La recogida aparece en la vista compacta solo si el conductor configuró un límite de recogida (entonces decide el veredicto); si no, queda en el detalle.
+3. **Radar — eventos sin zona:** `zoneId = null` en el Radar significa «toda la ciudad». Un evento con recinto fuera del catálogo y sin zona sumaba puntos a todas las zonas. Ahora va a cuarentena visible con título; el mapper lo descarta como defensa. Clima, paros y feriados sin lugar se aceptan como señales de ciudad. Test `recintoFueraDelCatalogoSinZona_noSeVuelveSenalDeCiudad` (regresión Campo Argentino de Polo).
+
+## Caso Campo Argentino de Polo (verificado 2026-12-17)
+Final del 133° Abierto: sábado 12/12/2026, 16:30, cancha 1 ([sitio oficial](https://abiertoargentinodepolo.com/en/dates)); la agenda de la Ciudad publicó 14:00 ([BA](https://linda.buenosaires.gob.ar/eventos/133deg-abierto-argentino-de-polo)). El recinto **sí** está en el catálogo (`campo_polo` → `palermo`), así que la omisión no fue de catálogo sino de descubrimiento: ninguna fuente automática de la app cubre agendas de recintos/federaciones y el informe de IA externa depende de que el modelo navegue. No se creó fixture con datos inventados. Pendiente: adaptador de agendas oficiales (AAP, Ciudad) con licencia/condiciones revisadas.
+
+## Pendiente / no validado
+- Nada probado en teléfono real ni en la calle. Protocolo: [`VALIDACION_FISICA.md`](VALIDACION_FISICA.md) + sección «PR #31».
+- OCR de resúmenes: sin prueba instrumentada con imágenes reales de Uber/DiDi/Cabify; el importe sugerido siempre se revisa a mano.
+- Ingresos manuales sin plataforma no se concilian automáticamente (solo se avisa).
+- La billetera no filtra aún por plataforma ni por turno; solo día/semana/mes.
+
+## Próximo agente
+1. No integrar a `main` sin autorización. Revisar la corrida `pull_request` de la PR #31 tras el fast-forward.
+2. Filtros por plataforma y turno en Billetera; adaptador de agendas oficiales para Radar.
+3. Ejecutar el protocolo físico con el dueño.
+
+---
+
 # Handoff — candidata de piloto `release/piloto-2026-12-06` (2026-12-06)
 
 - **Rama:** `release/piloto-2026-12-06`, desde `feature/v2-necesaria` `88301a1`. **PR #17** (borrador) contra `feature/v2-necesaria`. `main` no se tocó; no hubo force push.

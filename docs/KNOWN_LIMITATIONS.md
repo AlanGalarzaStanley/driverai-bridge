@@ -67,3 +67,6 @@
 - Las coordenadas de barrios son aproximadas. Algunos recintos principales tienen un punto específico; las demás señales se sitúan en el centro aproximado de su zona.
 - El mapa depende de conexión a Internet, Leaflet desde CDN y teselas de OpenStreetMap. Si no carga la red, la aplicación mantiene el resto de la pantalla pero el mapa puede quedar vacío. Antes de escalar, validar las políticas y límites de teselas y evaluar un proveedor de mapas con condiciones apropiadas.
 - La selección temporal filtra señales por su ventana de impacto estimada. La exactitud de la predicción aún requiere validación con resultados reales de conductores.
+
+- (2026-12-17) Billetera: los resúmenes importados reemplazan cobros individuales de la misma plataforma en su período, pero los ingresos manuales sin plataforma no se concilian automáticamente; la app solo avisa. No hay filtro por plataforma ni por turno todavía.
+- (2026-12-17) Radar: eventos de recintos fuera del catálogo sin zona quedan en cuarentena visible y no suman a ninguna zona. La app no tiene adaptador propio de agendas de recintos/federaciones; depende del informe externo para descubrirlos.

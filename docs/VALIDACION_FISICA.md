@@ -48,3 +48,11 @@ Diagnóstico adjunto: Sí/No
 ## Registro
 Guardar cada hoja en `docs/evidencia-fisica/AAAA-MM-DD-<app>-<telefono>.md` (sin capturas con datos personales).
 Actualizar la tabla de estado por capacidad en `docs/AGENT_HANDOFF.md` solo con hojas existentes.
+
+
+## PR #31 — pasos nuevos (2026-12-17)
+1. Oferta real con el lector activo: la tarjeta compacta debe mostrar veredicto, motivo y bruto/hora y bruto/km; con límite de recogida configurado, también «Recogida». Anotar si se entiende en menos de 2 segundos.
+2. Tocar «La acepté»: debe aparecer «Aceptada · estimación» con **Deshacer**. Tocar Deshacer y verificar en Billetera que la estimación desapareció y que no se creó ningún ingreso.
+3. Importar una captura (anonimizada) de un resumen semanal: revisar importe y fechas; si ya había cobros de esa plataforma en la semana, debe verse el aviso de conciliación y el acumulado semanal no debe duplicarlos.
+4. Repetir la importación con otra captura del mismo resumen: debe avisar que ya estaba importado.
+Registrar resultado real por paso (OK / falla / no probado); no completar con supuestos.

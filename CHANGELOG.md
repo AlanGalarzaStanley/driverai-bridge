@@ -1,5 +1,11 @@
 # Changelog
 
+## En desarrollo · PR #31 (2026-12-17)
+
+- La tarjeta flotante muestra veredicto, motivo y dos métricas económicas; la recogida se ve en la vista compacta cuando el conductor fijó un límite. Tras «La acepté» se puede **deshacer** en un toque; el doble toque no duplica ni da error.
+- Billetera: acumulados semanal y mensual, importación de resúmenes por captura con OCR local, revisión manual, deduplicación y conciliación: el resumen de una plataforma reemplaza en los totales a los cobros individuales de esa plataforma en su período.
+- Radar: un evento sin zona resoluble ya no suma puntos a todas las zonas; queda en cuarentena visible con su título.
+
 ## En desarrollo · Radar visual (2026-12-01)
 
 - El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.
