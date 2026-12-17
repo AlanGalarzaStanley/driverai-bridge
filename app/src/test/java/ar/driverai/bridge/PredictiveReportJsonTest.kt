@@ -74,6 +74,17 @@ class PredictiveReportJsonTest {
         assertNotNull(PredictiveReportJson.parse("{ roto").error)
     }
 
+    @Test fun urlNoHttps_noSeAceptaComoFuenteConfirmatoria() {
+        val raw = """{"schema_version":1,"generated_at":"2026-12-14T14:55:00-03:00",
+            "signals":[{"id":"x","kind":"partido","title":"Evento","zone_ids":["nunez"],
+            "start_at":"2026-12-14T19:00:00-03:00","source_type":"confirmado_oficialmente",
+            "sources":[{"publisher":"Fuente","url":"javascript:alert(1)","checked_at":"2026-12-14T14:30:00-03:00"}]}]}"""
+        val parsed = PredictiveReportJson.parse(raw)
+        val validated = PredictiveReportValidator.validate(parsed.report!!, now, zones)
+        assertTrue(validated.signals.isEmpty())
+        assertTrue(validated.quarantined.single().reason.contains("URL HTTPS"))
+    }
+
     @Test fun evidenciaDesconocida_seTrataComoInferenciaDeIA() {
         val out = PredictiveReportJson.parse("""
             {"schema_version":1,"generated_at":"2026-12-14T14:55:00-03:00",
