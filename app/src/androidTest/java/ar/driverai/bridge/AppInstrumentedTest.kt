@@ -246,7 +246,7 @@ class AppInstrumentedTest {
         val expand = device.wait(Until.findObject(By.desc("Cambiar modo compacto")), 3000)
         assertNotNull("botón para ampliar detalles", expand)
         expand.click()
-        assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("HASTA PASAJERO")), 3000))
+        assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("Hasta pasajero")), 3000))
         shot("simulador-tarjeta")
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
@@ -261,11 +261,11 @@ class AppInstrumentedTest {
 
     @Test fun billetera_registraIngresoYGastoSeparadosDeOfertas() = runBlocking {
         compose.onNodeWithTag("tab_billetera").performClick()
-        compose.onNodeWithTag("wallet_add_income").performClick()
+        compose.onNodeWithTag("wallet_add_income").performScrollTo().performClick()
         compose.waitUntil(3_000) { compose.onAllNodesWithTag("wallet_amount").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("wallet_amount").performTextReplacement("12000")
         compose.onNodeWithTag("wallet_save").performClick()
-        compose.onNodeWithTag("wallet_add_expense").performClick()
+        compose.onNodeWithTag("wallet_add_expense").performScrollTo().performClick()
         compose.waitUntil(3_000) { compose.onAllNodesWithTag("wallet_amount").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("wallet_amount").performTextReplacement("2500")
         compose.onNodeWithTag("wallet_save").performClick()
