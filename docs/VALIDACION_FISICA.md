@@ -65,3 +65,10 @@ Registrar resultado real por paso (OK / falla / no probado); no completar con su
 4. Criterio: la recomendación nunca afirma viajes ni ganancias; los tiempos estimados quedan dentro de ±50 % del real en al menos 3 de 4 traslados.
 5. Pulso: con la lectura activa, anotar si "Observado: N ofertas" coincide con lo que viste en la app de viajes en esos 30 min.
 6. Al final del turno, compartir la Bitácora del piloto (CSV) junto con la hoja de resultado.
+
+## Dinámica y calificación — pasos nuevos (2026-12-17)
+1. Con una oferta de Uber que muestre «4,92 (N)», la tarjeta debe mostrar "Calificación del pasajero: 4,92/5". Anotar si alguna vez tomó la calificación del conductor.
+2. Con una oferta con «+X ARS incluido», la tarjeta debe decir "Incluye +$ X…" y la tarifa no debe cambiar.
+3. Con la pantalla del mapa mostrando dinámica, en Turno debe aparecer "Observado: Uber marca dinámica de hasta +$X…" en menos de 1 min. Anotar si no aparece (el lector no ve las etiquetas) y repetir en modo captura/OCR.
+4. Repetir 1-3 en DiDi y Cabify y mandar capturas anonimizadas para calibrar.
+

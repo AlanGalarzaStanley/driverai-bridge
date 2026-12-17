@@ -1,5 +1,11 @@
 # Changelog
 
+## En desarrollo · Dinámica, calificación y auditoría (2026-12-17)
+
+- La tarjeta lee la calificación del pasajero con el formato de Uber «4,92 (348)» (solo dentro de una solicitud) y muestra aparte el extra «+X ARS incluido» sin sumarlo a la tarifa.
+- El copiloto usa como señal observada las ofertas con extra incluido en tu zona y la dinámica visible en el mapa de la app («+$230», «1,4x»), solo el número, en memoria y por 12 min. No ubica la dinámica en el mapa y lo aclara.
+- Correcciones de la auditoría: zona "seca" falsa al llegar a una zona o durante un viaje, "Salí ya" con trabajo entrando, zona de casa usada como ubicación, avisos repetidos (enfriamiento de 20 min), pregunta a la IA remota saneada de teléfonos y direcciones, posible cierre al leer la bitácora, etiquetas $/h y cobrado más precisas. Detalle en `docs/AUDITORIA_2026-12-17.md`.
+
 ## En desarrollo · Copiloto de turno (2026-12-17)
 
 - Radar y Plan del día se unifican en la pestaña **Turno**: una sola recomendación en tiempo real (QUEDATE, MOVETE, PREPARATE, o "sin señal fuerte") con hasta tres motivos, confianza y procedencia.

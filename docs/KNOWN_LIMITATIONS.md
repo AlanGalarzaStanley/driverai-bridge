@@ -80,3 +80,11 @@
 - El pulso observado solo ve las ofertas que llegan a este teléfono y que el lector pudo leer; una lectura apagada parece una zona "seca". Pesos (+25 % caliente, −30 % seca, 20 min) son heurísticos.
 - El aprendizaje por zona depende de que el conductor mantenga actualizada la zona elegida; si no la cambia, las ofertas se atribuyen a la zona equivocada.
 - La bitácora mide ofertas que llegaron después de cada recomendación, no ingresos; no prueba causalidad (muestra chica, sin grupo de control).
+
+## Dinámica y calificación (2026-12-17)
+
+1. DriverAI no lee el mapa de calor de Uber, DiDi ni Cabify: es una imagen. Solo puede ver etiquetas de texto cortas («+$230», «1,4x») si el lector de pantalla u OCR las expone, y no sabe en qué punto del mapa está cada una. El formato es supuesto y no se validó con capturas reales.
+2. La dinámica visible se atribuye a la zona que elegiste (no GPS), vive solo en memoria y vence a los 12 min.
+3. La calificación del pasajero sin etiqueta se lee solo con el formato de Uber «4,92 (348)» dentro de una solicitud. DiDi y Cabify no están validados. La calificación no se guarda en el historial.
+4. «+X ARS incluido» puede ser dinámica, promoción o bono de inicio: la app no los distingue y no lo suma a la tarifa.
+

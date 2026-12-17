@@ -116,7 +116,6 @@ object RemoteCopilotContract {
         .replace(addressLike, "[dirección]")
         .replace(phoneLike) { m -> if (m.value.count(Char::isDigit) >= 8) "[número]" else m.value }
         .replace(streetNumber, "[dirección]")
-    }
 }
 
 class RemoteCopilotClient(
