@@ -246,9 +246,7 @@ class AppInstrumentedTest {
         val expand = device.wait(Until.findObject(By.desc("Cambiar modo compacto")), 3000)
         assertNotNull("botón para ampliar detalles", expand)
         expand.click()
-        assertTrue("detalle de recogida disponible al ampliar", waitFor(3000) {
-            DriverAiApp.graph.overlay.lastShownText.orEmpty().contains("HASTA PASAJERO")
-        })
+        assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("HASTA PASAJERO")), 3000))
         shot("simulador-tarjeta")
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
