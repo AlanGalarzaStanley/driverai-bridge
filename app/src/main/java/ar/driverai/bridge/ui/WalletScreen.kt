@@ -143,6 +143,31 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             }
             Text("El balance es dinero confirmado anotado menos gastos registrados; no incluye tarifas estimadas ni equivale a ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
+        val importedStatements = remember(entries) {
+            entries.filter { it.sourceFingerprint != null }.sortedByDescending { it.at }.take(5)
+        }
+        if (importedStatements.isNotEmpty()) {
+            Section("Resúmenes importados", modifier = Modifier.fillMaxWidth().testTag("wallet_imported_statements")) {
+                Text("Totales revisados por vos. Se incluyen en los períodos que cubren completos; no se reparten entre días.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                importedStatements.forEach { report ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(report.sourceLabel ?: "Plataforma", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (report.periodStartDate != null && report.periodEndDate != null) "${report.periodStartDate} a ${report.periodEndDate}" else DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(report.at).atZone(java.time.ZoneId.systemDefault())),
+                                style = MaterialTheme.typography.bodySmall, color = TextMuted,
+                            )
+                            Text(Fmt.ars(report.amountArs), style = MaterialTheme.typography.titleMedium, color = Green)
+                        }
+                        TextButton(onClick = { deleteTarget = report }, modifier = Modifier.testTag("wallet_delete_imported_statement")) { Text("Borrar") }
+                    }
+                }
+            }
+        }
         Text(
             "Los viajes aceptados aparecen aparte como estimación. Para vincular un cobro con un viaje, confirmalo desde Registro; no cargues el mismo importe dos veces.",
             style = MaterialTheme.typography.bodySmall,
