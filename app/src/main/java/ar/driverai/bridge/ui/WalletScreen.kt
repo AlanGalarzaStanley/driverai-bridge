@@ -240,8 +240,60 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         }
     }
 
-    editingType?.let { type ->
-        val categories = if (type == MoneyKind.INCOME) listOf(MoneyCategory.TRIP_INCOME, MoneyCategory.BONUS, MoneyCategory.OTHER_INCOME)
+    importDraft?.let { draft ->
+        AlertDialog(
+            onDismissRequest = { importDraft = null; importError = null },
+            title = { Text("Revisar resumen importado") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("El OCR propone un importe a partir del texto, pero no es una confirmación automática. Corregilo antes de guardar.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("Plataforma", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    OutlinedButton(onClick = { importPlatformMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(importPlatform) }
+                    DropdownMenu(expanded = importPlatformMenu, onDismissRequest = { importPlatformMenu = false }) {
+                        listOf("Uber", "DiDi", "Cabify", "inDrive", "Otro").forEach { platform ->
+                            DropdownMenuItem(text = { Text(platform) }, onClick = { importPlatform = platform; importPlatformMenu = false })
+                        }
+                    }
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it; importError = null },
+                        label = { Text("Ingreso cobrado (ARS)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth().testTag("wallet_import_amount"),
+                    )
+                    Text("Texto reconocido · solo vista previa", style = MaterialTheme.typography.labelMedium)
+                    Text(draft.lines.take(18).joinToString("\\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    importError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val amount = MoneyAmountParser.parse(amountText)
+                    if (amount == null || !amount.isFinite() || amount <= 0.0) {
+                        importError = "Revisá el importe: debe ser válido, positivo y tener hasta dos decimales."
+                    } else {
+                        scope.launch {
+                            val result = runCatching { g.walletRepo.addImported(amount, importPlatform, draft.fingerprint) }
+                            when {
+                                result.isFailure -> importError = result.exceptionOrNull()?.message ?: "No se pudo guardar el resumen."
+                                result.getOrNull() == true -> {
+                                    importDraft = null
+                                    importError = null
+                                    amountText = ""
+                                    pendingActionMessage = "Resumen importado; ingreso agregado a Billetera como confirmado por vos."
+                                }
+                                else -> importError = "Este resumen ya se había importado. Evité duplicar el ingreso."
+                            }
+                        }
+                    }
+                }, modifier = Modifier.testTag("wallet_import_save")) { Text("Guardar ingreso revisado") }
+            },
+            dismissButton = { TextButton(onClick = { importDraft = null; importError = null }) { Text("Cancelar") } },
+        )
+    }
+
+    editingType?.let { type ->        val categories = if (type == MoneyKind.INCOME) listOf(MoneyCategory.TRIP_INCOME, MoneyCategory.BONUS, MoneyCategory.OTHER_INCOME)
             else listOf(MoneyCategory.FUEL, MoneyCategory.TOLL, MoneyCategory.PARKING, MoneyCategory.MAINTENANCE, MoneyCategory.OTHER_EXPENSE)
         AlertDialog(
             onDismissRequest = { editingType = null },
