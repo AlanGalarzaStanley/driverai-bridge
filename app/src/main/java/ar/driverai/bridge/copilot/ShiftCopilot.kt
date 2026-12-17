@@ -164,7 +164,7 @@ object ShiftCopilot {
             pulse.dry -> DRY_MULT
             else -> 1.0
         }
-        val pulseLine = pulse?.let { pulseText(it, curName) }
+        val pulseLine = pulse?.let { pulseText(it, curName, now) }
         val curLearn = learning[curId]?.let { learningText(it, curName) }
         val dry = pulse?.dry == true
         val minAdvantage = if (dry) MIN_INDEX_ADVANTAGE / 2 else MIN_INDEX_ADVANTAGE
@@ -254,7 +254,12 @@ object ShiftCopilot {
         val curWin = f.at(curId, now)
         if (pulse?.hot == true) {
             return ShiftMove(
-                ShiftAction.QUEDARSE, "Quedate en $curName: está entrando trabajo",
+                ShiftAction.QUEDARSE,
+                when {
+                    pulse.visibleSurge != null -> "Quedate en $curName: hay dinámica cerca tuyo"
+                    pulse.extraOnOffers && !pulse.ritmo -> "Quedate en $curName: están pagando extra"
+                    else -> "Quedate en $curName: está entrando trabajo"
+                },
                 listOfNotNull(pulseLine, curLearn, best?.let { "Moverte a ${it.w.zoneName} no compensa el viaje vacío con este ritmo." }).take(3),
                 targetZoneId = curId, targetZoneName = curName,
                 confidence = maxOf(curWin?.confidence ?: 0.0, OBSERVED_CONFIDENCE), observed = true, personal = curLearn != null,
@@ -297,12 +302,30 @@ object ShiftCopilot {
         return learning.mapValues { (_, l) -> (1.0 + (l.convieneRate - overall) * 0.8).coerceIn(0.85, 1.2) }
     }
 
-    private fun pulseText(p: OfferPulse, zone: String?): String? = when {
-        p.hot -> "Observado: ${p.offers} ofertas en ${p.windowMin} min en ${zone ?: "tu zona"} (${p.convienen} te convienen)."
-        p.dry -> "Observado: llevás ${p.minutesSinceLast} min sin ofertas en ${zone ?: "tu zona"}."
-        p.offers > 0 -> "Observado: ${p.offers} ofertas en ${p.windowMin} min (${p.convienen} te convienen)."
-        else -> null
+    private fun pulseText(p: OfferPulse, zone: String?, now: Long): String? {
+        val z = zone ?: "tu zona"
+        val surge = p.visibleSurge?.let { s ->
+            val h = s.headline(::arsShort) ?: return@let null
+            val app = s.platform?.let { platformLabel(it) } ?: "La app de viajes"
+            "Observado: $app marca dinámica de hasta $h en tu pantalla (hace ${s.minutesAgo(now)} min). " +
+                "DriverAI no ve en qué punto del mapa: si no estás dentro del área marcada, acercate."
+        }
+        val extra = if (p.extraOnOffers) "Observado: ${p.withExtra} de ${p.offers} ofertas en ${p.windowMin} min traían extra incluido" +
+            (p.maxExtraArs?.let { " (hasta +${arsShort(it)})" } ?: "") + ": la plataforma está pagando más en $z." else null
+        return when {
+            surge != null -> surge
+            extra != null -> extra
+            p.ritmo -> "Observado: ${p.offers} ofertas en ${p.windowMin} min en $z (${p.convienen} te convienen)."
+            p.dry -> "Observado: llevás ${p.minutesSinceLast} min sin ofertas en $z."
+            p.offers > 0 -> "Observado: ${p.offers} ofertas en ${p.windowMin} min (${p.convienen} te convienen)."
+            else -> null
+        }
     }
+
+    private fun platformLabel(name: String): String =
+        runCatching { ar.driverai.bridge.engine.RidePlatform.valueOf(name).label }.getOrDefault(name)
+
+    private fun arsShort(v: Double): String = "$" + String.format(java.util.Locale.US, "%,.0f", v).replace(',', '.')
 
     private fun learningText(l: ZoneLearning, zone: String?): String =
         "Tu historial a esta hora en ${zone ?: "esa zona"}: te convino el ${(l.convieneRate * 100).roundToInt()} % de ${l.samples} ofertas" +

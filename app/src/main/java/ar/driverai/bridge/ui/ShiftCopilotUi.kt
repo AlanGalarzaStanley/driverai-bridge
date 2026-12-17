@@ -54,9 +54,10 @@ fun rememberShiftBrief(now: Long): ShiftBrief? {
     val settings by g.settings.collectAsState()
     val entries by g.historyRepo.entries.collectAsState(initial = emptyList())
     val shiftStart by g.historyRepo.shiftStart.collectAsState(initial = null)
+    val surge by g.visibleSurge.collectAsState()
     val f = day ?: short ?: return null
-    return remember(f, settings, entries, shiftStart, now / 60_000L) {
-        ShiftBriefSource.build(f, settings, entries, shiftStart, now, ::formatHomeTime)
+    return remember(f, settings, entries, shiftStart, surge, now / 60_000L) {
+        ShiftBriefSource.build(f, settings, entries, shiftStart, now, ::formatHomeTime, surge)
     }
 }
 

@@ -126,6 +126,9 @@ class OverlayManager(private val app: Context) {
             settings.minPassengerRating != null -> "Calificación del pasajero: no detectada"
             else -> null
         }
+        val extraLine = e.offer.includedExtra.value?.takeIf { it > 0.0 }?.let {
+            "Incluye +${Fmt.ars(it)} de dinámica o promoción (ya está dentro de la tarifa)."
+        }
         val primaryReason = when (e.verdict) {
             Verdict.CONVIENE -> e.reasons.firstOrNull { it.kind == ReasonKind.PASA }?.text
                 ?: "Cumple los mínimos económicos configurados."
@@ -154,7 +157,7 @@ class OverlayManager(private val app: Context) {
             pickupKm?.let { "Hasta pasajero: ${if (rawPickupKm == null) "≈" else ""}${Fmt.num(it)} km" },
             pickupMin?.let { "Recogida: ${if (rawPickupMin == null) "≈" else ""}${Fmt.num(it, 0)} min" },
         ).joinToString(" · ").takeIf { it.isNotBlank() }
-        val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
+        val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para registrar la aceptación y verla en Billetera."
         val body = listOfNotNull(primaryReason, destinationLine, historyDisabledNote)

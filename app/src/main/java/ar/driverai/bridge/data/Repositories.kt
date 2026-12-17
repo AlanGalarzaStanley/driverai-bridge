@@ -72,6 +72,8 @@ data class HistoryEntry(
     val destinationZoneId: String? = null,
     /** Zona elegida por el conductor cuando llegó la oferta (no es GPS). Alimenta el pulso y el aprendizaje del copiloto. */
     val originZoneId: String? = null,
+    /** «+X ARS incluido» de la tarjeta (dinámica o promoción ya sumada a la tarifa). Solo el importe. */
+    val includedExtraArs: Double? = null,
 )
 
 class HistoryRepository(private val store: DataStore<Preferences>) {
@@ -104,6 +106,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             platform = platform?.name,
             destinationZoneId = destinationZoneId,
             originZoneId = originZoneId,
+            includedExtraArs = e.offer.includedExtra.value?.takeIf { it.isFinite() && it > 0.0 },
         )
         store.edit { p ->
             val combined = listOf(entry) + decode(p[key])

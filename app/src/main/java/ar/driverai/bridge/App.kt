@@ -97,6 +97,8 @@ class AppGraph(val app: DriverAiApp) {
     )
     val overlay = OverlayManager(app)
     val pipeline = OfferPipeline(this)
+    /** Última dinámica visible en el mapa de la app de viajes (solo números, en memoria, vence en minutos). */
+    val visibleSurge = kotlinx.coroutines.flow.MutableStateFlow<ar.driverai.bridge.copilot.VisibleSurge?>(null)
 
     private val sentPeaks = mutableSetOf<String>()
     val copilotLog = CopilotLogRepository(app.driverStore)
@@ -126,14 +128,15 @@ class AppGraph(val app: DriverAiApp) {
         scope.launch {
             combine(radar.dayForecast, radar.forecast, settings, historyRepo.entries, historyRepo.shiftStart) { d, f, s, e, sh ->
                 arrayOf<Any?>(d ?: f, s, e, sh)
-            }.collect { arr ->
+            }.combine(visibleSurge) { arr, surge -> arr + surge }.collect { arr ->
                 val fc = arr[0] as? ar.driverai.bridge.intel.RadarForecast ?: return@collect
                 val s = arr[1] as DriverSettings
                 @Suppress("UNCHECKED_CAST") val entries = arr[2] as List<ar.driverai.bridge.data.HistoryEntry>
                 val shift = arr[3] as Long?
                 if (shift == null) { lastAlertKey = null; lastLoggedKey = null; return@collect }
                 val now = System.currentTimeMillis()
-                val brief = ShiftBriefSource.build(fc, s, entries, shift, now) { ar.driverai.bridge.ui.formatHomeTime(it) }
+                val surge = arr[4] as ar.driverai.bridge.copilot.VisibleSurge?
+                val brief = ShiftBriefSource.build(fc, s, entries, shift, now, { ar.driverai.bridge.ui.formatHomeTime(it) }, surge)
                 val m = brief.move
                 if (m.key != lastLoggedKey || now - lastLoggedAt >= CopilotLogRepository.SAME_KEY_REFRESH_MS) {
                     lastLoggedKey = m.key; lastLoggedAt = now

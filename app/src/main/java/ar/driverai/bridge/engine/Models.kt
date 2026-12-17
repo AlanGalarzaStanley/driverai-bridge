@@ -34,8 +34,17 @@ data class OfferData(
     val tripKm: Reading = Reading.MISSING,
     val tripMin: Reading = Reading.MISSING,
     val product: String? = null,
-    /** Rating del pasajero solo si aparece explícitamente etiquetado en la oferta. */
+    /**
+     * Rating del pasajero: etiquetado explícitamente, o con el formato de tarjeta de Uber «4,92 (348)»
+     * (calificación + cantidad de viajes calificados) dentro de una tarjeta de solicitud reconocible.
+     */
     val passengerRating: Reading = Reading.MISSING,
+    /**
+     * Suma de los importes «+X ARS incluido» de la tarjeta (dinámica, promoción o bono que la app ya
+     * sumó a la tarifa). Nunca se suma a la tarifa: es parte de ella. Sirve para explicar la tarifa y
+     * como señal observada de demanda.
+     */
+    val includedExtra: Reading = Reading.MISSING,
 )
 
 /** Exigencia de confianza mínima para aceptar datos leídos automáticamente. */

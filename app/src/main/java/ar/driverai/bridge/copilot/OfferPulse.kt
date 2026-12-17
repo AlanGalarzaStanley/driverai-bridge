@@ -17,15 +17,24 @@ data class OfferPulse(
     /** Minutos desde la última oferta (o desde el inicio del turno si no hubo ninguna). */
     val minutesSinceLast: Int,
     val medianGrossPerHour: Double?,
+    /** Ofertas de la ventana que traían «+X incluido» (dinámica o promoción). */
+    val withExtra: Int = 0,
+    val maxExtraArs: Double? = null,
+    /** Dinámica visible en el mapa de la app en los últimos minutos (sin ubicación precisa). */
+    val visibleSurge: VisibleSurge? = null,
 ) {
-    val hot: Boolean get() = offers >= HOT_OFFERS && convienen >= HOT_CONVIENEN
-    val dry: Boolean get() = minutesSinceLast >= DRY_MINUTES
+    /** La plataforma está pagando extra en tu zona ahora: lo dicen las propias tarjetas. */
+    val extraOnOffers: Boolean get() = withExtra >= EXTRA_OFFERS
+    val ritmo: Boolean get() = offers >= HOT_OFFERS && convienen >= HOT_CONVIENEN
+    val hot: Boolean get() = ritmo || extraOnOffers || visibleSurge != null
+    val dry: Boolean get() = !hot && minutesSinceLast >= DRY_MINUTES
 
     companion object {
         const val WINDOW_MIN = 30
         const val HOT_OFFERS = 3
         const val HOT_CONVIENEN = 2
         const val DRY_MINUTES = 20
+        const val EXTRA_OFFERS = 2
     }
 }
 
@@ -44,7 +53,13 @@ object OfferPulseCalc {
      * empezó el turno. Si una oferta antigua no tiene zona de origen, se toma como de la zona actual solo
      * si llegó dentro del turno (el conductor eligió la zona al trabajar).
      */
-    fun pulse(entries: List<HistoryEntry>, now: Long, shiftStart: Long?, zoneId: String?): OfferPulse? {
+    fun pulse(
+        entries: List<HistoryEntry>,
+        now: Long,
+        shiftStart: Long?,
+        zoneId: String?,
+        surge: VisibleSurge? = null,
+    ): OfferPulse? {
         if (shiftStart == null || shiftStart > now) return null
         val inShift = entries.filter { observed(it) && it.at in shiftStart..now }
             .filter { zoneId == null || it.originZoneId == null || it.originZoneId == zoneId }
@@ -58,6 +73,9 @@ object OfferPulseCalc {
             convienen = recent.count(::conviene),
             minutesSinceLast = ((now - last) / MINUTE).toInt().coerceAtLeast(0),
             medianGrossPerHour = gph.takeIf { it.isNotEmpty() }?.get(gph.size / 2),
+            withExtra = recent.count { (it.includedExtraArs ?: 0.0) > 0.0 },
+            maxExtraArs = recent.mapNotNull { it.includedExtraArs?.takeIf { v -> v > 0.0 } }.maxOrNull(),
+            visibleSurge = VisibleSurge.relevant(surge, now, zoneId),
         )
     }
 

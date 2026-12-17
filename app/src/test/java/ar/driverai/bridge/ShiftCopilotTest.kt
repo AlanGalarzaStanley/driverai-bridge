@@ -6,6 +6,7 @@ import ar.driverai.bridge.copilot.CopilotLogStats
 import ar.driverai.bridge.copilot.OfferPulse
 import ar.driverai.bridge.copilot.OfferPulseCalc
 import ar.driverai.bridge.copilot.ShiftAction
+import ar.driverai.bridge.copilot.VisibleSurge
 import ar.driverai.bridge.copilot.ZoneLearning
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.engine.DataSource
@@ -199,5 +200,38 @@ class ShiftCopilotTest {
         assertTrue(csv.lines().first().startsWith("conductor,hora,accion"))
         assertTrue(csv.contains("Chofer  7,"))
         assertEquals(3, csv.trim().lines().size)
+    }
+
+    @Test fun extraIncluidoEnLasTarjetas_esSenalObservadaDeDemanda() {
+        val shift = now - 60 * min
+        val e = listOf(
+            offer(now - 5 * min, false).copy(includedExtraArs = 685.0),
+            offer(now - 12 * min, false).copy(includedExtraArs = 1_434.0),
+        )
+        val p = OfferPulseCalc.pulse(e, now, shift, "palermo")!!
+        assertEquals(2, p.withExtra)
+        assertEquals(1_434.0, p.maxExtraArs!!, 1e-9)
+        assertTrue(p.extraOnOffers && p.hot && !p.ritmo && !p.dry)
+        val near = mapOf<String, (Int) -> Pair<Int, Boolean>>("palermo" to { _ -> 50 to false }, "villa_crespo" to { _ -> 66 to true })
+        val b = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, pulse = p, fmt = fmt)
+        assertEquals(ShiftAction.QUEDARSE, b.move.action)
+        assertEquals("Quedate en Palermo: están pagando extra", b.move.title)
+        assertTrue(b.move.reasons.first().contains("hasta +$1.434"))
+    }
+
+    @Test fun dinamicaVisible_venceYSeAtribuyeSoloALaZonaElegida() {
+        val s = VisibleSurge(now - 3 * min, "UBER", "palermo", 5_800.0, null, 2, 0.85)
+        val p = OfferPulseCalc.pulse(emptyList(), now, now - 40 * min, "palermo", s)!!
+        assertNotNull(p.visibleSurge)
+        assertTrue("con dinámica visible no es zona seca aunque no lleguen ofertas", p.hot && !p.dry)
+        val near = mapOf<String, (Int) -> Pair<Int, Boolean>>("palermo" to { _ -> 50 to false }, "villa_crespo" to { _ -> 66 to true })
+        val b = ShiftCopilot.build(forecast(zones = near), city, "palermo", now, pulse = p, fmt = fmt)
+        assertEquals("Quedate en Palermo: hay dinámica cerca tuyo", b.move.title)
+        assertTrue(b.move.reasons.first().startsWith("Observado: Uber marca dinámica de hasta +$5.800"))
+        assertTrue(b.move.reasons.first().contains("no ve en qué punto"))
+        // Vencida, de otra zona o demasiado baja: no se usa.
+        assertEquals(null, VisibleSurge.relevant(s.copy(at = now - 13 * min), now, "palermo"))
+        assertEquals(null, VisibleSurge.relevant(s, now, "recoleta"))
+        assertEquals(null, VisibleSurge.relevant(s.copy(maxArs = 100.0), now, "palermo"))
     }
 }

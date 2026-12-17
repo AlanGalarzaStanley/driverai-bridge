@@ -15,6 +15,7 @@ object ShiftBriefSource {
         shiftStart: Long?,
         now: Long,
         fmt: (Long) -> String,
+        surge: VisibleSurge? = null,
     ): ShiftBrief {
         val city = Cities.byId(settings.cityId)
         val tz = runCatching { ZoneId.of(city.timeZone) }.getOrDefault(ZoneId.of("America/Argentina/Buenos_Aires"))
@@ -22,7 +23,7 @@ object ShiftBriefSource {
         return ShiftCopilot.build(
             forecast = forecast, city = city, currentZoneId = zoneId, now = now,
             costPerKm = settings.effectiveCostPerKm, referenceGrossPerHour = settings.minGrossPerHour,
-            pulse = OfferPulseCalc.pulse(entries, now, shiftStart, zoneId),
+            pulse = OfferPulseCalc.pulse(entries, now, shiftStart, zoneId, surge),
             learning = OfferPulseCalc.learning(entries, now, tz),
             fmt = fmt,
         )

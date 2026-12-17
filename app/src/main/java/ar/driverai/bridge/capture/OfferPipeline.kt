@@ -155,6 +155,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         )
         if (source == DataSource.OCR) ocrGate.onResult(parsed.isLikelyOffer)
         if (!parsed.isLikelyOffer) {
+            if (parsed.recognition == OfferTextParser.Recognition.NO_ES_OFERTA) noteVisibleSurge(fragments, source, resolvedPlatform, t0)
             val why = parsed.missing.joinToString("; ")
             recordDiagnostic(source, fragments, parsed.offer, if (why.isEmpty()) "NO ENTENDÍ LA OFERTA" else "NO ENTENDÍ LA OFERTA: $why")
             trace(if (parsed.recognition == OfferTextParser.Recognition.INCOMPLETA) "incompleta_sin_decision" else "ignorada")
@@ -186,6 +187,22 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         trace("decision_${eval.verdict.name}", latencyMs)
         publish(EvalRecord(eval, now, source, parsed.notes, platform = resolvedPlatform, destination = destination), showOverlay = true)
         return true
+    }
+
+    /**
+     * Dinámica visible en una pantalla que no es solicitud (mapa). Se guarda solo el número más alto, la app,
+     * la hora y la zona que eligió el conductor. No se guarda texto, captura ni posición en el mapa.
+     */
+    private fun noteVisibleSurge(fragments: List<String>, source: DataSource, platform: RidePlatform?, now: Long) {
+        val reading = OfferTextParser.readVisibleSurge(fragments, source) ?: return
+        if (reading.confidence < 0.6) return
+        val s = g.settings.value
+        val zoneId = Cities.byId(s.cityId).zoneByName(s.currentZone ?: s.homeZone)?.id
+        g.visibleSurge.value = ar.driverai.bridge.copilot.VisibleSurge(
+            at = now, platform = platform?.name, zoneId = zoneId,
+            maxArs = reading.maxArs, maxMultiplier = reading.maxMultiplier,
+            labels = reading.labels, confidence = reading.confidence,
+        )
     }
 
     private val _lastRecognition = MutableStateFlow<OfferTextParser.Recognition?>(null)
