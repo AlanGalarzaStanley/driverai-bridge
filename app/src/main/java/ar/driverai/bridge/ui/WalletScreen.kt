@@ -94,6 +94,35 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var importPlatformMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
+    val imageImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri != null) {
+            isImportingStatement = true
+            importError = null
+            scope.launch {
+                try {
+                    val lines = withContext(Dispatchers.IO) {
+                        val bitmap = decodeStatementBitmap(context, uri)
+                            ?: throw IllegalArgumentException("No pude abrir esa imagen. Elegí una captura legible.")
+                        try { OcrEngine.recognizeLines(bitmap) } finally { bitmap.recycle() }
+                    }
+                    if (lines.isEmpty()) {
+                        pendingActionMessage = "No pude leer texto en la imagen. Probá con una captura más nítida."
+                    } else {
+                        importDraft = OcrImportDraft(lines, statementFingerprint(lines))
+                        importPlatform = "Uber"
+                        amountText = suggestStatementAmount(lines)?.let { String.format(Locale.ROOT, "%.2f", it) } ?: ""
+                        category = MoneyCategory.TRIP_INCOME
+                        importError = null
+                    }
+                } catch (error: Exception) {
+                    pendingActionMessage = error.message ?: "No pude leer el resumen. Probá con otra imagen."
+                } finally {
+                    isImportingStatement = false
+                }
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
         ScreenTitle("Control diario", "Billetera", today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-AR"))))
         MetricCard("Balance anotado hoy", Fmt.ars(summary.cashBalanceArs), "Ingresos anotados − gastos anotados · no es ganancia neta", Modifier.fillMaxWidth().testTag("wallet_balance_metric"), if (summary.cashBalanceArs < 0) Red else AccentMint)
