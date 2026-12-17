@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = tab in setOf("ajustes", "diag", "historial", "vehiculo", "informes")) { tab = "mas" }
         val tabs = listOf(
             Triple("inicio", "Inicio", Icons.Filled.Home),
-            Triple("radar", "Radar", Icons.Filled.Place),
+            Triple("radar", "Turno", Icons.Filled.Place),
             Triple("billetera", "Billetera", Icons.Filled.List),
             Triple("mas", "Más", Icons.Filled.Settings),
         )

@@ -361,6 +361,15 @@ class AppInstrumentedTest {
     @Test fun radar_muestraPronosticoYFuentes() {
         compose.onNodeWithTag("tab_radar").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
+        // Copiloto de turno: una acción principal, selector de zona sin GPS y línea "Lo que viene".
+        assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("shift_action").fetchSemanticsNodes().isNotEmpty() })
+        compose.onNodeWithTag("shift_title").assertExists()
+        compose.onNodeWithTag("shift_zone").performClick()
+        compose.onNodeWithTag("shift_zone_palermo").performClick()
+        assertTrue(waitFor(3_000) { DriverAiApp.graph.settings.value.currentZone == "Palermo" })
+        compose.onNodeWithTag("shift_strip").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
+        shot("turno-copiloto")
         compose.onNodeWithText("Mapa de oportunidades").assertExists()
         compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
         // El contenido del mapa (colores, agua, toques, fichas) se verifica con datos fijos en
