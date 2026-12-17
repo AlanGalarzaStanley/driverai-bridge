@@ -84,7 +84,14 @@ class CopilotLogRepository(private val store: DataStore<Preferences>) {
 }
 
 /** Resultado observado después de cada recomendación: ofertas que llegaron en los 30 min siguientes. */
-data class CopilotOutcome(val entry: CopilotLogEntry, val offers30: Int, val convienen30: Int, val firstOfferMin: Int?)
+data class CopilotOutcome(
+    val entry: CopilotLogEntry,
+    val offers30: Int,
+    val convienen30: Int,
+    val firstOfferMin: Int?,
+    /** false si el historial ya se recortó y no cubre la ventana: no se usa en las estadísticas. */
+    val covered: Boolean = true,
+)
 
 data class CopilotStats(
     val recommendations: Int,
@@ -99,21 +106,27 @@ data class CopilotStats(
 object CopilotLogStats {
     private const val MINUTE = 60_000L
 
-    fun outcomes(log: List<CopilotLogEntry>, history: List<HistoryEntry>): List<CopilotOutcome> {
+    fun outcomes(log: List<CopilotLogEntry>, history: List<HistoryEntry>, historyTruncated: Boolean = false): List<CopilotOutcome> {
         val observed = history.filter { it.source != DataSource.MANUAL }.sortedBy { it.at }
+        val coveredFrom = if (historyTruncated) history.minOfOrNull { it.at } ?: Long.MAX_VALUE else Long.MIN_VALUE
         return log.map { e ->
             val window = observed.filter { it.at >= e.at && it.at < e.at + 30 * MINUTE }
             CopilotOutcome(
                 e, window.size, window.count { it.verdict.equals("CONVIENE", true) },
                 window.firstOrNull()?.let { ((it.at - e.at) / MINUTE).toInt() },
+                covered = e.at >= coveredFrom,
             )
         }
     }
 
     fun stats(outcomes: List<CopilotOutcome>, now: Long): CopilotStats {
         // Solo cuentan recomendaciones cuya ventana de 30 min ya terminó.
-        val closed = outcomes.filter { it.entry.at + 30 * MINUTE <= now }
-        val moves = closed.filter { it.entry.action == ShiftAction.MOVERSE.name || it.entry.action == ShiftAction.PREPARARSE.name }
+        val closed = outcomes.filter { it.covered && it.entry.at + 30 * MINUTE <= now }
+        // Un «Quedate en X: se viene un pico» (destino = zona actual) no es un movimiento.
+        val moves = closed.filter {
+            (it.entry.action == ShiftAction.MOVERSE.name || it.entry.action == ShiftAction.PREPARARSE.name) &&
+                it.entry.targetZoneId != null && it.entry.targetZoneId != it.entry.fromZoneId
+        }
         val followed = moves.filter { it.entry.feedback == CopilotFeedback.VOY.name }
         val stays = closed.filter { it.entry.action == ShiftAction.QUEDARSE.name || it.entry.feedback == CopilotFeedback.ME_QUEDO.name }
         return CopilotStats(

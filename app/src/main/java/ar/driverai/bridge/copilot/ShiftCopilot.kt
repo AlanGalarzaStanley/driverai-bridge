@@ -189,7 +189,9 @@ object ShiftCopilot {
             Cand(w, t, idx * productive, idx, opp.second)
         }.toList()
         val best = cands.maxByOrNull { it.score }
-        if (best != null && stayScore > 0) {
+        // El pulso observado manda: si está entrando trabajo (o hay dinámica), no se recomienda irse.
+        val hotNow = pulse?.hot == true
+        if (!hotNow && best != null && stayScore > 0) {
             val gain = best.score / stayScore - 1.0
             val conf = minOf(best.conf, stayConf)
             if (gain >= MIN_NET_GAIN && best.idx - stayIdx >= minAdvantage && conf >= minConfidence) {
@@ -201,7 +203,7 @@ object ShiftCopilot {
                         reasonOf(best.w),
                         learning[best.w.zoneId]?.let { learningText(it, best.w.zoneName) },
                         travelText(best.t),
-                        "Aun descontando el viaje vacío, rinde +${pct(gain)}% de oportunidad que quedarte en $curName (próx. ${HORIZON_MIN} min).",
+                        "Índice de oportunidad ~${pct(gain)} % mayor que quedarte en $curName en los próximos ${HORIZON_MIN} min, ya descontado el viaje vacío. No es ganancia asegurada.",
                     ).take(4),
                     targetZoneId = best.w.zoneId, targetZoneName = best.w.zoneName,
                     arriveAt = arrive, travel = best.t, netGainPct = pct(gain), confidence = conf,
@@ -225,7 +227,12 @@ object ShiftCopilot {
                 Triple(p, t, p.index * p.confidence)
             }
             .maxByOrNull { it.third }
-        if (prepare != null) {
+        var peakNote: String? = null
+        if (prepare != null && hotNow && prepare.first.zoneId != curId &&
+            prepare.first.slotStart - ((prepare.second?.minutes ?: 0) + BUFFER_MIN) * MINUTE <= now
+        ) {
+            peakNote = "A las ${fmt(prepare.first.slotStart)} hay pico en ${prepare.first.zoneName}; con trabajo entrando acá, no conviene salir ahora."
+        } else if (prepare != null) {
             val (p, t, _) = prepare
             val leave = p.slotStart - ((t?.minutes ?: 0) + BUFFER_MIN) * MINUTE
             val stayLine = pulseLine ?: stayLine(curName, stay?.first ?: 0.0)
@@ -260,7 +267,7 @@ object ShiftCopilot {
                     pulse.extraOnOffers && !pulse.ritmo -> "Quedate en $curName: están pagando extra"
                     else -> "Quedate en $curName: está entrando trabajo"
                 },
-                listOfNotNull(pulseLine, curLearn, best?.let { "Moverte a ${it.w.zoneName} no compensa el viaje vacío con este ritmo." }).take(3),
+                listOfNotNull(pulseLine, peakNote, curLearn, best?.let { "Moverte a ${it.w.zoneName} no compensa el viaje vacío con este ritmo." }).take(3),
                 targetZoneId = curId, targetZoneName = curName,
                 confidence = maxOf(curWin?.confidence ?: 0.0, OBSERVED_CONFIDENCE), observed = true, personal = curLearn != null,
             )
@@ -296,9 +303,11 @@ object ShiftCopilot {
      * zona contra tu promedio. Acotado a 0,85–1,20 para que corrija el pronóstico sin reemplazarlo.
      */
     fun learningFactors(learning: Map<String, ZoneLearning>): Map<String, Double> {
-        if (learning.isEmpty()) return emptyMap()
+        // Con una sola zona no hay contra qué comparar: no se corrige nada (evita que la zona conocida quede «pegajosa»).
+        if (learning.size < 2) return emptyMap()
         val total = learning.values.sumOf { it.samples }
-        val overall = if (learning.size >= 2) learning.values.sumOf { it.convieneRate * it.samples } / total else 0.5
+        if (total <= 0) return emptyMap()
+        val overall = learning.values.sumOf { it.convieneRate * it.samples } / total
         return learning.mapValues { (_, l) -> (1.0 + (l.convieneRate - overall) * 0.8).coerceIn(0.85, 1.2) }
     }
 
@@ -328,8 +337,8 @@ object ShiftCopilot {
     private fun arsShort(v: Double): String = "$" + String.format(java.util.Locale.US, "%,.0f", v).replace(',', '.')
 
     private fun learningText(l: ZoneLearning, zone: String?): String =
-        "Tu historial a esta hora en ${zone ?: "esa zona"}: te convino el ${(l.convieneRate * 100).roundToInt()} % de ${l.samples} ofertas" +
-            (l.avgGrossPerHour?.let { " · ${"$"}${String.format(java.util.Locale.US, "%,.0f", it).replace(',', '.')}/h promedio" } ?: "") + "."
+        "Tu historial a esta hora en ${zone ?: "esa zona"}: el ${(l.convieneRate * 100).roundToInt()} % de ${l.samples} ofertas pasó tus umbrales" +
+            (l.avgGrossPerHour?.let { " · ${"$"}${String.format(java.util.Locale.US, "%,.0f", it).replace(',', '.')}/h estimado de esas ofertas" } ?: "") + "."
 
     // ---------- próximos momentos ----------
 
@@ -423,7 +432,7 @@ object ShiftCopilot {
     }
 
     private fun stayLine(curName: String?, idx: Double): String? =
-        curName?.let { "Mientras tanto, seguí tomando viajes en $it (índice ${idx.roundToInt()})." }
+        curName?.let { "Mientras tanto, seguí atento a las ofertas en $it (índice ${idx.roundToInt()})." }
 
     private fun travelText(t: TravelEstimate): String = buildString {
         append("Traslado ≈ ${t.minutes} min (${String.format(java.util.Locale.US, "%.1f", t.km).replace('.', ',')} km")

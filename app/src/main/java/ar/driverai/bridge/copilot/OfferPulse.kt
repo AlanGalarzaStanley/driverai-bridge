@@ -45,6 +45,7 @@ object OfferPulseCalc {
     const val MIN_LEARNING_SAMPLES = 6
     private const val MINUTE = 60_000L
 
+    private val BUSY = setOf(ar.driverai.bridge.data.TripStatus.ACCEPTED, ar.driverai.bridge.data.TripStatus.COMPLETED, ar.driverai.bridge.data.TripStatus.PAID)
     private fun observed(e: HistoryEntry) = e.source != DataSource.MANUAL
     private fun conviene(e: HistoryEntry) = e.verdict.equals("CONVIENE", ignoreCase = true)
 
@@ -59,13 +60,22 @@ object OfferPulseCalc {
         shiftStart: Long?,
         zoneId: String?,
         surge: VisibleSurge? = null,
+        /** Cuándo eligió la zona actual: recién llegado a una zona no está «seco». */
+        zoneSetAt: Long? = null,
     ): OfferPulse? {
         if (shiftStart == null || shiftStart > now) return null
         val inShift = entries.filter { observed(it) && it.at in shiftStart..now }
             .filter { zoneId == null || it.originZoneId == null || it.originZoneId == zoneId }
         val from = maxOf(shiftStart, now - OfferPulse.WINDOW_MIN * MINUTE)
         val recent = inShift.filter { it.at >= from }
-        val last = inShift.maxOfOrNull { it.at } ?: shiftStart
+        // Mientras hace un viaje aceptado no llegan ofertas: eso no es zona seca. Se toma como fin estimado
+        // del viaje la hora de aceptación más su duración leída.
+        val busyUntil = entries.asSequence()
+            .filter { it.at in shiftStart..now && it.tripStatus in BUSY }
+            .map { (it.tripStatusUpdatedAt ?: it.at) + ((it.totalMin ?: 0.0).coerceIn(0.0, 240.0) * MINUTE).toLong() }
+            .maxOrNull() ?: 0L
+        val baseline = maxOf(shiftStart, zoneSetAt?.takeIf { it <= now } ?: 0L, busyUntil.coerceAtMost(now))
+        val last = maxOf(inShift.maxOfOrNull { it.at } ?: shiftStart, baseline)
         val gph = recent.mapNotNull { it.grossPerHour?.takeIf { v -> v.isFinite() && v > 0 } }.sorted()
         return OfferPulse(
             windowMin = ((now - from) / MINUTE).toInt().coerceAtLeast(1),

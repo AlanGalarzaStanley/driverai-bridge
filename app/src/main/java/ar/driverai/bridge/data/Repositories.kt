@@ -10,6 +10,7 @@ import ar.driverai.bridge.engine.DriverSettings
 import ar.driverai.bridge.engine.Evaluation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -80,7 +81,9 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
     private val key = stringPreferencesKey("history_v1")
     private val shiftKey = longPreferencesKey("shift_start")
     private val moneyKey = stringPreferencesKey("money_entries_v1")
-    val entries: Flow<List<HistoryEntry>> = store.data.map { decode(it[key]) }
+    // distinctUntilChanged: cualquier escritura en el mismo DataStore (ajustes, billetera, bitácora) reemite
+    // store.data; sin esto se recalculaban radar y copiloto sin que cambiara el historial.
+    val entries: Flow<List<HistoryEntry>> = store.data.map { it[key] }.distinctUntilChanged().map { decode(it) }
     val shiftStart: Flow<Long?> = store.data.map { it[shiftKey] }
 
     suspend fun add(
@@ -321,7 +324,8 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         value == null || (value.isFinite() && value > 0.0 && value <= max)
 
     companion object {
-        const val MAX = 100
+        /** ~2-3 semanas de turnos: alcanza para el aprendizaje por zona y franja sin pesar en DataStore. */
+        const val MAX = 500
         private val ser = kotlinx.serialization.builtins.ListSerializer(HistoryEntry.serializer())
         fun decode(raw: String?): List<HistoryEntry> {
             if (raw.isNullOrBlank()) return emptyList()

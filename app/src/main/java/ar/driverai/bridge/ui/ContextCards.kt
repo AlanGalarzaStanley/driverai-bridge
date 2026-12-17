@@ -71,7 +71,7 @@ fun ServerContextCard(now: Long) {
             Zones.ALL.forEach { zone ->
                 DropdownMenuItem(text = { Text(zone) }, onClick = {
                     zoneMenu = false
-                    scope.launch { g.settingsRepo.update { it.copy(currentZone = zone) }; g.strategic.refreshPosicion(zone) }
+                    scope.launch { g.settingsRepo.update { it.copy(currentZone = zone, currentZoneSetAt = System.currentTimeMillis()) }; g.strategic.refreshPosicion(zone) }
                 })
             }
         }

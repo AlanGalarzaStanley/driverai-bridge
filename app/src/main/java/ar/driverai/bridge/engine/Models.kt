@@ -82,6 +82,8 @@ data class DriverSettings(
     val historyEnabled: Boolean = true,
     val homeZone: String? = null,
     val currentZone: String? = null,
+    /** Cuándo el conductor eligió [currentZone]. Pasadas unas horas se considera vencida (no es GPS). */
+    val currentZoneSetAt: Long? = null,
     val overlayCompact: Boolean = true,
     /** Umbral opcional de calificación del pasajero, en escala 1–5. */
     val minPassengerRating: Double? = null,

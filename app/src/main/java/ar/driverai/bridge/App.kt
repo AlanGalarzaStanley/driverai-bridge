@@ -14,6 +14,12 @@ import ar.driverai.bridge.copilot.ShiftAction
 import ar.driverai.bridge.copilot.ShiftBriefSource
 import ar.driverai.bridge.ui.MainActivity
 import kotlinx.coroutines.flow.combine
+import ar.driverai.bridge.copilot.AlertGate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import android.os.Build
 import androidx.datastore.preferences.preferencesDataStore
@@ -104,7 +110,9 @@ class AppGraph(val app: DriverAiApp) {
     val copilotLog = CopilotLogRepository(app.driverStore)
     private var lastLoggedKey: String? = null
     private var lastLoggedAt = 0L
-    private var lastAlertKey: String? = null
+    /** Último aviso por destino (AlertGate): evita repetir notificación y voz si la recomendación oscila. */
+    private val alertedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private var alertsSeeded = false
 
     init {
         // Primero y antes de cualquier escritura: respalda los datos que no se pueden leer para que nada los pise.
@@ -126,36 +134,52 @@ class AppGraph(val app: DriverAiApp) {
         // Copiloto de turno en segundo plano: registra cada cambio de recomendación y avisa cuando hay que moverse
         // o salir hacia un pico. Todo se calcula en el teléfono; no se envía nada.
         scope.launch {
-            combine(radar.dayForecast, radar.forecast, settings, historyRepo.entries, historyRepo.shiftStart) { d, f, s, e, sh ->
-                arrayOf<Any?>(d ?: f, s, e, sh)
-            }.combine(visibleSurge) { arr, surge -> arr + surge }.collect { arr ->
-                val fc = arr[0] as? ar.driverai.bridge.intel.RadarForecast ?: return@collect
-                val s = arr[1] as DriverSettings
-                @Suppress("UNCHECKED_CAST") val entries = arr[2] as List<ar.driverai.bridge.data.HistoryEntry>
-                val shift = arr[3] as Long?
-                if (shift == null) { lastAlertKey = null; lastLoggedKey = null; return@collect }
-                val now = System.currentTimeMillis()
-                val surge = arr[4] as ar.driverai.bridge.copilot.VisibleSurge?
-                val brief = ShiftBriefSource.build(fc, s, entries, shift, now, { ar.driverai.bridge.ui.formatHomeTime(it) }, surge)
-                val m = brief.move
-                if (m.key != lastLoggedKey || now - lastLoggedAt >= CopilotLogRepository.SAME_KEY_REFRESH_MS) {
-                    lastLoggedKey = m.key; lastLoggedAt = now
-                    runCatching { copilotLog.record(brief, now) }
+            // Reloj propio de 1 min: la notificación y la pantalla cruzan los umbrales (seco, hora de salida) a la par.
+            val minuteTicker = kotlinx.coroutines.flow.flow { while (true) { emit(System.currentTimeMillis() / 60_000L); kotlinx.coroutines.delay(60_000L) } }
+            val forecastFlow = combine(radar.dayForecast, radar.forecast) { d, f -> d ?: f }.distinctUntilChanged()
+            combine(forecastFlow, settings, historyRepo.entries, historyRepo.shiftStart, visibleSurge) { fc, s, e, sh, surge ->
+                CopilotInputs(fc, s, e, sh, surge)
+            }.combine(minuteTicker) { inputs, _ -> inputs }
+                .conflate()
+                .map { i ->
+                    val now = System.currentTimeMillis()
+                    val fc = i.forecast ?: return@map null
+                    if (i.shiftStart == null) return@map null
+                    now to ShiftBriefSource.build(fc, i.settings, i.entries, i.shiftStart, now, { ar.driverai.bridge.ui.formatHomeTime(it) }, i.surge)
                 }
-                val leaveSoon = m.action == ShiftAction.PREPARARSE && m.leaveAt != null && now >= m.leaveAt - 5 * 60_000L
-                val alertKey = if (leaveSoon) m.key + "@salida" else m.key
-                if ((m.action == ShiftAction.MOVERSE || leaveSoon) && s.peakAlerts && alertKey != lastAlertKey) {
-                    lastAlertKey = alertKey
-                    val text = if (leaveSoon) "Hora de salir hacia ${m.targetZoneName}. ${m.reasons.firstOrNull() ?: ""}".trim()
-                        else "${m.title}. ${m.reasons.firstOrNull() ?: ""}".trim()
-                    notifyCopilot(text)
-                    if (s.voiceEnabled) tts.speak(if (leaveSoon) "Hora de salir hacia ${m.targetZoneName}" else m.title, s.voiceVolume)
-                } else if (m.action != ShiftAction.MOVERSE && !leaveSoon) {
-                    lastAlertKey = null
+                .flowOn(Dispatchers.Default)
+                .collect { pair ->
+                    if (pair == null) { lastLoggedKey = null; return@collect }
+                    val (now, brief) = pair
+                    val s = settings.value
+                    val m = brief.move
+                    if (m.key != lastLoggedKey || now - lastLoggedAt >= CopilotLogRepository.SAME_KEY_REFRESH_MS) {
+                        lastLoggedKey = m.key; lastLoggedAt = now
+                        try { copilotLog.record(brief, now) } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {}
+                    }
+                    if (!alertsSeeded) {
+                        alertsSeeded = true
+                        // Tras reiniciar el proceso, no repetir lo que ya se avisó en los últimos minutos.
+                        runCatching { copilotLog.entries.first() }.getOrNull().orEmpty()
+                            .filter { it.action == ShiftAction.MOVERSE.name && now - it.at < AlertGate.COOLDOWN_MS }
+                            .forEach { e -> alertedAt[e.targetZoneId ?: e.key] = e.at }
+                    }
+                    val alert = AlertGate.alertFor(m, now) ?: return@collect
+                    if (!s.peakAlerts || !AlertGate.shouldAlert(alert, now, alertedAt)) return@collect
+                    alertedAt[AlertGate.slotOf(alert)] = now
+                    notifyCopilot(alert.text)
+                    if (s.voiceEnabled) tts.speak(alert.speak, s.voiceVolume)
                 }
-            }
         }
     }
+
+    private data class CopilotInputs(
+        val forecast: ar.driverai.bridge.intel.RadarForecast?,
+        val settings: DriverSettings,
+        val entries: List<ar.driverai.bridge.data.HistoryEntry>,
+        val shiftStart: Long?,
+        val surge: ar.driverai.bridge.copilot.VisibleSurge?,
+    )
 
     private fun notifyPeak(text: String) {
         val nm = NotificationManagerCompat.from(app)

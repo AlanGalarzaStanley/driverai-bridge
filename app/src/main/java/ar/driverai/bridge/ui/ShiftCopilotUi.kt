@@ -133,7 +133,7 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
                 city.zones.sortedBy { it.name }.forEach { z ->
                     DropdownMenuItem(text = { Text(z.name) }, onClick = {
                         open = false
-                        scope.launch { g.settingsRepo.update { it.copy(currentZone = z.name) } }
+                        scope.launch { g.settingsRepo.update { it.copy(currentZone = z.name, currentZoneSetAt = System.currentTimeMillis()) } }
                     }, modifier = Modifier.testTag("shift_zone_${z.id}"))
                 }
             }
@@ -155,9 +155,9 @@ fun ShiftPerformanceStrip(shiftStart: Long?, stats: ShiftStats, confirmedTodayAr
         )
         val gph = stats.grossPerHour
         StripCell(
-            "\$/H",
+            "\$/H ACEPT.",
             gph?.let(Fmt::ars) ?: "—",
-            minGrossPerHour?.let { "ref. ${Fmt.ars(it)}" } ?: "ofertas",
+            minGrossPerHour?.let { "estim. · ref. ${Fmt.ars(it)}" } ?: "estimado",
             Modifier.weight(1f),
             color = when {
                 gph == null || minGrossPerHour == null -> MaterialTheme.colorScheme.onSurface
@@ -166,9 +166,9 @@ fun ShiftPerformanceStrip(shiftStart: Long?, stats: ShiftStats, confirmedTodayAr
             },
         )
         StripCell(
-            "COBRADO",
+            "ANOTADO HOY",
             Fmt.ars(confirmedTodayArs),
-            dailyTargetArs?.let { "meta ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "hoy",
+            dailyTargetArs?.takeIf { it > 0.0 }?.let { "meta ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "hoy",
             Modifier.weight(1f),
             color = Green,
         )
@@ -214,16 +214,19 @@ fun ShiftTimeline(moments: List<ShiftMoment>, onOpenAi: () -> Unit, aiFresh: Boo
 
 /** Respuesta rápida del conductor a la recomendación vigente (queda en la bitácora del piloto). */
 @Composable
-fun ShiftFeedbackRow(brief: ShiftBrief, shiftActive: Boolean) {
-    if (!shiftActive) return
+fun ShiftFeedbackRow(brief: ShiftBrief, shiftStart: Long?) {
+    if (shiftStart == null) return
     val m = brief.move
     if (m.action != ShiftAction.MOVERSE && m.action != ShiftAction.PREPARARSE) return
+    // «Quedate en X: se viene un pico» no es un movimiento: no hay nada que responder.
+    if (m.targetZoneId != null && m.targetZoneId == brief.currentZoneId) return
     val g = DriverAiApp.graph
     val scope = rememberCoroutineScope()
     val log by g.copilotLog.entries.collectAsState(initial = emptyList())
-    val current = log.firstOrNull { it.key == m.key } ?: return
+    // Solo la entrada vigente de este turno: nunca una respuesta de otro día con la misma clave.
+    val current = log.firstOrNull()?.takeIf { it.key == m.key && it.at >= shiftStart } ?: return
     if (current.feedback != null) {
-        SectionCaption("Anotado: ${CopilotFeedback.valueOf(current.feedback).label}. Te sigo avisando si cambia.", Modifier.testTag("shift_feedback_done"))
+        SectionCaption("Anotado: ${(CopilotFeedback.entries.firstOrNull { it.name == current.feedback }?.label ?: current.feedback)}. Te sigo avisando si cambia.", Modifier.testTag("shift_feedback_done"))
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -238,7 +241,7 @@ fun ShiftFeedbackRow(brief: ShiftBrief, shiftActive: Boolean) {
     }
 }
 
-/** Bitácora del piloto: cuántas recomendaciones, cuántas seguiste y qué pasó después. Exporta CSV sin datos personales. */
+/** Bitácora del piloto: cuántas recomendaciones, cuántas seguiste y qué pasó después. Exporta CSV sin datos de pasajeros ni ubicación (incluye el alias de flota si el conductor lo cargó). */
 @Composable
 fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
     val g = DriverAiApp.graph
@@ -246,8 +249,9 @@ fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
     val scope = rememberCoroutineScope()
     val log by g.copilotLog.entries.collectAsState(initial = emptyList())
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
-    val outcomes = remember(log, history) { CopilotLogStats.outcomes(log, history) }
-    val st = remember(outcomes) { CopilotLogStats.stats(outcomes, System.currentTimeMillis()) }
+    val outcomes = remember(log, history) { CopilotLogStats.outcomes(log, history, history.size >= ar.driverai.bridge.data.HistoryRepository.MAX) }
+    val minuteTick = System.currentTimeMillis() / 60_000L
+    val st = remember(outcomes, minuteTick) { CopilotLogStats.stats(outcomes, System.currentTimeMillis()) }
     Section("Bitácora del piloto", Modifier.fillMaxWidth().testTag("copilot_log")) {
         if (log.isEmpty()) {
             SectionCaption("Se llena sola durante el turno: cada recomendación, tu respuesta y las ofertas que llegaron en los 30 min siguientes.")
@@ -263,7 +267,11 @@ fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
                     ". Muestra chica: sirve para el piloto, no es una prueba.",
             )
         }
-        SectionCaption("Incluye solo hora, zona del catálogo, acción y conteos. Sin direcciones, pasajeros ni GPS. Lo compartís vos.")
+        SectionCaption(
+            "Incluye solo hora, zona del catálogo, acción y conteos" +
+                (if (!driverAlias.isNullOrBlank()) ", más tu alias de flota (lo cambiás en Ajustes)" else "") +
+                ". Sin direcciones, pasajeros ni GPS. Lo compartís vos.",
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             OutlinedButton(onClick = {
                 val body = CopilotLogStats.csv(outcomes, tz, driverAlias)

@@ -7,6 +7,10 @@ import ar.driverai.bridge.copilot.OfferPulse
 import ar.driverai.bridge.copilot.OfferPulseCalc
 import ar.driverai.bridge.copilot.ShiftAction
 import ar.driverai.bridge.copilot.VisibleSurge
+import ar.driverai.bridge.copilot.AlertGate
+import ar.driverai.bridge.copilot.ShiftMove
+import ar.driverai.bridge.copilot.RemoteCopilotContract
+import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.copilot.ZoneLearning
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.engine.DataSource
@@ -182,7 +186,8 @@ class ShiftCopilotTest {
         val f = ShiftCopilot.learningFactors(l)
         assertEquals(1.2, f["palermo"]!!, 1e-9)
         assertEquals(0.85, f["recoleta"]!!, 1e-9)
-        assertTrue(ShiftCopilot.learningFactors(mapOf("x" to ZoneLearning("x", 10, 0.5, null)))["x"] == 1.0)
+        assertTrue("con una sola zona no se corrige", ShiftCopilot.learningFactors(mapOf("x" to ZoneLearning("x", 10, 0.5, null))).isEmpty())
+        assertTrue(ShiftCopilot.learningFactors(mapOf("x" to ZoneLearning("x", 0, 0.5, null), "y" to ZoneLearning("y", 0, 0.5, null))).isEmpty())
     }
 
     @Test fun bitacora_resultadosYCsvSinDatosPersonales() {
@@ -233,5 +238,55 @@ class ShiftCopilotTest {
         assertEquals(null, VisibleSurge.relevant(s.copy(at = now - 13 * min), now, "palermo"))
         assertEquals(null, VisibleSurge.relevant(s, now, "recoleta"))
         assertEquals(null, VisibleSurge.relevant(s.copy(maxArs = 100.0), now, "palermo"))
+    }
+
+    @Test fun conTrabajoEntrando_noTeMandaASalirAunqueHayaPicoCerca() {
+        val f = forecast(zones = mapOf(
+            "palermo" to { _ -> 40 to false },
+            "nunez" to { i -> if (i >= 1) 85 to true else 40 to false },
+        ))
+        val hot = OfferPulse(30, offers = 5, convienen = 3, minutesSinceLast = 2, medianGrossPerHour = 16_000.0)
+        val con = ShiftCopilot.build(f, city, "palermo", now, pulse = hot, fmt = fmt)
+        assertNotEquals(ShiftAction.MOVERSE, con.move.action)
+    }
+
+    @Test fun seco_noCuentaElTrasladoNiElViajeEnCurso() {
+        val shift = now - 180 * min
+        // Recién eligió la zona: no está seco aunque el turno lleve 3 h sin ofertas acá.
+        val p1 = OfferPulseCalc.pulse(emptyList(), now, shift, "palermo", zoneSetAt = now - 5 * min)!!
+        assertEquals(5, p1.minutesSinceLast)
+        assertTrue(!p1.dry)
+        // Aceptó un viaje de 40 min hace 45 min: cuenta desde que terminó (~5 min).
+        val trip = offer(now - 45 * min, true, zone = "recoleta").copy(tripStatus = TripStatus.ACCEPTED, totalMin = 40.0)
+        val p2 = OfferPulseCalc.pulse(listOf(trip), now, shift, "palermo")!!
+        assertEquals(5, p2.minutesSinceLast)
+    }
+
+    @Test fun alertas_noSeRepitenSiLaRecomendacionOscila() {
+        val move = ShiftMove(ShiftAction.MOVERSE, "Movete a Palermo", listOf("Motivo"), targetZoneId = "palermo", targetZoneName = "Palermo")
+        val a = AlertGate.alertFor(move, now)!!
+        val sent = mutableMapOf<String, Long>()
+        assertTrue(AlertGate.shouldAlert(a, now, sent))
+        sent[AlertGate.slotOf(a)] = now
+        // Vuelve a QUEDARSE y otra vez a MOVERSE a los 6 min: no suena.
+        assertEquals(null, AlertGate.alertFor(move.copy(action = ShiftAction.QUEDARSE), now + 3 * min))
+        assertTrue(!AlertGate.shouldAlert(AlertGate.alertFor(move, now + 6 * min)!!, now + 6 * min, sent))
+        assertTrue(AlertGate.shouldAlert(a, now + 21 * min, sent))
+        // La hora de salida es otro aviso distinto del «movete».
+        val prep = move.copy(action = ShiftAction.PREPARARSE, leaveAt = now + 3 * min)
+        val salida = AlertGate.alertFor(prep, now)!!
+        assertTrue(salida.key.endsWith("@salida"))
+        assertTrue(AlertGate.shouldAlert(salida, now, sent))
+    }
+
+    @Test fun iaRemota_tapaTelefonosMailsYDirecciones() {
+        val r = RemoteCopilotContract.redact("Llevo a alguien a Av. Corrientes 1234, tel 11 5555-1234 o juan@mail.com. ¿Conviene $ 8.500 por 12 km a las 18 hs?")
+        assertTrue(r, !r.contains("1234"))
+        assertTrue(r, !r.contains("5555"))
+        assertTrue(r, !r.contains("juan@"))
+        assertTrue(r, r.contains("8.500") && r.contains("12 km") && r.contains("18 hs"))
+        assertEquals("¿Conviene ir a Palermo ahora?", RemoteCopilotContract.redact("¿Conviene ir a Palermo ahora?"))
+        val r2 = RemoteCopilotContract.redact("Dejé un pasajero en Santa Fe 3200 y estoy libre")
+        assertTrue(r2, !r2.contains("3200"))
     }
 }

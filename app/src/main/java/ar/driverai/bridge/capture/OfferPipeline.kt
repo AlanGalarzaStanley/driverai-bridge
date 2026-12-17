@@ -197,7 +197,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         val reading = OfferTextParser.readVisibleSurge(fragments, source) ?: return
         if (reading.confidence < 0.6) return
         val s = g.settings.value
-        val zoneId = Cities.byId(s.cityId).zoneByName(s.currentZone ?: s.homeZone)?.id
+        val zoneId = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, now)
         g.visibleSurge.value = ar.driverai.bridge.copilot.VisibleSurge(
             at = now, platform = platform?.name, zoneId = zoneId,
             maxArs = reading.maxArs, maxMultiplier = reading.maxMultiplier,
@@ -235,7 +235,8 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             // El overlay se muestra después de persistir para que “La tomé” nunca gane la carrera
             // contra DataStore y marque una entrada que todavía no existe.
             g.scope.launch {
-                val origin = Cities.byId(s.cityId).zoneByName(s.currentZone ?: s.homeZone)?.id
+                // Solo la zona elegida y vigente: etiquetar con la zona de casa contaminaría el pulso y el aprendizaje.
+                val origin = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, System.currentTimeMillis())
                 g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
             }

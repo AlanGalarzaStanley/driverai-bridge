@@ -101,14 +101,14 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         } else {
             val brief = rememberShiftBrief(clock)
             val stats = remember(history, shiftStart, clock) { ShiftCalculator.compute(history, shiftStart, clock) }
-            val moneyToday = remember(moneyEntries) { MoneyLedgerRepository.summarize(moneyEntries, java.time.LocalDate.now()) }
+            val moneyToday = java.time.LocalDate.now().let { today -> remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) } }
             val aiAt = cache.aiImportedAt
             val aiFresh = AiReport.isFresh(aiAt, clock)
 
             Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
                 ShiftZonePicker(city, brief?.currentZoneName)
                 if (brief != null) ShiftHeroCard(brief)
-                if (brief != null) ShiftFeedbackRow(brief, shiftStart != null)
+                if (brief != null) ShiftFeedbackRow(brief, shiftStart)
                 if (shiftStart == null) {
                     OutlinedButton(
                         onClick = { scope.launch { g.historyRepo.startShift(System.currentTimeMillis()) } },
@@ -204,7 +204,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                 }
             }
 
-            CopilotLogSection(java.time.ZoneId.of(city.timeZone), settings.fleetDriverAlias)
+            CopilotLogSection(runCatching { java.time.ZoneId.of(city.timeZone) }.getOrDefault(java.time.ZoneId.of("America/Argentina/Buenos_Aires")), settings.fleetDriverAlias)
 
             RadarWeatherCard()
             ServerContextCard(System.currentTimeMillis())
