@@ -57,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ar.driverai.bridge.BuildConfig
 import ar.driverai.bridge.DriverAiApp
@@ -296,11 +297,17 @@ private fun BrandHeader(reading: Boolean) {
 /** Punto vivo: late suave cuando el lector está activo; anillo vacío cuando no. */
 @Composable
 fun LiveDot(on: Boolean, color: Color = DriverPalette.accent) {
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
-    val pulse by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Restart), label = "pulse")
     Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
         if (on) {
-            Box(Modifier.size((8 + 8 * pulse).dp).clip(CircleShape).background(color.copy(alpha = 0.35f * (1f - pulse))))
+            // La animación solo existe mientras el lector está activo: apagado no gasta cuadros.
+            val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
+            val pulse: Float by t.animateFloat(
+                initialValue = 0f, targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Restart),
+                label = "pulse",
+            )
+            val halo = (8f + 8f * pulse).dp
+            Box(Modifier.size(halo).clip(CircleShape).background(color.copy(alpha = 0.35f * (1f - pulse))))
             Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         } else {
             Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, DriverPalette.text3, CircleShape))

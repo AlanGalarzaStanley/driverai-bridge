@@ -332,3 +332,19 @@ Cada fila: veredicto (chip A) · tarifa · hora · estado (Aceptada / Completado
 | 13 | Primeros pasos a pantalla propia, 3 pasos | Medio | Bajo | `ui/HomeScreen.kt` (`FirstStepsCard`) |
 
 Regla de control para cada PR: (a) ningún hex fuera de `DriverPalette`; (b) ningún `fontSize` < 13 sp; (c) ningún término de la columna "Prohibidos" (agregar un test de lint simple con `rg` sobre `ui/`, `overlay/`, `copilot/`); (d) ninguna tarjeta de decisión con más de 4 bloques.
+
+---
+
+## Estética (2026-12-17)
+
+El lenguaje ordena qué se dice; la estética decide cómo se siente. Dirección: **tablero de instrumentos de noche**. Pocas luces, cada una con sentido; superficies que se apilan sin dibujar cajas.
+
+- **Tipografía:** Manrope (SIL OFL 1.1, `docs/licencias/Manrope-OFL.txt`), cinco pesos estáticos en `res/font`, cifras tabulares (`tnum`) para que los números no bailen. Se usa en la app, en el mapa y en la tarjeta flotante.
+- **Número héroe:** 46 sp, ExtraBold, interletra negativa. Es lo primero que se lee.
+- **Veredicto:** píldora con punto, 15 sp ExtraBold, mayúsculas con aire. La forma sigue distinguiendo: Conviene relleno, Revisar borde y tinte, No conviene solo borde.
+- **Superficies (`Modifier.driverSurface`):** degradé vertical apenas perceptible, borde hairline blanco al 8 %, radios 14 (control), 20 (tarjeta) y 26 (héroe). La tarjeta de decisión suma un halo del color de su tono en la esquina superior: se percibe el veredicto antes de leerlo.
+- **Fondo (`Modifier.driverBackdrop`):** noche con un halo celeste arriba a la izquierda y uno violeta tenue a la derecha.
+- **Agrupación:** etiquetas de grupo (`Overline`) en mayúsculas chicas, fuera de la tarjeta. Las métricas del turno van en una sola pieza con divisores hairline.
+- **Iconografía:** propia (`ui/DriverIcons.kt`), trazo de 1,75 sobre grilla de 24, puntas redondeadas. Cada procedencia tiene ícono: Observado ojo, Programado calendario, Histórico reloj, Estimado ondas.
+- **Movimiento:** punto vivo que late cuando el lector está activo; barra inferior con rayita animada; tarjetas que cambian de tamaño con suavidad. Nada parpadea ni distrae manejando.
+- **Marca:** isotipo de una ruta en perspectiva que forma una A y converge en el horizonte. Ícono adaptativo con versión monocromo.
