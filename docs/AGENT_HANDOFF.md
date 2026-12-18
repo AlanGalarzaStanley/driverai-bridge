@@ -1,11 +1,12 @@
 # Handoff — Candidata verificable DriverAI (2026-12-18)
 
-- **Rama:** `manus/driverai-release-candidate-2026-12-18`, basada en `ac161c7` (`origin/perplexity/estetica-2026-12-17`); 47 commits por delante de `origin/main`. Sin merge a `main`, Release ni cambios productivos.
+- **Rama/commit candidato:** `manus/driverai-release-candidate-2026-12-18`, código `4ff2f431992486d051ba2b19d39f2ad56c71e475`, basado en `ac161c7` (`origin/perplexity/estetica-2026-12-17`). Sin merge a `main`, Release ni cambios productivos.
 - **Alcance de esta candidata:** evita doble conteo de resúmenes de billetera superpuestos y exige confirmar cobro liquidado al importar OCR; marca las señales IA como estimadas/no verificadas, abre sus fuentes HTTPS, filtra señales vencidas y solo puntúa arribos explícitos de vuelos. Sin dato de recogida no calcula llegada de destino.
-- **Código/pruebas:** cambios locales revisados; `git diff --check` pasa. La prueba dirigida `./gradlew --stacktrace testDebugUnitTest --tests 'ar.driverai.bridge.DataAndCopilotTest' --tests 'ar.driverai.bridge.IntelTest' --tests 'ar.driverai.bridge.AiReportAndPilotTest' --tests 'ar.driverai.bridge.capture.DestinationArrivalTest'` no llegó a compilar: este sandbox no tiene Android SDK (`ANDROID_HOME`/`sdk.dir`).
-- **CI/APK:** pendiente de ejecutar en esta rama con `run_live_contract=false`; hasta entonces no hay APK de esta revisión ni resultado de CI atribuible a ella. El contrato backend y la publicación Release deben permanecer fuera de esta candidata.
+- **CI:** [run 50405990550](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550), `success` sobre el mismo SHA `4ff2f431…`: unit tests, lint, APK debug y emulador API 30 (22 pruebas) pasaron. Contrato Supabase y Release quedaron omitidos.
+- **APK candidato:** artefacto [driverai-debug-apk-289](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550/artifacts/17275391300) (30 días). Versión `0.2.0-piloto-4ff2f43` / versionCode 289; 47.064.044 bytes; SHA-256 `7a7e1ece3b66b9daa62691d417acce384f3b45f896e9106ee24db080f0d2c032`; certificado estable `f0ef2221dce58ce343865043d5c83534ee8ab156000fa7a89a545b6464c03ede`. Descargar el artefacto ZIP y extraer el APK.
+- **Validación local:** `git diff --check` pasó. Gradle local no pudo arrancar por falta de Android SDK (`ANDROID_HOME`/`sdk.dir`); CI sí compiló y ejecutó el conjunto completo.
 - **Integridad:** `/home/ubuntu/driverai-current` conserva sus 24 rutas WIP sin tocar; no afirmar validación física, compatibilidad fuera de Uber ni feeds oficiales/precisión calibrada. Ver [limitaciones conocidas](KNOWN_LIMITATIONS.md).
-- **Próximo paso:** commit/push de esta rama, disparar workflow manual seguro, verificar build/tests/lint/emulador y SHA exacto del APK; luego actualizar aquí el enlace del run y artefacto. Prueba en teléfono/campo sigue pendiente.
+- **Próximo paso:** instalar el APK con consentimiento y ejecutar el protocolo en teléfono real con ofertas anonimizadas; después, pruebas de campo. No fusionar a `main` ni ampliar integración backend sin autorización y revisión de seguridad.
 
 ---
 

@@ -88,11 +88,12 @@
 3. La calificación del pasajero sin etiqueta se lee solo con el formato de Uber «4,92 (348)» dentro de una solicitud. DiDi y Cabify no están validados. La calificación no se guarda en el historial.
 4. «+X ARS incluido» puede ser dinámica, promoción o bono de inicio: la app no los distingue y no lo suma a la tarifa.
 
-## Candidata de integridad y procedencia (2026-12-18; CI pendiente)
+## Candidata de integridad y procedencia (2026-12-18; CI verde, teléfono pendiente)
 
 - Billetera rechaza resúmenes importados de la misma plataforma que se superponen en fechas. Los resúmenes históricos solapados se excluyen del total para evitar sumarlos doble, pero pueden quedar ingresos no asignados hasta que el conductor elimine/corrija registros; ingresos manuales sin plataforma todavía no se concilian.
 - El OCR de billetera sigue siendo una propuesta para revisión: la casilla nueva es una confirmación del conductor de que el dinero ya fue recibido/liquidado, no una verificación bancaria ni una lectura automática del estado de Uber.
 - Las señales importadas por IA se muestran como estimadas/no verificadas aunque incluyan una URL. DriverAI no verifica automáticamente su contenido, y la apertura de fuente no garantiza que el sitio sea oficial.
 - El Radar descarta señales vencidas/desactualizadas de mapa y detalle. Para vuelos solo puntúan arribos con dirección explícita; las partidas y los vuelos sin dirección no tienen todavía modelo de flujo terrestre.
 - La previsión de zona de destino requiere tanto minutos de recogida como de viaje; si falta alguno, se omite en vez de asumir una llegada más temprana.
-- Cambios y pruebas unitarias de esta candidata aún no validados por CI: el sandbox local carece de Android SDK. No se ha probado el APK en teléfono ni en campo.
+- CI [run 50405990550](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550), sobre SHA `4ff2f431992486d051ba2b19d39f2ad56c71e475`: unit tests, lint, APK debug y 22 pruebas instrumentadas en emulador API 30 pasaron; el contrato Supabase se omitió. APK [artefacto 17275391300](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550/artifacts/17275391300), SHA-256 `7a7e1ece3b66b9daa62691d417acce384f3b45f896e9106ee24db080f0d2c032`.
+- El sandbox local carece de Android SDK, por lo que Gradle no pudo arrancar localmente. La CI validó el build; aun así, no se ha probado el APK en teléfono ni en campo.

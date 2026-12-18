@@ -1,11 +1,11 @@
 # Changelog
 
-## Candidata de integridad y procedencia (2026-12-18; CI pendiente)
+## Candidata de integridad y procedencia (2026-12-18; CI verde)
 
 - Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
 - Radar: las señales de IA se identifican como estimaciones no verificadas y permiten abrir la URL HTTPS de origen; el mapa y detalle omiten señales vencidas/desactualizadas. Solo arribos aéreos explícitos puntúan por ahora; partidas o dirección desconocida no se convierten en demanda de llegadas.
 - Destino: la estimación de llegada requiere minutos de recogida y de viaje; no sustituye un dato ausente por cero.
-- Pruebas de regresión añadidas para períodos superpuestos, dirección de vuelos, tiempos de llegada incompletos e overflow. CI/emulador y APK de esta candidata aún pendientes; no hay validación física.
+- Pruebas de regresión añadidas para períodos superpuestos, dirección de vuelos, tiempos de llegada incompletos e overflow. [CI 50405990550](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550): unit tests, lint, APK debug y 22 pruebas instrumentadas en emulador API 30 pasaron; contrato Supabase y Release se omitieron. [APK de candidata, artefacto 17275391300](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550/artifacts/17275391300), creado desde `4ff2f431992486d051ba2b19d39f2ad56c71e475`, SHA-256 `7a7e1ece3b66b9daa62691d417acce384f3b45f896e9106ee24db080f0d2c032`. Sin prueba en teléfono ni campo.
 
 ## En desarrollo · Estética (2026-12-17)
 
