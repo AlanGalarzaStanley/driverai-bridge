@@ -1,5 +1,14 @@
 # Changelog
 
+## En desarrollo · Estética (2026-12-17)
+
+- Tipografía propia Manrope con cifras tabulares en toda la app, el mapa y la tarjeta flotante.
+- Íconos dibujados para DriverAI (pestañas, procedencia, Más) en lugar de símbolos genéricos.
+- Tarjetas con profundidad sutil: degradé, borde fino y un halo del color del veredicto; veredicto en píldora y número principal más grande.
+- Encabezado con la marca y un punto que late cuando el copiloto está leyendo; métricas del turno en una sola pieza.
+- Barra inferior nueva, ícono de la app nuevo (con versión monocromo para íconos temáticos).
+- Cargar oferta muestra el resultado con la misma tarjeta que Ahora; se corrigieron textos cortados en la ficha de evento, el selector de zona, el aviso de eventos y la tarjeta flotante.
+
 ## En desarrollo · Lenguaje visual y comunicacional (2026-12-17)
 
 - Un solo lenguaje en toda la app (especificación en `docs/LENGUAJE_VISUAL.md`): cada tarjeta responde qué hacer, cuánto (un número), por qué (un motivo) y qué hago (un botón).

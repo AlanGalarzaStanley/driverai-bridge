@@ -1,3 +1,14 @@
+# Handoff — Estética sofisticada + propuesta de cerebro IA (2026-12-17)
+
+- **Rama:** `perplexity/estetica-2026-12-17`, desde `90eef65` (cabeza de la PR #33). `main` no se tocó; sin force push, Release ni despliegue en Supabase.
+- **Qué cambió:** tipografía Manrope (OFL, 5 pesos estáticos en `res/font`, licencia en `docs/licencias/`), iconografía propia `ui/DriverIcons.kt`, `Modifier.driverSurface` / `driverBackdrop` / `Overline` en `ui/Theme.kt`, veredicto en píldora, botón primario con degradé, barra inferior propia (`DriverNavBar` en `MainActivity`, tags `tab_*` conservados con `selectable`), encabezado de marca `BrandHeader` + `LiveDot` + `DriverMark` en Ahora, tira de métricas unificada, mapa y fichas con la misma superficie, tarjeta flotante con Manrope y degradé, resultado de Cargar oferta con `DecisionCard`, ícono adaptativo con monocromo. Especificación al final de `docs/LENGUAJE_VISUAL.md`.
+- **Cerebro IA:** solo propuesta, `docs/CEREBRO_IA.md` (3 niveles, herramientas locales de Groq, `browser_search` para eventos, router premium). Nada desplegado.
+- **Tests:** sin cambios de textos ni tags; `VerdictTag` fusiona semántica para que `assertTextContains` siga funcionando.
+- **No validado:** legibilidad al sol, en pantallas de gama baja y con choferes reales; ícono temático en Android 13+ real.
+- **Próximo paso:** probar con 2–3 choferes; con autorización, v2 de `driverai-copiloto` con herramientas locales detrás de una bandera.
+
+---
+
 # Handoff — Lenguaje visual y comunicacional (2026-12-17)
 
 - **Rama:** `perplexity/lenguaje-visual-2026-12-17`, desde `ad4da26` (cabeza de la PR #31). `main` no se tocó; sin force push ni Release.

@@ -1,6 +1,10 @@
 package ar.driverai.bridge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -127,7 +131,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         }
 
         TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("radar_details")) {
-            Text(if (details) "Ocultar fuentes y clima" else "Fuentes y clima ›", style = MaterialTheme.typography.labelLarge)
+            Text(if (details) "Ocultar fuentes y clima" else "Fuentes y clima", style = MaterialTheme.typography.labelLarge)
         }
         if (details) {
             val signals = IntelRepository.allSignals(cache)
@@ -148,7 +152,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
                 if (cache.sources.isEmpty()) SectionCaption("Sin consultas todavía. Funciona igual con el patrón de cada hora, feriados y tu historial.")
                 cache.sources.forEach { st ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (st.ok) "●" else "○", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text)
+                        Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (st.ok) Modifier.background(DriverPalette.text) else Modifier.border(1.5.dp, DriverPalette.text3, androidx.compose.foundation.shape.CircleShape)))
                         Column(Modifier.weight(1f)) {
                             Text(st.name + if (st.ok) "" else " · sin datos", style = MaterialTheme.typography.bodyMedium)
                             SectionCaption("${st.message} · ${hhmm.format(Date(st.checkedAt))}")

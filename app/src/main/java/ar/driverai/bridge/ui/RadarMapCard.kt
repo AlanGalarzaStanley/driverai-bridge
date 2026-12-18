@@ -2,6 +2,7 @@ package ar.driverai.bridge.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
@@ -113,8 +114,12 @@ internal fun RadarMapCard(
     var selected by remember(forecast.generatedAt, choiceKey) { mutableStateOf<RadarMapLayout.Hit?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current.density
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val textPaint = remember(density) {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, ar.driverai.bridge.R.font.manrope_bold) }.getOrNull()?.let { typeface = it }
+        }
     }
     val layout = remember(canvasSize, windows, activeSignals, selected, driverZoneId, density) {
         if (canvasSize.width == 0) null else RadarMapLayout.build(
@@ -137,9 +142,9 @@ internal fun RadarMapCard(
                 val enabled = c.slotStart != null
                 // Chip propio con poco relleno: FilterChip recortaba "Después" en pantallas de 320 dp.
                 androidx.compose.material3.Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (sel) DriverPalette.accent.copy(alpha = 0.16f) else Color.Transparent,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if (sel) DriverPalette.accent else DriverPalette.outline.copy(alpha = if (enabled) 1f else 0.4f)),
+                    shape = RoundedCornerShape(DriverRadius.control),
+                    color = if (sel) DriverPalette.accent.copy(alpha = 0.14f) else DriverPalette.sheen,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (sel) DriverPalette.accent else DriverPalette.hairline.copy(alpha = if (enabled) 0.10f else 0.05f)),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         .selectable(selected = sel, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab) { choiceKey = c.key }
                         .testTag("radar_time_${c.key}"),
@@ -156,8 +161,9 @@ internal fun RadarMapCard(
         }
         Canvas(
             modifier = Modifier.fillMaxWidth().height(300.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(DriverRadius.card))
                 .background(RadarColors.land)
+                .border(1.dp, DriverPalette.hairline, RoundedCornerShape(DriverRadius.card))
                 .onSizeChanged { canvasSize = it }
                 .testTag("radar_map_canvas")
                 .semantics { contentDescription = "Mapa esquemático de oportunidades con ${windows.size} zonas y ${activeSignals.size} eventos" }
@@ -223,9 +229,9 @@ private fun BestZoneLine(best: ZoneWindow) {
 @Composable
 private fun SheetBox(tag: String, title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(DriverRadius.control)).background(DriverPalette.surfaceRaised)
-            .padding(12.dp).testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.fillMaxWidth().driverSurface(DriverRadius.card, top = DriverPalette.surfaceHighlight, bottom = DriverPalette.surfaceRaised)
+            .padding(horizontal = 16.dp, vertical = 12.dp).testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -245,8 +251,9 @@ private fun ZoneSheet(z: RadarMapLayout.ZoneMark, activeSignals: List<DemandSign
     val w = z.window
     var more by remember(w.zoneId, w.slotStart) { mutableStateOf(false) }
     SheetBox("radar_zone_sheet", w.zoneName + if (z.isDriverZone) " · tu zona" else "", onClose) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${w.index}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = RadarColors.of(w.level))
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${w.index}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = RadarColors.of(w.level))
             Text("${w.level.label} · ${mapClock.format(Date(w.slotStart))}–${mapClock.format(Date(w.slotEnd))}", style = MaterialTheme.typography.bodyMedium)
             ProvenanceChip(if (w.topReason?.sourceName != null) Provenance.PROGRAMADO else Provenance.HISTORICO)
         }
@@ -274,9 +281,10 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
     SheetBox("radar_event_sheet", s.title, onClose) {
         val (end, endOrigin) = RadarSheetText.endInfo(s)
         val (from, to) = DemandRadar.impactWindow(s)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             ProvenanceChip(if (s.origin == SignalOrigin.CONDUCTOR) Provenance.OBSERVADO else Provenance.PROGRAMADO, s.kind.label)
-            ConfidenceChip(s.confidence)
+            ConfidenceChip(s.confidence, Modifier.align(Alignment.CenterVertically))
         }
         SheetLine(
             when {

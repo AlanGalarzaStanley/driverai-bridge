@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -140,17 +143,19 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
     val g = DriverAiApp.graph
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Box {
             OutlinedButton(
                 onClick = { open = true },
                 shape = RoundedCornerShape(50),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.outline),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.hairline),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = DriverPalette.sheen),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("shift_zone"),
             ) {
-                Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2)
-                Text(currentName ?: "elegir zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.SemiBold)
-                Text(" ▾", color = DriverPalette.text2)
+                androidx.compose.material3.Icon(DriverIcons.Pin, contentDescription = null, tint = DriverPalette.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
+                if (currentName != null) Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2, maxLines = 1)
+                Text(currentName ?: "Elegí tu zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                androidx.compose.material3.Icon(DriverIcons.ChevronDown, contentDescription = null, tint = DriverPalette.text2, modifier = Modifier.padding(start = 4.dp).size(16.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 city.zones.sortedBy { it.name }.forEach { z ->
@@ -161,8 +166,7 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
                 }
             }
         }
-        Box(Modifier.weight(1f))
-        Text("sin GPS", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3)
+        Text("Elegida por vos · sin GPS", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
@@ -178,13 +182,18 @@ fun ShiftPerformanceStrip(
     incomeModifier: Modifier = Modifier,
     incomeValueModifier: Modifier = Modifier,
 ) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("shift_strip"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .driverSurface(DriverRadius.card, top = DriverPalette.surfaceRaised, bottom = DriverPalette.surface)
+            .testTag("shift_strip"),
+    ) {
         StripCell(
             "En turno",
             shiftStart?.let { stats.hours?.let { h -> "%d h %02d".format(h.toInt(), ((h - h.toInt()) * 60).toInt()) } ?: "0 h 00" } ?: "—",
             if (shiftStart == null) "sin iniciar" else "${stats.trips} aceptados",
             Modifier.weight(1f),
         )
+        StripDivider()
         val gph = stats.grossPerHour
         StripCell(
             "\$/h ≈",
@@ -197,6 +206,7 @@ fun ShiftPerformanceStrip(
                 else -> DriverPalette.decRevisar
             },
         )
+        StripDivider()
         StripCell(
             "Cobrado hoy",
             Fmt.ars(confirmedTodayArs),
@@ -209,11 +219,16 @@ fun ShiftPerformanceStrip(
 
 @Composable
 private fun StripCell(label: String, value: String, caption: String, modifier: Modifier, color: Color = DriverPalette.text, valueModifier: Modifier = Modifier) {
-    Column(modifier.clip(RoundedCornerShape(DriverRadius.control)).background(DriverPalette.surfaceRaised).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.Bold, maxLines = 1, modifier = valueModifier)
+    Column(modifier.padding(horizontal = 12.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.ExtraBold, maxLines = 1, modifier = valueModifier)
         Text(caption, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 2)
     }
+}
+
+@Composable
+private fun StripDivider() {
+    androidx.compose.foundation.layout.Box(Modifier.padding(vertical = 14.dp).width(1.dp).fillMaxHeight().background(DriverPalette.hairline))
 }
 
 /** Línea de tiempo "Lo que viene": eventos con fuente y huecos por patrón (antes, Plan del día). */

@@ -58,6 +58,10 @@ class OverlayManager(private val app: Context) {
     @Volatile var isCardVisible = false; private set
     @Volatile var lastShownText: String? = null; private set
 
+    /** Manrope empaquetada; si no carga, cae a la del sistema en negrita. */
+    private fun font(id: Int): Typeface? = fonts.getOrPut(id) {
+        runCatching { androidx.core.content.res.ResourcesCompat.getFont(app, id) }.getOrNull() ?: Typeface.DEFAULT_BOLD
+    }
     private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), app.resources.displayMetrics).toInt()
 
     private fun windowContext(): Pair<Context, Int>? {
@@ -203,8 +207,8 @@ class OverlayManager(private val app: Context) {
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(0xF20A0F0D.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(2), color) }
+            setPadding(dp(16), dp(12), dp(14), dp(14))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF71A2420.toInt(), 0xF70A0F0D.toInt())).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(2), color) }
             minimumWidth = dp(280)
             contentDescription = "Tarjeta de oferta"
         }
@@ -213,23 +217,23 @@ class OverlayManager(private val app: Context) {
             // Veredicto como bloque de color con texto oscuro: se lee por forma y palabra, no solo por color.
             val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = title }
             titleRow.addView(TextView(ctx).apply {
-                text = verdictWord; setTextColor(0xFF06131F.toInt()); textSize = if (compact) 15f else 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1
-                setPadding(dp(10), dp(4), dp(10), dp(4)); letterSpacing = 0.03f
-                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(8).toFloat() }
+                text = verdictWord; setTextColor(0xFF06131F.toInt()); textSize = if (compact) 14f else 15f; typeface = font(R.font.manrope_extrabold); maxLines = 1
+                setPadding(dp(10), dp(4), dp(10), dp(4)); letterSpacing = 0.06f
+                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(50).toFloat() }
             })
             titleRow.addView(TextView(ctx).apply {
-                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 18f else 20f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1
+                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 19f else 21f; typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(10), 0, 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             header.addView(titleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         } else {
             header.addView(TextView(ctx).apply {
-                text = title; setTextColor(color); textSize = if (compact) 17f else 19f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                text = title; setTextColor(color); textSize = if (compact) 17f else 19f; typeface = font(R.font.manrope_extrabold); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         fun smallBtn(label: String, desc: String, onClick: () -> Unit) = Button(ctx).apply {
             text = label; contentDescription = desc; textSize = 16f; minWidth = dp(44); minimumWidth = dp(44); minHeight = dp(40); minimumHeight = dp(40)
-            setPadding(dp(4), 0, dp(4), 0); isAllCaps = false; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
+            setPadding(dp(4), 0, dp(4), 0); isAllCaps = false; typeface = font(R.font.manrope_bold); setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
         }
         header.addView(smallBtn(if (compact) "+" else "–", "Cambiar modo compacto") {
             DriverAiApp.graph.scope.launch { DriverAiApp.graph.settingsRepo.update { it.copy(overlayCompact = !compact) } }
@@ -241,22 +245,22 @@ class OverlayManager(private val app: Context) {
         visibleMetrics.chunked(2).forEach { rowMetrics ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, 0) }
             rowMetrics.forEachIndexed { index, metric ->
-                val tileColor = 0xFF1A241F.toInt()
+                val tileColor = 0xFF161E1B.toInt()
                 val tile = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(9), dp(7), dp(9), dp(7))
+                    setPadding(dp(11), dp(8), dp(11), dp(8))
                     background = GradientDrawable().apply {
                         setColor(tileColor); cornerRadius = dp(12).toFloat()
-                        if (metric.color != OverlayMetricColor.NEUTRAL) setStroke(dp(1), metric.color)
+                        setStroke(dp(1), if (metric.color != OverlayMetricColor.NEUTRAL) metric.color else 0x1FFFFFFF)
                     }
                     contentDescription = "${metric.label}: ${metric.value}"
                 }
                 tile.addView(TextView(ctx).apply {
-                    text = metric.label; setTextColor(0xFFB4C0BA.toInt()); textSize = 12f; maxLines = 1
+                    text = metric.label; setTextColor(0xFF8E9A94.toInt()); textSize = 12f; maxLines = 1; typeface = font(R.font.manrope_semibold)
                 })
                 tile.addView(TextView(ctx).apply {
-                    text = metric.value; setTextColor(metric.color); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    text = metric.value; setTextColor(metric.color); textSize = 18f; typeface = font(R.font.manrope_extrabold); fontFeatureSettings = "tnum"; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
                 row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (index == 0 && rowMetrics.size > 1) marginEnd = dp(6)
@@ -266,14 +270,14 @@ class OverlayManager(private val app: Context) {
         }
         body.forEach { line ->
             root.addView(TextView(ctx).apply {
-                text = line; setTextColor(0xFFF2F5F3.toInt()); if (line == emphasizedBody) typeface = Typeface.DEFAULT_BOLD
+                text = line; setTextColor(0xFFF2F5F3.toInt()); typeface = font(if (line == emphasizedBody) R.font.manrope_bold else R.font.manrope_medium)
                 textSize = if (line == emphasizedBody) 15f else 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(5), 0, 0)
             })
         }
         if (!compact) details.forEach { line ->
             root.addView(TextView(ctx).apply {
-                text = line; setTextColor(0xFFB4C0BA.toInt()); textSize = 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                text = line; setTextColor(0xFFB4C0BA.toInt()); textSize = 13f; typeface = font(R.font.manrope_medium); maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(3), 0, 0)
             })
         }
@@ -283,14 +287,14 @@ class OverlayManager(private val app: Context) {
                 setPadding(0, dp(6), 0, 0)
             }
             val acceptButton = Button(ctx).apply {
-                text = if (compact) "La acepté" else "Confirmar que la acepté"
+                text = "La acepté"
                 isAllCaps = false
                 contentDescription = "Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado."
                 textSize = 15f
                 minHeight = dp(50); minimumHeight = dp(50)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
-                setTextColor(0xFF06131F.toInt())
-                background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(12).toFloat() }
+                setTextColor(0xFF06131F.toInt()); typeface = font(R.font.manrope_extrabold)
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFA8DAFF.toInt(), ACCENT)).apply { cornerRadius = dp(14).toFloat() }
                 setOnClickListener {
                     isEnabled = false
                     text = "Guardando…"
@@ -331,7 +335,7 @@ class OverlayManager(private val app: Context) {
         }
         if (appChip != null) {
             root.addView(TextView(ctx).apply {
-                text = "Leída de $appChip · vos decidís en la app"; setTextColor(0xFF8E9A94.toInt()); textSize = 12f; maxLines = 1
+                text = "Leída de $appChip · vos decidís en la app"; setTextColor(0xFF8E9A94.toInt()); textSize = 12f; maxLines = 1; typeface = font(R.font.manrope_semibold)
                 setPadding(0, dp(6), 0, 0)
             })
         }
@@ -443,5 +447,6 @@ class OverlayManager(private val app: Context) {
         const val AUTO_HIDE_MS = 25_000L
         /** Acento de acción (celeste): nunca verde, para no confundir con «Conviene». */
         val ACCENT: Int = 0xFF7CC4FA.toInt()
+        private val fonts = HashMap<Int, Typeface?>()
     }
 }
