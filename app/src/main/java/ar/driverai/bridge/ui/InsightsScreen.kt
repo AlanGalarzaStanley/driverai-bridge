@@ -57,7 +57,7 @@ fun InsightsScreen() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        ScreenTitle("INFORMES", "Tu rendimiento", "Calculado con tu historial y tu billetera, solo en este teléfono")
+        ScreenTitle("", "Informes", "Con tu historial y tu plata, solo en este teléfono")
 
         Section("Resumen para tu flota", Modifier.testTag("fleet_section")) {
             val fleetWeek = remember(history, money, odometer, maintenance, settings.fleetName, settings.fleetDriverAlias, settings.fleetVehicleAlias) {
@@ -108,7 +108,7 @@ fun InsightsScreen() {
             }
         }
 
-        Section("Billetera por semana") {
+        Section("Plata por semana") {
             weeks.forEach { w ->
                 Row {
                     Text("Sem. ${w.start.format(weekFmt)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(90.dp))
@@ -121,7 +121,7 @@ fun InsightsScreen() {
             SectionCaption("CSV para planilla o contador (monotributo). Incluye montos, km, minutos, app y zona aproximada; nunca direcciones ni nombres.")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { share("DriverAI historial.csv", Insights.historyCsv(history, tz)) }, modifier = Modifier.testTag("export_history")) { Text("Historial") }
-                OutlinedButton(onClick = { share("DriverAI billetera.csv", Insights.walletCsv(money, tz)) }, modifier = Modifier.testTag("export_wallet")) { Text("Billetera") }
+                OutlinedButton(onClick = { share("DriverAI billetera.csv", Insights.walletCsv(money, tz)) }, modifier = Modifier.testTag("export_wallet")) { Text("Plata") }
             }
         }
     }

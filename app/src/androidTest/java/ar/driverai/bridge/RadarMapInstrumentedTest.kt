@@ -125,13 +125,13 @@ class RadarMapInstrumentedTest {
         }
         val palermo = l.zones.first { it.window.zoneId == "palermo" }
         val boca = l.zones.first { it.window.zoneId == "la_boca" }
-        assertTrue("Muy alta en rojo", colorNear(img[palermo.pos.x.toInt(), palermo.pos.y.toInt()], RadarColors.muyAlta))
+        assertTrue("Muy alta en violeta claro", colorNear(img[palermo.pos.x.toInt(), palermo.pos.y.toInt()], RadarColors.muyAlta))
         val quilmes = l.zones.first { it.window.zoneId == "quilmes" }
-        assertTrue("Baja en azul", colorNear(img[quilmes.pos.x.toInt(), quilmes.pos.y.toInt()], RadarColors.baja))
+        assertTrue("Baja en gris azulado", colorNear(img[quilmes.pos.x.toInt(), quilmes.pos.y.toInt()], RadarColors.baja))
         assertTrue(boca.window.index in 60..79)
-        // Marcador de evento: rombo con el color de evento en el centro (ubicación exacta = relleno).
+        // Marcador de evento: cuadrado con el color de evento en el centro (ubicación exacta = relleno).
         val ev = l.events.first { it.signal.id == "ev_bomb" }
-        assertTrue("rombo de evento", colorNear(img[ev.pos.x.toInt(), ev.pos.y.toInt()], RadarColors.event))
+        assertTrue("marca de evento", colorNear(img[ev.pos.x.toInt(), ev.pos.y.toInt()], RadarColors.event))
         // Etiquetas sin solapes, dentro del lienzo.
         for (i in l.labels.indices) for (j in i + 1 until l.labels.size) assertTrue(!l.labels[i].rect.intersects(l.labels[j].rect))
         assertTrue(l.labels.all { it.rect.inside(l.frame.width, l.frame.height) })

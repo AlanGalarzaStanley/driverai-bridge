@@ -53,7 +53,7 @@ data class DiagnosticSnapshot(
     val scanInfo: String = "",
 ) {
     fun clipboardText(): String = buildString {
-        appendLine("DriverAI · Chequeo de oferta")
+        appendLine("DriverAI · Diagnóstico de oferta")
         appendLine("Origen: ${if (source == DataSource.OCR) "OCR local" else "Accesibilidad"}")
         appendLine("Veredicto: $verdict")
         appendLine("Tarifa detectada: ${fare.displayText()}")

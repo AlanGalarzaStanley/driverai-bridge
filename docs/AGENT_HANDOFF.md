@@ -1,3 +1,13 @@
+# Handoff — Lenguaje visual y comunicacional (2026-12-17)
+
+- **Rama:** `perplexity/lenguaje-visual-2026-12-17`, desde `ad4da26` (cabeza de la PR #31). `main` no se tocó; sin force push ni Release.
+- **Qué cambió:** especificación `docs/LENGUAJE_VISUAL.md`. `ui/Theme.kt` con tokens nuevos (base, decisión, oportunidad violeta, acento celeste) y componentes compartidos (`DecisionCard`, `ProvenanceChip`, `ConfidenceChip`, `Notice`, `EmptyState`, `NavRow`, `PrimaryButton`/`SecondaryButton`, `HonestyFooter`). Pestañas Ahora/Mapa/Plata/Más (ids internos sin cambio). `ui/OfferCopy.kt` da la misma gramática a la tarjeta flotante y a Ahora. Mapa sin la tarjeta del turno (vive en Ahora), con la bitácora y el contexto del servidor movidos a Más › Avanzado (`tools_advanced`). `Symbols` sin emojis.
+- **Tests:** `radar_muestraPronosticoYFuentes` reescrito para el recorrido Ahora → Mapa → Más › Avanzado; textos actualizados ("Tarjeta de oferta", "$/km", "EVENTOS SUMADOS"); `tab_diag` ahora detrás de `tools_advanced`.
+- **No validado:** legibilidad en sol directo y con choferes reales; contraste del violeta bajo en pantallas de baja calidad.
+- **Próximo paso:** probar con 2–3 choferes y medir si entienden la tarjeta en menos de 2 segundos.
+
+---
+
 # Handoff — Copiloto de turno: Radar + Plan del día unificados (2026-12-17)
 
 - **Rama:** `perplexity/copiloto-turno-2026-12-17`, desde `b6030bd` (cabeza de la PR #31). `main` no se tocó; sin force push ni Release.

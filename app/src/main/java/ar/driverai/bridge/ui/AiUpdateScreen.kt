@@ -151,8 +151,8 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 "2 · Pegalo en tu IA" to "Abrí ChatGPT, Gemini u otra IA y pegalo.",
                 "3 · Copiá la respuesta" to "Esperá que termine y copiá todo el texto.",
                 "4 · Pegala en DriverAI" to "Volvé acá y tocá Pegar (o compartila a DriverAI).",
-                "5 · Revisá las señales" to "Mirá lugares y horarios. Si algo no cierra, no lo cargues.",
-                "6 · Cargá al Radar" to "Tocá Cargar al radar. Son señales orientativas, no viajes seguros.",
+                "5 · Revisá los eventos" to "Mirá lugares y horarios. Si algo no cierra, no lo cargues.",
+                "6 · Sumalos al mapa" to "Tocá Sumar al mapa. Son eventos orientativos, no viajes seguros.",
             )
             guideItems.forEachIndexed { index, item ->
                 val step = index / 2 + 1
@@ -177,8 +177,8 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 }
             }
             if (guideStep == 4) {
-                StatusPill("INFORME CARGADO", DriverPalette.success)
-                SectionCaption("Volvé al Radar para ver las señales importadas. Las señales de IA son orientativas: verificá fuente y horario.")
+                StatusPill("EVENTOS SUMADOS", DriverPalette.accent)
+                SectionCaption("Volvé al Mapa para verlos. Lo que trae la IA es orientativo: verificá fuente y horario.")
             } else {
                 SectionCaption("Ahora: ${guideItems[(guideStep - 1) * 2].first.substringAfter("·").trim()}")
             }
@@ -215,7 +215,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
             }
             SectionCaption(
                 if (predictiveMode) {
-                    "El pedido nuevo devuelve un informe JSON con zonas, vigencia y fuentes. Las señales de IA siguen siendo estimaciones sin verificación independiente."
+                    "El pedido nuevo devuelve un informe JSON con zonas, vigencia y fuentes. Lo que trae la IA sigue siendo estimado, sin verificación independiente."
                 } else {
                     "Modo clásico: compatible con el formato anterior. Podés cambiar al informe predictivo estructurado cuando quieras."
                 },
@@ -224,7 +224,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 onClick = { openGoogleSearch(googleQuery) },
                 modifier = Modifier.fillMaxWidth().height(50.dp).padding(top = 8.dp).testTag("ai_google"),
             ) { Text("Abrir Google con búsqueda lista") }
-            SectionCaption("Google abre al toque con una consulta corta. Para cargar señales al radar usá una IA que responda en el formato del pedido (o pegá un resumen estructurado).")
+            SectionCaption("Google abre al toque con una consulta corta. Para sumar eventos al mapa usá una IA que responda en el formato del pedido (o pegá un resumen estructurado).")
             TextButton(onClick = { showPrompt = !showPrompt }) { Text(if (showPrompt) "Ocultar pedido" else "Ver el pedido") }
             if (showPrompt) Text(prompt, style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.testTag("ai_prompt"))
         }
@@ -273,7 +273,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     Text(r.error!!, color = Amber, modifier = Modifier.testTag("ai_error"))
                     return@Section
                 }
-                if (r.signals.isEmpty()) Text("La respuesta no trae señales que se puedan usar.", color = Amber)
+                if (r.signals.isEmpty()) Text("La respuesta no trae eventos que se puedan usar.", color = Amber)
                 r.summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 r.signals.forEach { s ->
                     val zone = city.zone(s.zoneId)?.name ?: "Toda la ciudad"
@@ -291,7 +291,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                     enabled = r.signals.isNotEmpty(),
                     onClick = {
                         g.radar.importAi(r)
-                        message = if (r.signals.size == 1) "Listo: 1 señal cargada al Radar." else "Listo: ${r.signals.size} señales cargadas al Radar."
+                        message = if (r.signals.size == 1) "Listo: 1 evento sumado al mapa." else "Listo: ${r.signals.size} eventos sumados al mapa."
                         guideStep = 4
                         preview = null
                         answer = ""
@@ -317,11 +317,11 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 val validation = p.validation
                 if (validation == null || !validation.usable) {
                     validation?.warnings?.forEach { Text(it, color = Amber, style = MaterialTheme.typography.bodySmall) }
-                    Text("Este informe no es utilizable con la versión actual; no se cargaron señales.", color = Amber)
+                    Text("Este informe no es utilizable con la versión actual; no se sumaron eventos.", color = Amber)
                     return@Section
                 }
 
-                SectionCaption("Señales aptas para importar: ${p.signals.size} · señales leídas: ${report.signals.size}. La IA no se considera fuente verificada por sí misma.")
+                SectionCaption("Eventos aptos: ${p.signals.size} · leídos: ${report.signals.size}. La IA no se considera fuente verificada por sí misma.")
                 validation.signals.take(12).forEach { validated ->
                     val s = validated.signal
                     val zoneName = s.zoneIds.firstOrNull()?.let { city.zone(it)?.name } ?: "AMBA / ubicación general"
@@ -355,18 +355,18 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                         SectionCaption("$zoneName · $level$index · ${hm.format(Date(f.windowStart))}–${hm.format(Date(f.windowEnd))} · confianza ${confidenceLabel(forecast.confidence)}")
                     }
                 }
-                SectionCaption("El índice de la IA no son pedidos ni ingresos. El Radar seguirá calculando su propio índice con las señales importadas; las zonas sin datos no se pintan como demanda baja.")
+                SectionCaption("El índice de la IA no son pedidos ni ingresos. DriverAI sigue calculando su propio índice con estos eventos; las zonas sin datos no se pintan como demanda baja.")
                 Button(
                     enabled = p.signals.isNotEmpty(),
                     onClick = {
                         g.radar.importAiSignals(p.signals, report.summary)
-                        message = if (p.signals.size == 1) "Listo: 1 señal predictiva cargada al Radar." else "Listo: ${p.signals.size} señales predictivas cargadas al Radar."
+                        message = if (p.signals.size == 1) "Listo: 1 evento sumado al mapa." else "Listo: ${p.signals.size} eventos sumados al mapa."
                         guideStep = 4
                         predictivePreview = null
                         answer = ""
                     },
                     modifier = Modifier.fillMaxWidth().height(52.dp).testTag("ai_predictive_import"),
-                ) { Text("Cargar ${p.signals.size} señales al Radar") }
+                ) { Text("Sumar ${p.signals.size} eventos al mapa") }
             }
         }
 
@@ -377,7 +377,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
             } else {
                 val stale = System.currentTimeMillis() - at > AiReport.STALE_AFTER_MS
                 StatusPill(if (stale) "INFORME VIEJO" else "INFORME DE LAS ${hm.format(Date(at))}", if (stale) Amber else AccentMint)
-                Text("${cache.aiSignals.size} señales activas", modifier = Modifier.padding(top = 6.dp).testTag("ai_current_count"))
+                Text("${cache.aiSignals.size} eventos activos", modifier = Modifier.padding(top = 6.dp).testTag("ai_current_count"))
                 cache.aiSummary?.let { SectionCaption(it) }
                 TextButton(onClick = { g.radar.clearAi() }, modifier = Modifier.testTag("ai_clear")) { Text("Borrar informe") }
             }

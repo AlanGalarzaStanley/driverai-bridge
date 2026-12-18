@@ -94,7 +94,7 @@ fun SettingsScreen() {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag(tag))
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        ScreenTitle("TU CONFIGURACIÓN", "Ajustes", "Lo básico primero; lo demás en Avanzado")
+        ScreenTitle("", "Mis mínimos", "Con esto DriverAI decide Conviene, Revisar o No conviene")
         Text("Dejá vacío lo que no quieras usar. DriverAI no trae tarifas ni costos precargados.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Section("Tus mínimos") {
             num("Tarifa mínima (\$)", minFare, "set_minfare") { minFare = it }
@@ -109,7 +109,7 @@ fun SettingsScreen() {
         }
         Section("Objetivo del día") {
             num("Objetivo de ingresos registrados (ARS)", dailyTarget, "set_daily_target") { dailyTarget = it }
-            Text("Opcional. El progreso se compara solo con ingresos que cargues en Billetera; no es una predicción ni una medida de ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("Opcional. El progreso se compara solo con lo cobrado que anotes en Plata; no es una predicción ni una medida de ganancia neta.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         Section("Apps que DriverAI lee") {
             RidePlatform.READABLE.forEach { p ->
@@ -125,7 +125,7 @@ fun SettingsScreen() {
                     }, modifier = Modifier.testTag("platform_${p.name.lowercase()}"))
                 }
             }
-            Text("Solo lectura del texto visible. «beta» = diseño de pantalla aún sin muestras reales confirmadas; si algo no se lee bien, evaluala a mano desde Inicio.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("Solo lectura del texto visible. «beta» = diseño de pantalla aún sin muestras reales confirmadas; si algo no se lee bien, cargala a mano desde Ahora.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         Section("Avisos") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -144,7 +144,7 @@ fun SettingsScreen() {
                     Text("Usar IA en el servidor", Modifier.weight(1f))
                     Switch(saved.remoteCopilotEnabled, { v -> scope.launch { g.settingsRepo.update { it.copy(remoteCopilotEnabled = v) } } }, modifier = Modifier.testTag("set_remote_copilot"))
                 }
-                Text("Apagado: responde el copiloto local. Encendido: se envía tu pregunta y datos resumidos (zona, última oferta, ingresos anotados hoy, Radar). Nunca capturas ni datos de pasajeros. Si el servidor no responde, sigue el local.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                Text("Apagado: responde el copiloto local. Encendido: se envía tu pregunta y datos resumidos (zona, última oferta, cobrado hoy, mapa). Nunca capturas ni datos de pasajeros. Si el servidor no responde, sigue el local.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
             }
             Section("Margen") {
                 num("Margen mínimo (%)", margin, "set_margin") { margin = it }
@@ -169,7 +169,7 @@ fun SettingsScreen() {
                     UncertaintyTolerance.entries.forEach { t -> FilterChip(selected = tol == t, onClick = { tol = t }, label = { Text("${t.label} (${(t.minConfidence * 100).toInt()} %)") }) }
                 }
             }
-            Section("Radar de demanda") {
+            Section("Mapa de oportunidades") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Mostrar demanda en el destino de cada oferta", Modifier.weight(1f))
                     Switch(saved.showDestinationDemand, { v -> scope.launch { g.settingsRepo.update { it.copy(showDestinationDemand = v) } } })

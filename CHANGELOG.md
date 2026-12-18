@@ -1,5 +1,15 @@
 # Changelog
 
+## En desarrollo · Lenguaje visual y comunicacional (2026-12-17)
+
+- Un solo lenguaje en toda la app (especificación en `docs/LENGUAJE_VISUAL.md`): cada tarjeta responde qué hacer, cuánto (un número), por qué (un motivo) y qué hago (un botón).
+- Pestañas renombradas por pregunta: **Ahora**, **Mapa**, **Plata** y **Más**. El turno se inicia y termina en la barra de estado de Ahora; la bitácora y el diagnóstico pasan a Más › Avanzado.
+- Colores con un significado cada uno: verde, ámbar y rojo solo para ofertas contra tus mínimos; violeta para la oportunidad de zona (mapa y ranking); celeste para acciones. Texto mínimo de 13 sp.
+- Procedencia con cuatro palabras fijas (Observado, Programado, Histórico, Estimado) y confianza alta/media/baja, sin porcentajes en la vista principal.
+- Tarjeta flotante: veredicto en bloque, tarifa, $/h y $/km (antes "BRUTO / HORA"), un motivo y "La acepté"; mensajes en el vocabulario nuevo ("por cobrar", "Historial").
+- Mapa: escala violeta, eventos como cuadrados claros, fichas cortas con el detalle detrás de "Ver fuente", estados sin rojo.
+- Glosario aplicado: "evento" en lugar de "señal", "cobrado" en lugar de "ingreso real", "mínimos" en lugar de "umbrales", "Diagnóstico" en lugar de "Chequeo", "Historial de ofertas" en lugar de "Registro".
+
 ## En desarrollo · Dinámica, calificación y auditoría (2026-12-17)
 
 - La tarjeta lee la calificación del pasajero con el formato de Uber «4,92 (348)» (solo dentro de una solicitud) y muestra aparte el extra «+X ARS incluido» sin sumarlo a la tarifa.

@@ -22,8 +22,8 @@ enum class ShiftAction(val label: String) {
     QUEDARSE("QUEDATE"),
     MOVERSE("MOVETE"),
     PREPARARSE("PREPARATE"),
-    SIN_REFERENCIA("ELEGÍ TU ZONA"),
-    POCA_EVIDENCIA("SIN SEÑAL FUERTE"),
+    SIN_REFERENCIA("¿DÓNDE ESTÁS?"),
+    POCA_EVIDENCIA("SEGUÍ DONDE ESTÁS"),
 }
 
 /** Traslado estimado entre centros de zona. Es aproximado: no es navegación ni tránsito en vivo. */

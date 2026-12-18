@@ -363,9 +363,9 @@ object RadarTimeChoices {
 
 /** Estados explícitos del mapa. Se muestran como texto, nunca se infieren por el color. */
 object RadarMapStatus {
-    const val SIN_DATOS = "Sin datos suficientes para esta franja"
-    const val SIN_EVENTOS = "Sin eventos: los colores reflejan solo el patrón horario"
-    const val SENALES_VIEJAS = "Hay señales con más de 24 h"
+    const val SIN_DATOS = "Todavía no hay datos para esta franja"
+    const val SIN_EVENTOS = "Sin eventos en esta franja: se usa el patrón de cada hora"
+    const val SENALES_VIEJAS = "Hay eventos cargados hace más de 24 h"
     const val CONFIANZA_BAJA = "Confianza baja"
     fun sinUbicacion(n: Int) = if (n == 1) "1 evento sin ubicación" else "$n eventos sin ubicación"
 

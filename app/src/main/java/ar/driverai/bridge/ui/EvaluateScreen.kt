@@ -67,7 +67,7 @@ fun EvaluateScreen(prefill: Boolean, onPrefillConsumed: () -> Unit) {
     LaunchedEffect(prefill) { if (prefill) { last?.evaluation?.offer?.let(::load); onPrefillConsumed() } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        ScreenTitle("CENTRO DE DECISIÓN", "Evaluar oferta", "Modo manual / demo · los datos los ingresás vos")
+        ScreenTitle("", "Cargar oferta a mano", "Escribís los datos y DriverAI la compara con tus mínimos")
 
         last?.takeIf { it.source != DataSource.MANUAL }?.let { rec ->
             Section("Última lectura automática (${if (rec.source == DataSource.OCR) "OCR" else "accesibilidad"})") {

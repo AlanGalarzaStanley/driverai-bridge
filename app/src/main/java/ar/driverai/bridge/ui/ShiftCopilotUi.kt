@@ -1,11 +1,15 @@
 package ar.driverai.bridge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,58 +65,72 @@ fun rememberShiftBrief(now: Long): ShiftBrief? {
     }
 }
 
-/** Misma gramática visual que la tarjeta de oferta: verde = acción respaldada, ámbar = incierto o a preparar. */
-internal fun shiftColor(b: ShiftBrief): Color = when (b.move.action) {
-    ShiftAction.MOVERSE, ShiftAction.QUEDARSE -> if (b.move.confidence >= 0.65) Green else Amber
-    ShiftAction.PREPARARSE -> AccentMint
-    ShiftAction.SIN_REFERENCIA, ShiftAction.POCA_EVIDENCIA -> Amber
+/**
+ * Una recomendación de zona nunca usa verde ni ámbar: esos colores son del veredicto de una oferta.
+ * Confianza alta o media: acento. Baja o sin referencia: neutro.
+ */
+internal fun shiftTone(b: ShiftBrief): DecisionTone = when (b.move.action) {
+    ShiftAction.SIN_REFERENCIA, ShiftAction.POCA_EVIDENCIA -> DecisionTone.NEUTRAL
+    else -> if (b.move.confidence >= 0.45) DecisionTone.ACCENT else DecisionTone.NEUTRAL
 }
 
-private fun shiftSymbol(a: ShiftAction): String = when (a) {
-    ShiftAction.MOVERSE -> "→"
-    ShiftAction.QUEDARSE -> "●"
-    ShiftAction.PREPARARSE -> "◷"
-    ShiftAction.SIN_REFERENCIA -> "?"
-    ShiftAction.POCA_EVIDENCIA -> "~"
+internal fun shiftColor(b: ShiftBrief): Color = toneColor(shiftTone(b))
+
+/** Procedencia principal de una recomendación de zona. */
+internal fun shiftProvenance(b: ShiftBrief): Pair<Provenance, String?> {
+    val m = b.move
+    return when {
+        m.observed -> Provenance.OBSERVADO to "tus ofertas"
+        m.concrete -> Provenance.PROGRAMADO to null
+        m.personal -> Provenance.HISTORICO to "tu historial"
+        else -> Provenance.HISTORICO to null
+    }
 }
 
-/** Tarjeta principal "Ahora": una sola acción, sus motivos y la procedencia. */
+/** Tarjeta de decisión de zona: QUÉ (acción) · CUÁNTO (traslado u hora) · POR QUÉ (un motivo) · QUÉ HAGO. */
 @Composable
-fun ShiftHeroCard(brief: ShiftBrief, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val c = shiftColor(brief)
+fun ShiftHeroCard(
+    brief: ShiftBrief,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    header: (@Composable () -> Unit)? = null,
+    actions: (@Composable ColumnScope.() -> Unit)? = null,
+) {
     val m = brief.move
-    Column(
-        modifier.fillMaxWidth()
-            .background(c.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp)
-            .semantics { contentDescription = "${m.action.label}. ${m.title}" },
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(shiftSymbol(m.action), color = c, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            StatusPill(m.action.label, c, Modifier.testTag("shift_action"))
-            Box(Modifier.weight(1f))
-            Text(confidenceLabel(m.confidence), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-        }
-        Text(m.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("shift_title"))
-        val reasons = if (compact) m.reasons.take(1) else m.reasons
-        reasons.forEach { Text("· $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
-        if (!compact) {
-            m.arriveAt?.let { a ->
-                val leave = m.leaveAt
-                SectionCaption(if (leave != null) "Salida sugerida ${formatHomeTime(leave)} · llegada ~${formatHomeTime(a)}" else "Llegada estimada ~${formatHomeTime(a)}")
+    val (prov, provDetail) = shiftProvenance(brief)
+    val combinedActions: (@Composable ColumnScope.() -> Unit)? =
+        if (header == null && actions == null) null
+        else {
+            {
+                header?.invoke()
+                actions?.invoke(this)
             }
-            val basis = listOfNotNull(
-                "ofertas observadas".takeIf { m.observed },
-                "tu historial".takeIf { m.personal },
-                "hecho con fuente".takeIf { m.concrete },
-            ).ifEmpty { listOf("patrón horario") }
-            SectionCaption(
-                "Basado en: " + basis.joinToString(", ") +
-                    " · índice relativo, no es cantidad de viajes ni ganancia asegurada. Vos decidís.",
-                Modifier.testTag("shift_basis"),
-            )
         }
+    val leave = m.leaveAt
+    val number: String?
+    val side: String?
+    when {
+        leave != null && m.action == ShiftAction.PREPARARSE -> { number = formatHomeTime(leave); side = "salida" }
+        m.travel != null && m.action == ShiftAction.MOVERSE -> { number = "≈${m.travel.minutes} min"; side = "de traslado" }
+        else -> { number = null; side = null }
+    }
+    Column(modifier.fillMaxWidth().semantics { contentDescription = "${m.action.label}. ${m.title}" }) {
+        DecisionCard(
+            verdict = m.action.label,
+            tone = shiftTone(brief),
+            verdictModifier = Modifier.testTag("shift_action"),
+            trailing = { ConfidenceChip(m.confidence) },
+            number = number,
+            numberSide = side,
+            title = m.title,
+            titleModifier = Modifier.testTag("shift_title"),
+            reason = m.reasons.firstOrNull(),
+            chips = {
+                ProvenanceChip(prov, provDetail, Modifier.testTag("shift_basis"))
+                if (!compact && m.arriveAt != null) Text("llegás ≈${formatHomeTime(m.arriveAt)}", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2)
+            },
+            actions = combinedActions,
+        )
     }
 }
 
@@ -123,11 +141,16 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("Estoy en", style = MaterialTheme.typography.bodyMedium, color = TextMuted)
         Box {
-            TextButton(onClick = { open = true }, modifier = Modifier.testTag("shift_zone")) {
-                Text(currentName ?: "Elegir zona", fontWeight = FontWeight.SemiBold)
-                Text(" ▾", color = TextMuted)
+            OutlinedButton(
+                onClick = { open = true },
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.outline),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("shift_zone"),
+            ) {
+                Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2)
+                Text(currentName ?: "elegir zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.SemiBold)
+                Text(" ▾", color = DriverPalette.text2)
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 city.zones.sortedBy { it.name }.forEach { z ->
@@ -139,48 +162,57 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
             }
         }
         Box(Modifier.weight(1f))
-        SectionCaption("sin GPS")
+        Text("sin GPS", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3)
     }
 }
 
-/** Franja de rendimiento del turno contra la referencia del conductor. */
+/** Fila de métricas del turno: En turno · $/h ≈ · Cobrado hoy. */
 @Composable
-fun ShiftPerformanceStrip(shiftStart: Long?, stats: ShiftStats, confirmedTodayArs: Double, minGrossPerHour: Double?, dailyTargetArs: Double?) {
-    Row(Modifier.fillMaxWidth().testTag("shift_strip"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun ShiftPerformanceStrip(
+    shiftStart: Long?,
+    stats: ShiftStats,
+    confirmedTodayArs: Double,
+    minGrossPerHour: Double?,
+    dailyTargetArs: Double?,
+    onIncome: (() -> Unit)? = null,
+    incomeModifier: Modifier = Modifier,
+    incomeValueModifier: Modifier = Modifier,
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("shift_strip"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         StripCell(
-            "EN TURNO",
+            "En turno",
             shiftStart?.let { stats.hours?.let { h -> "%d h %02d".format(h.toInt(), ((h - h.toInt()) * 60).toInt()) } ?: "0 h 00" } ?: "—",
             if (shiftStart == null) "sin iniciar" else "${stats.trips} aceptados",
             Modifier.weight(1f),
         )
         val gph = stats.grossPerHour
         StripCell(
-            "\$/H ACEPT.",
+            "\$/h ≈",
             gph?.let(Fmt::ars) ?: "—",
-            minGrossPerHour?.let { "estim. · ref. ${Fmt.ars(it)}" } ?: "estimado",
+            minGrossPerHour?.let { "mín. ${Fmt.ars(it)}" } ?: "estimado",
             Modifier.weight(1f),
             color = when {
-                gph == null || minGrossPerHour == null -> MaterialTheme.colorScheme.onSurface
-                gph >= minGrossPerHour -> Green
-                else -> Amber
+                gph == null || minGrossPerHour == null -> DriverPalette.text
+                gph >= minGrossPerHour -> DriverPalette.decConviene
+                else -> DriverPalette.decRevisar
             },
         )
         StripCell(
-            "ANOTADO HOY",
+            "Cobrado hoy",
             Fmt.ars(confirmedTodayArs),
-            dailyTargetArs?.takeIf { it > 0.0 }?.let { "meta ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "hoy",
-            Modifier.weight(1f),
-            color = Green,
+            dailyTargetArs?.takeIf { it > 0.0 }?.let { "Meta ${Fmt.ars(it)} · ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "sin meta",
+            Modifier.weight(1f).then(incomeModifier).then(if (onIncome != null) Modifier.clickable(onClick = onIncome) else Modifier),
+            valueModifier = incomeValueModifier,
         )
     }
 }
 
 @Composable
-private fun StripCell(label: String, value: String, caption: String, modifier: Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Column(modifier.background(DriverPalette.surfaceRaised, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(caption, style = MaterialTheme.typography.labelSmall, color = TextMuted, maxLines = 1)
+private fun StripCell(label: String, value: String, caption: String, modifier: Modifier, color: Color = DriverPalette.text, valueModifier: Modifier = Modifier) {
+    Column(modifier.clip(RoundedCornerShape(DriverRadius.control)).background(DriverPalette.surfaceRaised).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleMedium, color = color, fontWeight = FontWeight.Bold, maxLines = 1, modifier = valueModifier)
+        Text(caption, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 2)
     }
 }
 
@@ -189,25 +221,23 @@ private fun StripCell(label: String, value: String, caption: String, modifier: M
 fun ShiftTimeline(moments: List<ShiftMoment>, onOpenAi: () -> Unit, aiFresh: Boolean) {
     Section("Lo que viene", Modifier.fillMaxWidth().testTag("radar_day_plan")) {
         if (moments.isEmpty()) {
-            SectionCaption("No hay eventos con fuente para las próximas horas. El copiloto se guía por patrón e historial.")
+            EmptyState("Sin eventos programados", "Por ahora DriverAI se guía por el patrón de cada hora y tu historial.")
         }
         moments.forEach { mo ->
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.width(52.dp)) {
-                    Text(formatHomeTime(mo.at), style = MaterialTheme.typography.titleSmall, color = if (mo.concrete) AccentMint else TextMuted, fontWeight = FontWeight.Bold)
-                    mo.until?.let { Text(formatHomeTime(it), style = MaterialTheme.typography.labelSmall, color = TextMuted) }
+                    Text(formatHomeTime(mo.at), style = MaterialTheme.typography.titleSmall, color = DriverPalette.text, fontWeight = FontWeight.Bold)
+                    mo.until?.let { Text(formatHomeTime(it), style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3) }
                 }
                 Column(Modifier.weight(1f)) {
                     Text(mo.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
-                    Text(mo.zoneName, style = MaterialTheme.typography.bodySmall, color = AccentMint)
-                    SectionCaption(mo.detail + " · " + confidenceLabel(mo.confidence))
+                    Text(mo.zoneName, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2)
+                    ProvenanceChip(if (mo.concrete) Provenance.PROGRAMADO else Provenance.HISTORICO, confidenceLabel(mo.confidence), Modifier.padding(top = 4.dp))
                 }
             }
         }
         if (!aiFresh) {
-            OutlinedButton(onClick = onOpenAi, modifier = Modifier.fillMaxWidth().padding(top = 4.dp).testTag("plan_ask_ai")) {
-                Text("Sumar eventos de hoy con IA")
-            }
+            SecondaryButton("Sumar eventos con IA", onOpenAi, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("plan_ask_ai"))
         }
     }
 }
@@ -226,7 +256,7 @@ fun ShiftFeedbackRow(brief: ShiftBrief, shiftStart: Long?) {
     // Solo la entrada vigente de este turno: nunca una respuesta de otro día con la misma clave.
     val current = log.firstOrNull()?.takeIf { it.key == m.key && it.at >= shiftStart } ?: return
     if (current.feedback != null) {
-        SectionCaption("Anotado: ${(CopilotFeedback.entries.firstOrNull { it.name == current.feedback }?.label ?: current.feedback)}. Te sigo avisando si cambia.", Modifier.testTag("shift_feedback_done"))
+        SectionCaption("Anotado: ${(CopilotFeedback.entries.firstOrNull { it.name == current.feedback }?.label ?: current.feedback)}. Si cambia, te aviso.", Modifier.testTag("shift_feedback_done"))
         return
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -257,7 +287,7 @@ fun CopilotLogSection(tz: java.time.ZoneId, driverAlias: String?) {
             SectionCaption("Se llena sola durante el turno: cada recomendación, tu respuesta y las ofertas que llegaron en los 30 min siguientes.")
             return@Section
         }
-        Text("${st.recommendations} ${if (st.recommendations == 1) "recomendación" else "recomendaciones"} · ${st.withFeedback} con respuesta", style = MaterialTheme.typography.bodyMedium)
+        Text("${st.recommendations} ${if (st.recommendations == 1) "recomendación" else "recomendaciones"} · respondiste ${st.withFeedback}", style = MaterialTheme.typography.bodyMedium)
         Text("Movimientos: ${st.followedMoves} seguidos · ${st.declinedMoves} no", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         if (st.convienenAfterFollowedMove != null || st.convienenAfterStay != null) {
             SectionCaption(
