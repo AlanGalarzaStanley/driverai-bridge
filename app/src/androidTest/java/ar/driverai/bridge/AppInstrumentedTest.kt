@@ -68,7 +68,7 @@ class AppInstrumentedTest {
     }
 
     @Test fun inicioAbre_simpleYEnfocado() {
-        compose.onNodeWithTag("status").assertExists()
+        compose.onNodeWithTag("status", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("tab_billetera").assertExists()
         compose.onNodeWithTag("tab_radar").assertExists()
         assertTrue("4 pestañas, sin Oferta", compose.onAllNodesWithTag("tab_evaluar").fetchSemanticsNodes().isEmpty())
@@ -132,7 +132,7 @@ class AppInstrumentedTest {
         assertEquals(15000.0, DriverAiApp.graph.settings.value.dailyTargetArs!!, 0.0)
 
         compose.onNodeWithTag("tab_inicio").performClick()
-        compose.onNodeWithTag("home_daily_income").assertExists()
+        compose.onNodeWithTag("home_daily_income", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Meta \$15.000 · 0 %").performScrollTo().assertExists()
         compose.onNodeWithTag("home_open_copilot").performScrollTo().performClick()
         compose.onNodeWithText("Respuestas locales por reglas").assertExists()
@@ -148,7 +148,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("external_report").performClick()
         compose.onNodeWithTag("ai_copy").assertExists()
         compose.onNodeWithTag("ai_back").performClick()
-        compose.onNodeWithTag("status").assertExists()
+        compose.onNodeWithTag("status", useUnmergedTree = true).assertExists()
     }
 
     @Test fun ajustes_rechazanUmbralRatingNoFinito() {
@@ -188,7 +188,7 @@ class AppInstrumentedTest {
         assertTrue("tarjeta compacta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
 
         val accept = device.wait(
-            Until.findObject(By.desc("Confirmar que acepté este viaje. Se agregará como estimación pendiente en Billetera, no como ingreso real.")),
+            Until.findObject(By.desc("Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado.")),
             5000,
         )
         assertNotNull("CTA de aceptación accesible en modo compacto", accept)
@@ -210,7 +210,7 @@ class AppInstrumentedTest {
         assertEquals(1, pending.tripCount)
         assertEquals(8000.0, pending.offeredFareArs, 0.0)
         assertTrue("aceptar no crea movimiento de ingreso", DriverAiApp.graph.walletRepo.entries.first().isEmpty())
-        assertNotNull("la tarjeta confirma el resultado guardado", device.wait(Until.findObject(By.textContains("Aceptación guardada.")), 3000))
+        assertNotNull("la tarjeta confirma el resultado guardado", device.wait(Until.findObject(By.textContains("Anotado como por cobrar.")), 3000))
 
         compose.onNodeWithTag("tab_billetera").performClick()
         compose.onNodeWithTag("wallet_pending_trip_estimate").assertExists()
