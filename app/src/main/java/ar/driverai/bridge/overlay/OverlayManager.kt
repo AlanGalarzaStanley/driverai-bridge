@@ -218,11 +218,11 @@ class OverlayManager(private val app: Context) {
             val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = title }
             titleRow.addView(TextView(ctx).apply {
                 text = verdictWord; setTextColor(0xFF06131F.toInt()); textSize = if (compact) 14f else 15f; typeface = font(R.font.manrope_extrabold); maxLines = 1
-                setPadding(dp(12), dp(5), dp(12), dp(5)); letterSpacing = 0.08f
+                setPadding(dp(10), dp(4), dp(10), dp(4)); letterSpacing = 0.06f
                 background = GradientDrawable().apply { setColor(color); cornerRadius = dp(50).toFloat() }
             })
             titleRow.addView(TextView(ctx).apply {
-                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 20f else 23f; typeface = font(R.font.manrope_extrabold); maxLines = 1
+                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 19f else 21f; typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(10), 0, 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             header.addView(titleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -290,7 +290,7 @@ class OverlayManager(private val app: Context) {
                 text = if (compact) "La acepté" else "Confirmar que la acepté"
                 isAllCaps = false
                 contentDescription = "Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado."
-                textSize = 15f
+                textSize = 14f
                 minHeight = dp(50); minimumHeight = dp(50)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
                 setTextColor(0xFF06131F.toInt()); typeface = font(R.font.manrope_extrabold)

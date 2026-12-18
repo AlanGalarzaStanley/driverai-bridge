@@ -356,7 +356,7 @@ private fun StatusBar(
                 .background(DriverPalette.surfaceRaised)
                 .border(1.dp, DriverPalette.hairline, RoundedCornerShape(50))
                 .clickable(onClick = onReader)
-                .padding(horizontal = 14.dp)
+                .padding(horizontal = 12.dp)
                 .testTag("home_reading_options"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -368,12 +368,11 @@ private fun StatusBar(
             Button(
                 onClick = onStart, shape = RoundedCornerShape(50),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = DriverPalette.onAccent),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
                 modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DriverPalette.accentHi, DriverPalette.accent)))
                     .testTag("shift_start"),
             ) {
-                androidx.compose.material3.Icon(DriverIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp))
-                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
                 Text("Iniciar turno", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
             }
         } else {

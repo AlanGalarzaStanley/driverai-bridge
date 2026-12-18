@@ -193,7 +193,7 @@ fun verdictColor(v: Verdict) = when (v) {
 }
 
 /** Estilo del número héroe de una tarjeta de decisión. */
-val HeroNumber = TextStyle(fontFamily = Manrope, fontSize = 46.sp, lineHeight = 50.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp, fontFeatureSettings = "tnum")
+val HeroNumber = TextStyle(fontFamily = Manrope, fontSize = 42.sp, lineHeight = 46.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.4).sp, fontFeatureSettings = "tnum")
 /** Veredicto o acción en mayúsculas. */
 val VerdictStyle = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
 
@@ -449,9 +449,11 @@ fun DecisionCard(
             trailing?.let { Box(Modifier.align(Alignment.CenterVertically)) { it() } }
         }
         if (number != null) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(number, style = HeroNumber, color = numberColor, maxLines = 1)
-                numberSide?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = DriverPalette.text2, maxLines = 1, modifier = Modifier.padding(bottom = 8.dp)) }
+            // FlowRow: si el número es largo, el dato de al lado baja en vez de cortarse.
+            @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.Bottom) {
+                Text(number, style = HeroNumber, color = numberColor, maxLines = 1, modifier = Modifier.alignByBaseline())
+                numberSide?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = DriverPalette.text2, maxLines = 1, modifier = Modifier.alignByBaseline()) }
             }
         }
         title?.let { Text(it, style = MaterialTheme.typography.titleLarge, color = DriverPalette.text, maxLines = 3, modifier = titleModifier) }
@@ -502,10 +504,16 @@ fun Notice(text: String, modifier: Modifier = Modifier, action: String? = null, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        androidx.compose.material3.Icon(DriverIcons.Info, contentDescription = null, tint = DriverPalette.text2, modifier = Modifier.size(20.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text, modifier = Modifier.weight(1f))
-        if (action != null && onAction != null) {
-            androidx.compose.material3.TextButton(onClick = onAction, modifier = actionModifier) { Text(action, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        androidx.compose.material3.Icon(DriverIcons.Info, contentDescription = null, tint = DriverPalette.text2, modifier = Modifier.size(20.dp).align(Alignment.Top).padding(top = 1.dp))
+        // Texto arriba y acción abajo a la derecha: el aviso nunca queda apretado en una columna angosta.
+        Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text)
+            if (action != null && onAction != null) {
+                androidx.compose.material3.TextButton(
+                    onClick = onAction, modifier = actionModifier.align(Alignment.End),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                ) { Text(action, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+            }
         }
     }
 }
@@ -553,7 +561,7 @@ fun NavRow(
         }
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = DriverPalette.text)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2, maxLines = 1) }
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2, maxLines = 2) }
         }
         androidx.compose.material3.Icon(DriverIcons.ChevronRight, contentDescription = null, tint = DriverPalette.text3, modifier = Modifier.size(18.dp))
     }

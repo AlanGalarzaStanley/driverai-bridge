@@ -148,14 +148,13 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
 
     run {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("Ahora") }
-                Column(Modifier.weight(1f)) {
-                    Text("Copiloto", style = MaterialTheme.typography.titleLarge, color = AccentMint)
-                    Text("Contexto de tu jornada", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("‹ Ahora") }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 TextButton(onClick = onOpenAi, modifier = Modifier.testTag("external_report")) { Text("Sumar eventos") }
             }
+            Text("Preguntar", style = MaterialTheme.typography.headlineSmall, color = DriverPalette.text, modifier = Modifier.padding(start = 4.dp))
+            Text("Con los datos de tu turno", style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(14.dp),
