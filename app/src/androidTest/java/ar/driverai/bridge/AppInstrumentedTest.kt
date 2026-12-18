@@ -68,7 +68,7 @@ class AppInstrumentedTest {
     }
 
     @Test fun inicioAbre_simpleYEnfocado() {
-        compose.onNodeWithTag("status").assertExists()
+        compose.onNodeWithTag("status", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("tab_billetera").assertExists()
         compose.onNodeWithTag("tab_radar").assertExists()
         assertTrue("4 pestañas, sin Oferta", compose.onAllNodesWithTag("tab_evaluar").fetchSemanticsNodes().isEmpty())
@@ -132,7 +132,7 @@ class AppInstrumentedTest {
         assertEquals(15000.0, DriverAiApp.graph.settings.value.dailyTargetArs!!, 0.0)
 
         compose.onNodeWithTag("tab_inicio").performClick()
-        compose.onNodeWithTag("home_daily_income").assertExists()
+        compose.onNodeWithTag("home_daily_income", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Meta \$15.000 · 0 %").performScrollTo().assertExists()
         compose.onNodeWithTag("home_open_copilot").performScrollTo().performClick()
         compose.onNodeWithText("Respuestas locales por reglas").assertExists()
@@ -148,7 +148,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("external_report").performClick()
         compose.onNodeWithTag("ai_copy").assertExists()
         compose.onNodeWithTag("ai_back").performClick()
-        compose.onNodeWithTag("status").assertExists()
+        compose.onNodeWithTag("status", useUnmergedTree = true).assertExists()
     }
 
     @Test fun ajustes_rechazanUmbralRatingNoFinito() {
@@ -164,7 +164,8 @@ class AppInstrumentedTest {
 
     @Test fun tarjetaFlotante_apareceYSeCierra() {
         compose.onNodeWithTag("tab_mas").performClick()
-        compose.onNodeWithTag("tab_diag").performClick()
+        compose.onNodeWithTag("tools_advanced").performScrollTo().performClick()
+        compose.onNodeWithTag("tab_diag").performScrollTo().performClick()
         compose.onNodeWithTag("btn_overlay_demo").performScrollTo().performClick()
         assertTrue("tarjeta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
         val close = device.wait(Until.findObject(By.desc("Cerrar tarjeta")), 3000)
@@ -187,7 +188,7 @@ class AppInstrumentedTest {
         assertTrue("tarjeta compacta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
 
         val accept = device.wait(
-            Until.findObject(By.desc("Confirmar que acepté este viaje. Se agregará como estimación pendiente en Billetera, no como ingreso real.")),
+            Until.findObject(By.desc("Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado.")),
             5000,
         )
         assertNotNull("CTA de aceptación accesible en modo compacto", accept)
@@ -209,7 +210,7 @@ class AppInstrumentedTest {
         assertEquals(1, pending.tripCount)
         assertEquals(8000.0, pending.offeredFareArs, 0.0)
         assertTrue("aceptar no crea movimiento de ingreso", DriverAiApp.graph.walletRepo.entries.first().isEmpty())
-        assertNotNull("la tarjeta confirma el resultado guardado", device.wait(Until.findObject(By.textContains("Aceptación guardada.")), 3000))
+        assertNotNull("la tarjeta confirma el resultado guardado", device.wait(Until.findObject(By.textContains("Anotado como por cobrar.")), 3000))
 
         compose.onNodeWithTag("tab_billetera").performClick()
         compose.onNodeWithTag("wallet_pending_trip_estimate").assertExists()
@@ -238,10 +239,10 @@ class AppInstrumentedTest {
         assertEquals(1.2, rec.evaluation.metrics.pickupKm!!, 1e-9)
         assertEquals(Verdict.CONVIENE, rec.evaluation.verdict) // 8540 / 10,5 km = 813/km ≥ 500
         assertTrue("tarjeta visible sobre la app", waitFor(5000) { DriverAiApp.graph.overlay.isCardVisible })
-        assertNotNull(device.wait(Until.findObject(By.desc("Tarjeta DriverAI")), 3000))
+        assertNotNull(device.wait(Until.findObject(By.desc("Tarjeta de oferta")), 3000))
         val cardSummary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
         assertTrue("veredicto destacado en resumen", cardSummary.contains("CONVIENE"))
-        assertTrue("métrica económica visible", cardSummary.contains("BRUTO / KM"))
+        assertTrue("métrica económica visible", cardSummary.contains("$/km"))
         assertFalse("la tarjeta compacta oculta métricas secundarias", cardSummary.contains("HASTA PASAJERO"))
         val expand = device.wait(Until.findObject(By.desc("Cambiar modo compacto")), 3000)
         assertNotNull("botón para ampliar detalles", expand)
@@ -359,24 +360,27 @@ class AppInstrumentedTest {
     }
 
     @Test fun radar_muestraPronosticoYFuentes() {
-        compose.onNodeWithTag("tab_radar").performClick()
-        assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_now").fetchSemanticsNodes().isNotEmpty() })
-        // Copiloto de turno: una acción principal, selector de zona sin GPS y línea "Lo que viene".
+        // Ahora: recomendación de zona con selector "Estoy en", turno en la barra de estado.
+        compose.onNodeWithTag("tab_inicio").performClick()
         assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("shift_action").fetchSemanticsNodes().isNotEmpty() })
+        compose.onNodeWithTag("radar_now").performScrollTo().assertExists()
         compose.onNodeWithTag("shift_title").assertExists()
-        compose.onNodeWithTag("shift_zone").performClick()
+        compose.onNodeWithTag("shift_zone").performScrollTo().performClick()
         compose.onNodeWithTag("shift_zone_palermo").performScrollTo().performClick()
         assertTrue(waitFor(3_000) { DriverAiApp.graph.settings.value.currentZone == "Palermo" })
         compose.onNodeWithTag("shift_title").performScrollTo()
         shot("turno-ahora")
-        // Iniciar turno desde el copiloto activa pulso, avisos y bitácora.
+        // Iniciar turno desde la barra de estado activa pulso, avisos y bitácora.
         compose.onNodeWithTag("shift_start").performScrollTo().performClick()
         assertTrue(waitFor(3_000) { runBlocking { DriverAiApp.graph.historyRepo.shiftStart.first() } != null })
         assertTrue(waitFor(5_000) { runBlocking { DriverAiApp.graph.copilotLog.entries.first() }.isNotEmpty() })
         compose.onNodeWithTag("shift_basis").performScrollTo().assertExists()
         compose.onNodeWithTag("shift_strip").performScrollTo().assertExists()
-        compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
         shot("turno-copiloto")
+
+        // Mapa: franja, lienzo, leyenda, mejores zonas, lo que viene y fuentes plegadas.
+        compose.onNodeWithTag("tab_radar").performClick()
+        assertTrue(waitFor(5_000) { compose.onAllNodesWithTag("radar_map_canvas").fetchSemanticsNodes().isNotEmpty() })
         compose.onNodeWithText("Mapa de oportunidades").assertExists()
         compose.onNodeWithTag("radar_map_canvas").performScrollTo().assertExists()
         // El contenido del mapa (colores, agua, toques, fichas) se verifica con datos fijos en
@@ -384,11 +388,18 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("radar_map_legend").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_time_proxima").performScrollTo().assertExists()
         shot("radar-pantalla")
+        compose.onNodeWithTag("radar_day_plan").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_add_signal").performScrollTo().assertExists()
+        compose.onNodeWithTag("radar_ai").performScrollTo().assertExists()
         compose.onNodeWithTag("radar_details").performScrollTo().performClick()
         compose.onNodeWithTag("radar_refresh").performScrollTo().assertExists()
-        compose.onNodeWithText("Briefing del turno").performScrollTo().assertExists()
+        shot("radar-fuentes")
+
+        // Más › Avanzado: bitácora del piloto y contexto del servidor.
+        compose.onNodeWithTag("tab_mas").performClick()
+        compose.onNodeWithTag("tools_advanced").performScrollTo().performClick()
         compose.onNodeWithTag("copilot_log").performScrollTo().assertExists()
+        compose.onNodeWithText("Contexto del servidor").performScrollTo().assertExists()
         shot("turno-bitacora")
         runBlocking { DriverAiApp.graph.historyRepo.endShift(); DriverAiApp.graph.copilotLog.clear() }
     }
@@ -404,7 +415,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("ai_answer").performScrollTo().performTextInput(answer)
         compose.onNodeWithTag("ai_check").performScrollTo().performClick()
         compose.onNodeWithTag("ai_import").performScrollTo().performClick()
-        compose.onNodeWithText("INFORME CARGADO").assertExists()
+        compose.onNodeWithText("EVENTOS SUMADOS").assertExists()
         assertTrue(waitFor(3000) { DriverAiApp.graph.radar.cache.value.aiSignals.size == 1 })
         assertEquals(ar.driverai.bridge.intel.SignalOrigin.IA_EXTERNA, DriverAiApp.graph.radar.cache.value.aiSignals.single().origin)
         shot("informe-ia")

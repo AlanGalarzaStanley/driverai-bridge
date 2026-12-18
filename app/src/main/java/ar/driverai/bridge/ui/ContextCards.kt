@@ -102,13 +102,13 @@ internal fun WeatherCard(
     onOpenSource: () -> Unit,
     onOpenLicense: () -> Unit,
 ) {
-    Section("Modelo meteorológico · CABA Centro (punto fijo)") {
+    Section("Clima · CABA centro") {
         val weather = state.weather
         if (weather != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("TEMPERATURA", style = MaterialTheme.typography.labelSmall, color = AccentMint)
-                    Text(weather.temperatureC?.let { "${Fmt.num(it)} °C" } ?: "— °C", style = MaterialTheme.typography.headlineMedium, color = AccentMint)
+                    Text("Temperatura", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2)
+                    Text(weather.temperatureC?.let { "${Fmt.num(it)} °C" } ?: "— °C", style = MaterialTheme.typography.headlineMedium, color = DriverPalette.text)
                     Text("Viento ${weather.windKmh?.let { "${Fmt.num(it)} km/h" } ?: "sin dato"}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
                 Column(Modifier.weight(1f)) {
@@ -122,7 +122,7 @@ internal fun WeatherCard(
                 }
             }
         Text("Estimación modelada por Open-Meteo · última consulta ${formatHomeTime(weather.fetchedAtMs)} · sin GPS · no representa necesariamente tu zona de trabajo", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))
-            if (state.error != null) Text("Actualización fallida; se conserva el dato anterior. ${state.error}", style = MaterialTheme.typography.bodySmall, color = Amber)
+            if (state.error != null) Text("Actualización fallida; se conserva el dato anterior. ${state.error}", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text)
         } else {
             Text(
                 when {
@@ -131,7 +131,7 @@ internal fun WeatherCard(
                     else -> state.error ?: "Todavía no hay una lectura meteorológica disponible."
                 },
                 style = MaterialTheme.typography.bodySmall,
-                color = if (state.enabled) TextMuted else Amber,
+                color = DriverPalette.text2,
             )
         }
         Text("Weather data by Open-Meteo.com · CC BY 4.0. La probabilidad muestra el máximo de hasta 3 datos horarios. Es referencia modelada, no observación de estación, demanda ni alerta oficial del SMN.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 8.dp))

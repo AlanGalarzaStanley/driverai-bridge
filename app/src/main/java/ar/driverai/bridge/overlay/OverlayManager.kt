@@ -87,7 +87,7 @@ class OverlayManager(private val app: Context) {
         val e = rec.evaluation
         val m = e.metrics
         val settings = DriverAiApp.graph.settings.value
-        val amber = 0xFFFFC66D.toInt()
+        val amber = OverlayMetricColor.AMBER
         val color = when (e.verdict) {
             Verdict.CONVIENE -> OverlayMetricColor.GREEN
             Verdict.NO_CONVIENE -> OverlayMetricColor.RED
@@ -100,8 +100,8 @@ class OverlayManager(private val app: Context) {
         // Decisión de lectura rápida: solo los dos indicadores principales quedan visibles.
         // Distancias, recogida, confianza y supuestos permanecen detrás del modo ampliado.
         val metricTiles = listOf(
-            MetricTile("BRUTO / HORA", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
-            MetricTile("BRUTO / KM", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
+            MetricTile("$/h", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
+            MetricTile("$/km", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
         ) + listOfNotNull(
             // La recogida es decisiva solo si el conductor fijó un límite: entonces participa del veredicto
             // y debe verse sin ampliar. Sin límite queda en el detalle.
@@ -117,7 +117,7 @@ class OverlayManager(private val app: Context) {
                     rawPickupKm == null && rawPickupMin == null -> amber
                     else -> if (settings.maxPickupKm != null) kmColor else minColor
                 }
-                MetricTile("RECOGIDA", value, tileColor)
+                MetricTile("Recogida", value, tileColor)
             } else null,
         )
         val rating = e.offer.passengerRating
@@ -159,17 +159,21 @@ class OverlayManager(private val app: Context) {
         ).joinToString(" · ").takeIf { it.isNotBlank() }
         val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
-        val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para registrar la aceptación y verla en Billetera."
-        val body = listOfNotNull(primaryReason, destinationLine, historyDisabledNote)
-        val title = "${Symbols.verdictText(e.verdict.name, e.verdict.label)} · ${m.fare?.let { Fmt.ars(it) } ?: "tarifa —"}"
-        render(title, color, body, actionHistoryId, compact, metricTiles, details, primaryReason)
+        val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para anotar la oferta y verla en Plata."
+        // Misma gramática que en Ahora: veredicto, número, un motivo, una acción.
+        val decisive = ar.driverai.bridge.ui.OfferCopy.decisiveLine(e, settings)
+        val body = listOfNotNull(decisive, destinationLine, historyDisabledNote)
+        val fareText = m.fare?.let { Fmt.ars(it) } ?: "sin tarifa"
+        val title = "${e.verdict.label} · $fareText"
+        render(title, color, body, actionHistoryId, compact, metricTiles, details, decisive,
+            verdictWord = e.verdict.label, fareText = fareText, appChip = rec.platform?.label)
     }
 
-    fun showMessage(text: String) = main.post { render("DriverAI", 0xFF62E6A4.toInt(), listOf(text), null, false) }
+    fun showMessage(text: String) = main.post { render("DriverAI", ACCENT, listOf(text), null, false) }
 
     /** Confirmación de aceptación con un único toque para deshacerla (vuelve a «observada», sin tocar cobros). */
     fun showAcceptedWithUndo(historyId: String, text: String) = main.post {
-        render("Aceptada · estimación", 0xFF62E6A4.toInt(), listOf(text), null, false, undoHistoryId = historyId)
+        render("Anotada · por cobrar", ACCENT, listOf(text), null, false, undoHistoryId = historyId)
     }
 
     @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
@@ -183,6 +187,9 @@ class OverlayManager(private val app: Context) {
         details: List<String> = emptyList(),
         emphasizedBody: String? = null,
         undoHistoryId: String? = null,
+        verdictWord: String? = null,
+        fareText: String? = null,
+        appChip: String? = null,
     ) {
         main.removeCallbacks(hideRunnable)
         hideCard()
@@ -197,17 +204,32 @@ class OverlayManager(private val app: Context) {
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(10), dp(14), dp(12))
-            background = GradientDrawable().apply { setColor(0xF20D1410.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(2), color) }
+            background = GradientDrawable().apply { setColor(0xF20A0F0D.toInt()); cornerRadius = dp(20).toFloat(); setStroke(dp(2), color) }
             minimumWidth = dp(280)
-            contentDescription = "Tarjeta DriverAI"
+            contentDescription = "Tarjeta de oferta"
         }
         val header = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        header.addView(TextView(ctx).apply {
-            text = title; setTextColor(color); textSize = if (compact) 17f else 19f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (verdictWord != null) {
+            // Veredicto como bloque de color con texto oscuro: se lee por forma y palabra, no solo por color.
+            val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = title }
+            titleRow.addView(TextView(ctx).apply {
+                text = verdictWord; setTextColor(0xFF06131F.toInt()); textSize = if (compact) 15f else 16f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1
+                setPadding(dp(10), dp(4), dp(10), dp(4)); letterSpacing = 0.03f
+                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(8).toFloat() }
+            })
+            titleRow.addView(TextView(ctx).apply {
+                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 18f else 20f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1
+                setPadding(dp(10), 0, 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            header.addView(titleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        } else {
+            header.addView(TextView(ctx).apply {
+                text = title; setTextColor(color); textSize = if (compact) 17f else 19f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
         fun smallBtn(label: String, desc: String, onClick: () -> Unit) = Button(ctx).apply {
             text = label; contentDescription = desc; textSize = 16f; minWidth = dp(44); minimumWidth = dp(44); minHeight = dp(40); minimumHeight = dp(40)
-            setPadding(dp(4), 0, dp(4), 0); setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
+            setPadding(dp(4), 0, dp(4), 0); isAllCaps = false; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
         }
         header.addView(smallBtn(if (compact) "+" else "–", "Cambiar modo compacto") {
             DriverAiApp.graph.scope.launch { DriverAiApp.graph.settingsRepo.update { it.copy(overlayCompact = !compact) } }
@@ -219,24 +241,22 @@ class OverlayManager(private val app: Context) {
         visibleMetrics.chunked(2).forEach { rowMetrics ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, 0) }
             rowMetrics.forEachIndexed { index, metric ->
-                val tileColor = when (metric.color) {
-                    OverlayMetricColor.GREEN -> 0xFF14291F.toInt()
-                    OverlayMetricColor.RED -> 0xFF301A1C.toInt()
-                    0xFFFFC66D.toInt() -> 0xFF2C2517.toInt()
-                    else -> 0xFF19221D.toInt()
-                }
+                val tileColor = 0xFF1A241F.toInt()
                 val tile = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(9), dp(7), dp(9), dp(7))
-                    background = GradientDrawable().apply { setColor(tileColor); cornerRadius = dp(12).toFloat() }
+                    background = GradientDrawable().apply {
+                        setColor(tileColor); cornerRadius = dp(12).toFloat()
+                        if (metric.color != OverlayMetricColor.NEUTRAL) setStroke(dp(1), metric.color)
+                    }
                     contentDescription = "${metric.label}: ${metric.value}"
                 }
                 tile.addView(TextView(ctx).apply {
-                    text = metric.label; setTextColor(0xFFB6C2BB.toInt()); textSize = 9f; maxLines = 1; letterSpacing = 0.04f
+                    text = metric.label; setTextColor(0xFFB4C0BA.toInt()); textSize = 12f; maxLines = 1
                 })
                 tile.addView(TextView(ctx).apply {
-                    text = metric.value; setTextColor(metric.color); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    text = metric.value; setTextColor(metric.color); textSize = 17f; typeface = Typeface.DEFAULT_BOLD; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 })
                 row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (index == 0 && rowMetrics.size > 1) marginEnd = dp(6)
@@ -246,14 +266,14 @@ class OverlayManager(private val app: Context) {
         }
         body.forEach { line ->
             root.addView(TextView(ctx).apply {
-                text = line; setTextColor(if (line == emphasizedBody) color else 0xFFECEFF1.toInt())
-                textSize = 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                text = line; setTextColor(0xFFF2F5F3.toInt()); if (line == emphasizedBody) typeface = Typeface.DEFAULT_BOLD
+                textSize = if (line == emphasizedBody) 15f else 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(5), 0, 0)
             })
         }
         if (!compact) details.forEach { line ->
             root.addView(TextView(ctx).apply {
-                text = line; setTextColor(0xFFB6C2BB.toInt()); textSize = 12f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+                text = line; setTextColor(0xFFB4C0BA.toInt()); textSize = 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(3), 0, 0)
             })
         }
@@ -265,12 +285,12 @@ class OverlayManager(private val app: Context) {
             val acceptButton = Button(ctx).apply {
                 text = if (compact) "La acepté" else "Confirmar que la acepté"
                 isAllCaps = false
-                contentDescription = "Confirmar que acepté este viaje. Se agregará como estimación pendiente en Billetera, no como ingreso real."
+                contentDescription = "Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado."
                 textSize = 15f
                 minHeight = dp(50); minimumHeight = dp(50)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
-                setTextColor(0xFF062013.toInt())
-                background = GradientDrawable().apply { setColor(0xFF62E6A4.toInt()); cornerRadius = dp(12).toFloat() }
+                setTextColor(0xFF06131F.toInt())
+                background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(12).toFloat() }
                 setOnClickListener {
                     isEnabled = false
                     text = "Guardando…"
@@ -280,16 +300,16 @@ class OverlayManager(private val app: Context) {
                                 val alreadyAccepted = result == JournalResult.INVALID_TRANSITION &&
                                     DriverAiApp.graph.historyRepo.entries.first().firstOrNull { it.id == historyId }?.tripStatus == TripStatus.ACCEPTED
                                 when {
-                                    result == JournalResult.UPDATED -> showAcceptedWithUndo(historyId, "Aceptación guardada. La tarifa figura como estimación en Billetera; no es un cobro real.")
+                                    result == JournalResult.UPDATED -> showAcceptedWithUndo(historyId, "Anotado como por cobrar. Cuando cobres, marcalo en Plata.")
                                     // Doble toque: la operación es idempotente, se informa el estado vigente y se ofrece deshacer.
-                                    alreadyAccepted -> showAcceptedWithUndo(historyId, "Ya estaba registrada como aceptada. La tarifa sigue como estimación en Billetera.")
-                                    result == JournalResult.NOT_FOUND -> showMessage("No se encontró el viaje en el historial; no se guardó la aceptación. Revisá que «Guardar historial» esté activado.")
-                                    result == JournalResult.INVALID_TRANSITION -> showMessage("Este viaje ya tiene otra decisión registrada. Revisá Registro antes de volver a marcarlo.")
-                                    else -> showMessage("No se pudo guardar la aceptación por un dato inválido. Revisá Registro.")
+                                    alreadyAccepted -> showAcceptedWithUndo(historyId, "Ya estaba anotado. Revisalo en Historial.")
+                                    result == JournalResult.NOT_FOUND -> showMessage("No encontré la oferta en el historial; no se anotó. Revisá que «Guardar historial» esté activado.")
+                                    result == JournalResult.INVALID_TRANSITION -> showMessage("Esta oferta ya tiene otra decisión anotada. Revisala en Historial.")
+                                    else -> showMessage("No se pudo anotar por un dato inválido. Revisalo en Historial.")
                                 }
                             }
                             .onFailure {
-                                showMessage("No se pudo guardar la aceptación. El viaje no quedó confirmado; revisá Registro y reintentá.")
+                                showMessage("No se pudo anotar. Revisá Historial y probá de nuevo.")
                             }
                     }
                 }
@@ -309,6 +329,12 @@ class OverlayManager(private val app: Context) {
             }
             root.addView(actions)
         }
+        if (appChip != null) {
+            root.addView(TextView(ctx).apply {
+                text = "Leída de $appChip · vos decidís en la app"; setTextColor(0xFF8E9A94.toInt()); textSize = 12f; maxLines = 1
+                setPadding(0, dp(6), 0, 0)
+            })
+        }
         if (undoHistoryId != null) {
             root.addView(Button(ctx).apply {
                 text = "Deshacer"
@@ -317,7 +343,7 @@ class OverlayManager(private val app: Context) {
                 textSize = 15f
                 minHeight = dp(48); minimumHeight = dp(48)
                 setTextColor(Color.WHITE)
-                background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0xFFB6C2BB.toInt()) }
+                background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0xFFB4C0BA.toInt()) }
                 setOnClickListener {
                     isEnabled = false
                     text = "Deshaciendo…"
@@ -325,10 +351,10 @@ class OverlayManager(private val app: Context) {
                         val result = runCatching { DriverAiApp.graph.historyRepo.markTaken(undoHistoryId, taken = false) }.getOrNull()
                         showMessage(
                             when (result) {
-                                JournalResult.UPDATED -> "Aceptación deshecha. El viaje volvió a «observado» y salió de la estimación de Billetera."
-                                JournalResult.INVALID_TRANSITION -> "El viaje ya avanzó (completado, cobrado o cancelado). Corregilo desde Registro."
-                                JournalResult.NOT_FOUND -> "No se encontró el viaje en el historial. Revisá Registro."
-                                else -> "No se pudo deshacer. Revisá Registro."
+                                JournalResult.UPDATED -> "Listo, deshecho. Ya no figura como por cobrar."
+                                JournalResult.INVALID_TRANSITION -> "El viaje ya avanzó (completado, cobrado o cancelado). Corregilo desde Historial."
+                                JournalResult.NOT_FOUND -> "No encontré la oferta en el historial. Revisá Historial."
+                                else -> "No se pudo deshacer. Revisá Historial."
                             }
                         )
                     }
@@ -384,8 +410,8 @@ class OverlayManager(private val app: Context) {
         val (ctx, type) = wc
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val b = Button(ctx).apply {
-            text = "Leer oferta"; textSize = 15f; setTextColor(0xFF062013.toInt()); contentDescription = "Leer oferta con captura"
-            background = GradientDrawable().apply { setColor(0xFF62E6A4.toInt()); cornerRadius = dp(24).toFloat() }
+            text = "Leer oferta"; textSize = 15f; setTextColor(0xFF06131F.toInt()); contentDescription = "Leer oferta con captura"
+            background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(24).toFloat() }
             setPadding(dp(16), dp(8), dp(16), dp(8))
             setOnClickListener {
                 // Se ocultan el botón y la tarjeta durante la captura para que no tapen la oferta
@@ -413,5 +439,9 @@ class OverlayManager(private val app: Context) {
         runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(7, n) }
     }
 
-    companion object { const val AUTO_HIDE_MS = 25_000L }
+    companion object {
+        const val AUTO_HIDE_MS = 25_000L
+        /** Acento de acción (celeste): nunca verde, para no confundir con «Conviene». */
+        val ACCENT: Int = 0xFF7CC4FA.toInt()
+    }
 }

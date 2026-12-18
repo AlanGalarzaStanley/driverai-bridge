@@ -28,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -66,9 +65,9 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = tab == "ia") { tab = aiReturn }
         BackHandler(enabled = tab in setOf("ajustes", "diag", "historial", "vehiculo", "informes")) { tab = "mas" }
         val tabs = listOf(
-            Triple("inicio", "Inicio", Icons.Filled.Home),
-            Triple("radar", "Turno", Icons.Filled.Place),
-            Triple("billetera", "Billetera", Icons.Filled.List),
+            Triple("inicio", "Ahora", Icons.Filled.Home),
+            Triple("radar", "Mapa", Icons.Filled.Place),
+            Triple("billetera", "Plata", Icons.Filled.List),
             Triple("mas", "Más", Icons.Filled.Settings),
         )
         val selectedTab = when (tab) {
@@ -78,33 +77,27 @@ class MainActivity : ComponentActivity() {
             else -> tab
         }
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to Color(0xFF0C1911),
-                    0.32f to MaterialTheme.colorScheme.background,
-                    1f to MaterialTheme.colorScheme.background,
-                ),
-            ),
+            Modifier.fillMaxSize().background(DriverPalette.background),
         ) {
             Scaffold(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onBackground,
                 bottomBar = {
                     if (tab != "copiloto" && tab != "ia") {
-                        NavigationBar(containerColor = Color(0xF20D1410), tonalElevation = 0.dp) {
+                        NavigationBar(containerColor = DriverPalette.surface, tonalElevation = 0.dp) {
                             tabs.forEach { (id, label, icon) ->
                                 NavigationBarItem(
                                     selected = selectedTab == id,
                                     onClick = { tab = id },
                                     icon = { Icon(icon, contentDescription = label) },
-                                    label = { Text(label, maxLines = 1, softWrap = false, fontSize = 10.sp) },
+                                    label = { Text(label, maxLines = 1, softWrap = false, fontSize = 13.sp) },
                                     modifier = Modifier.testTag("tab_$id"),
                                     colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = DriverPalette.mint,
-                                        selectedTextColor = DriverPalette.mint,
-                                        indicatorColor = DriverPalette.mint.copy(alpha = 0.12f),
-                                        unselectedIconColor = DriverPalette.textMuted,
-                                        unselectedTextColor = DriverPalette.textMuted,
+                                        selectedIconColor = DriverPalette.onAccent,
+                                        selectedTextColor = DriverPalette.accent,
+                                        indicatorColor = DriverPalette.accent,
+                                        unselectedIconColor = DriverPalette.text2,
+                                        unselectedTextColor = DriverPalette.text2,
                                     ),
                                 )
                             }

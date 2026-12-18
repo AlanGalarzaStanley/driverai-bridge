@@ -44,7 +44,7 @@ object Backup {
         val history get() = counts["history_v1"] ?: 0
         val money get() = counts["money_entries_v1"] ?: 0
         val text: String
-            get() = "Historial: $history · Billetera: $money · Odómetro: ${counts["odometer_entries_v1"] ?: 0} · " +
+            get() = "Historial: $history · Plata: $money · Odómetro: ${counts["odometer_entries_v1"] ?: 0} · " +
                 "Mantenimiento: ${counts["maintenance_records_v1"] ?: 0}" + if ((counts["driver_settings_v1"] ?: 0) > 0) " · Ajustes" else ""
     }
 

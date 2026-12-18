@@ -128,7 +128,7 @@ object CopilotEngine {
         val wallet = ctx.moneyToday
         val parts = mutableListOf<String>()
         if (wallet != null) {
-            parts += "En Billetera anotaste ${Fmt.ars(wallet.incomeArs)} de ingresos y ${Fmt.ars(wallet.expensesArs)} de gastos; diferencia ${Fmt.ars(wallet.cashBalanceArs)}, no ganancia neta."
+            parts += "En Plata anotaste ${Fmt.ars(wallet.incomeArs)} de ingresos y ${Fmt.ars(wallet.expensesArs)} de gastos; diferencia ${Fmt.ars(wallet.cashBalanceArs)}, no ganancia neta."
         } else parts += "No tengo el resumen de la billetera de hoy."
         parts += ctx.odometerTodayKm?.let { "Odómetro manual de hoy: ${Fmt.num(it, 1)} km." } ?: "No hay odómetro manual de hoy."
         val shift = ctx.shift
@@ -147,7 +147,7 @@ object CopilotEngine {
     private fun objetivo(ctx: CopilotContext): String {
         val target = ctx.settings.dailyTargetArs?.takeIf { it.isFinite() && it > 0.0 }
             ?: return "No configuraste una meta diaria. Si querés, definila en Ajustes; no afecta el veredicto de una oferta."
-        val income = ctx.moneyToday?.incomeArs ?: return "Tu meta es ${Fmt.ars(target)}, pero no tengo el ingreso de hoy de Billetera."
+        val income = ctx.moneyToday?.incomeArs ?: return "Tu meta es ${Fmt.ars(target)}, pero no tengo lo cobrado hoy en Plata."
         val remaining = (target - income).coerceAtLeast(0.0)
         return "Meta ${Fmt.ars(target)}; ingresos anotados ${Fmt.ars(income)} (${Fmt.num(income / target * 100.0, 0)} %). " +
             if (remaining > 0.0) "Faltan ${Fmt.ars(remaining)} según la billetera. No es una predicción de viajes ni de ganancia neta."

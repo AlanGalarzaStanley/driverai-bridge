@@ -149,12 +149,12 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
     run {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("Inicio") }
+                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("Ahora") }
                 Column(Modifier.weight(1f)) {
                     Text("Copiloto", style = MaterialTheme.typography.titleLarge, color = AccentMint)
                     Text("Contexto de tu jornada", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
-                TextButton(onClick = onOpenAi, modifier = Modifier.testTag("external_report")) { Text("Datos con IA") }
+                TextButton(onClick = onOpenAi, modifier = Modifier.testTag("external_report")) { Text("Sumar eventos") }
             }
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -162,7 +162,7 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
+                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2, fontWeight = FontWeight.SemiBold)
                     Text(if (settings.remoteCopilotEnabled) "Usa tus datos resumidos, sin capturas ni pasajeros. Si la IA no responde, contesta el local. Se apaga en Ajustes." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
@@ -173,7 +173,7 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     listOf("¿Cómo va mi jornada hoy?", "¿Cómo va mi objetivo diario?", "¿Me conviene la última oferta?", "¿Por qué da ese resultado?", "¿Cuánto llevo por hora?", "¿Dónde me conviene esperar?", "¿Hay partidos o paros hoy?").forEach { suggestion ->
                         OutlinedButton(onClick = { ask(suggestion) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) { Text(suggestion) }
                     }
-                    Text("Para sumar eventos, paros o vuelos de hoy, tocá «Datos con IA»: tu IA los busca y el radar se actualiza.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 12.dp))
+                    Text("Para sumar partidos, paros o vuelos de hoy, tocá «Sumar eventos»: tu IA los busca y el mapa se actualiza.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 12.dp))
                 }
             } else {
                 LazyColumn(

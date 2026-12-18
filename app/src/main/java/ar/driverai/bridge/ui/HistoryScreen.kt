@@ -58,9 +58,9 @@ fun HistoryScreen() {
     var dialogError by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
-        ScreenTitle("REGISTRO", "Actividad de ofertas", "De la lectura al viaje y al cobro")
+        ScreenTitle("", "Historial de ofertas", "De la oferta al viaje y al cobro")
         Section("Tu decisión · datos separados") {
-            Text("Marcar una oferta como aceptada no crea un cobro: la tarifa queda como estimación. Después de completar el viaje, registrá en Registro lo que realmente cobraste; ese importe vinculado aparece en Billetera. No se envía información a Uber ni al servidor.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("Marcar una oferta como aceptada no crea un cobro: queda por cobrar. Cuando termines el viaje, anotá acá lo que cobraste y pasa a Plata. No se envía nada a las apps de viajes ni al servidor.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         OutlinedButton(onClick = { confirmClearHistory = true }, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) { Text("Borrar historial de ofertas") }
         if (history.isEmpty()) {
@@ -93,7 +93,7 @@ fun HistoryScreen() {
                             Text("Datos reales que anotaste: ${entry.actualDistanceKm?.let { Fmt.num(it, 1) + " km" } ?: "km sin cargar"} · ${entry.actualDurationMin?.let { Fmt.num(it, 0) + " min" } ?: "tiempo sin cargar"}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                         if (entry.tripStatus == TripStatus.PAID) {
-                            Text("Ingreso cobrado y vinculado: ${entry.actualIncomeArs?.let(Fmt::ars) ?: "revisar importe"}. No es ganancia neta.", style = MaterialTheme.typography.bodySmall, color = Green, modifier = Modifier.padding(top = 4.dp))
+                            Text("Ingreso cobrado y vinculado: ${entry.actualIncomeArs?.let(Fmt::ars) ?: "revisar importe"}. No es ganancia neta.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text, modifier = Modifier.padding(top = 4.dp))
                         }
                         TripActions(
                             entry = entry,
@@ -123,7 +123,7 @@ fun HistoryScreen() {
         AlertDialog(
             onDismissRequest = { confirmClearHistory = false },
             title = { Text("¿Borrar todo el historial?") },
-            text = { Text("Se eliminarán las evaluaciones guardadas en este teléfono. Esta acción no se puede deshacer y no modifica los cobros ya registrados en Billetera.") },
+            text = { Text("Se eliminarán las evaluaciones guardadas en este teléfono. Esta acción no se puede deshacer y no modifica los cobros ya anotados en Plata.") },
             confirmButton = {
                 TextButton(onClick = {
                     confirmClearHistory = false
@@ -177,7 +177,7 @@ fun HistoryScreen() {
             title = { Text(if (entry.tripStatus == TripStatus.PAID) "Corregir cobro" else "Registrar cobro real") },
             text = {
                 Column {
-                    Text("Ingresá lo efectivamente recibido por este viaje. Se vinculará a Billetera y se podrá corregir.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("Ingresá lo efectivamente recibido por este viaje. Pasa a Plata y lo podés corregir.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     OutlinedTextField(paymentText, { paymentText = it; dialogError = null }, label = { Text("Importe cobrado en ARS") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag("trip_actual_income"))
                     dialogError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
                 }
@@ -204,7 +204,7 @@ fun HistoryScreen() {
         AlertDialog(
             onDismissRequest = { undoPaymentTarget = null },
             title = { Text("Deshacer cobro vinculado") },
-            text = { Text("Se quitará ${entry.actualIncomeArs?.let(Fmt::ars) ?: "el cobro"} de Billetera y el viaje volverá a completado. Los demás movimientos no cambian.") },
+            text = { Text("Se quitará ${entry.actualIncomeArs?.let(Fmt::ars) ?: "el cobro"} de Plata y el viaje volverá a completado. Los demás movimientos no cambian.") },
             confirmButton = {
                 Button(onClick = {
                     scope.launch {
