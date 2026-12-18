@@ -13,6 +13,7 @@ import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.AiReport
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
+import ar.driverai.bridge.intel.FlightMovement
 import ar.driverai.bridge.intel.HolidaysClient
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.IntelCache
@@ -95,10 +96,22 @@ class IntelTest {
 
     @Test fun vuelosYCrucero_ventanasDeArribo() {
         val t = at(2026, 11, 25, 10)
-        val (vf, vt) = DemandRadar.impactWindow(signal(SignalKind.VUELOS, "ezeiza", t))
+        val (vf, vt) = DemandRadar.impactWindow(signal(SignalKind.VUELOS, "ezeiza", t).copy(flightMovement = FlightMovement.ARRIVAL))
         assertEquals(t + 25 * 60_000L, vf); assertEquals(t + 80 * 60_000L, vt)
         val (cf, ct) = DemandRadar.impactWindow(signal(SignalKind.CRUCERO, "retiro", t))
         assertEquals(t + 60 * 60_000L, cf); assertEquals(t + 300 * 60_000L, ct)
+    }
+
+    @Test fun vuelosSoloPuntuaArribosConDireccionTipada() {
+        val t = at(2026, 11, 25, 10)
+        val arrival = signal(SignalKind.VUELOS, "ezeiza", t, id = "arrival").copy(flightMovement = FlightMovement.ARRIVAL)
+        val departure = signal(SignalKind.VUELOS, "ezeiza", t, id = "departure").copy(flightMovement = FlightMovement.DEPARTURE)
+        val unknown = signal(SignalKind.VUELOS, "ezeiza", t, id = "unknown")
+        val f = DemandRadar.forecast(city, listOf(arrival, departure, unknown), t - 30 * 60_000L)
+        val ezeiza = f.at("ezeiza", t + 40 * 60_000L)!!
+        assertTrue(ezeiza.contributions.any { it.signalId == arrival.id })
+        assertFalse(ezeiza.contributions.any { it.signalId == departure.id })
+        assertFalse(ezeiza.contributions.any { it.signalId == unknown.id })
     }
 
     @Test fun paroDeColectivos_subeTodaLaCiudad() {

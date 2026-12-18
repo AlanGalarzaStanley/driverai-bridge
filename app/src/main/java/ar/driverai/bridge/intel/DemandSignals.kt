@@ -38,6 +38,10 @@ enum class SignalFactType(val label: String) {
     NO_VERIFICADO("No verificado"),
 }
 
+/** Dirección declarada del movimiento aéreo. UNKNOWN nunca se convierte en demanda de arribos. */
+@Serializable
+enum class FlightMovement { ARRIVAL, DEPARTURE, UNKNOWN }
+
 /**
  * Señal con fuente, vigencia y confianza. Nunca se presenta como demanda medida:
  * es un indicio que el radar convierte en puntos explicables.
@@ -79,6 +83,8 @@ data class DemandSignal(
     val ticketStatus: String? = null,
     val affectedModes: List<String> = emptyList(),
     val impactNote: String? = null,
+    /** Solo ARRIVAL tiene una ventana de impacto calculada por ahora; salidas requieren otro modelo. */
+    val flightMovement: FlightMovement = FlightMovement.UNKNOWN,
 ) {
     /**
      * Prioridad operativa relativa (no probabilidad de conseguir viaje).

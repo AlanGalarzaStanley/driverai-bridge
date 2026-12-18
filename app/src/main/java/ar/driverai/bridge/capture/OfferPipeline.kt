@@ -215,9 +215,9 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     }
 
     private fun destinationFor(fragments: List<String>, eval: Evaluation, now: Long): DestinationOutlook? {
-        val minutes = (eval.metrics.pickupMin ?: 0.0) + (eval.metrics.tripMin ?: return null)
+        val arrivalAt = estimateDestinationArrivalAt(now, eval.metrics.pickupMin, eval.metrics.tripMin) ?: return null
         val city = Cities.byId(g.settings.value.cityId)
-        return ZoneMatcher.outlook(fragments, city, g.radar.forecast.value, now + (minutes * 60_000).toLong())
+        return ZoneMatcher.outlook(fragments, city, g.radar.forecast.value, arrivalAt)
     }
 
     fun evaluateManual(offer: OfferData, showOverlay: Boolean = false, platform: RidePlatform? = null): EvalRecord {

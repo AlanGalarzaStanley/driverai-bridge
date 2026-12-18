@@ -1,3 +1,14 @@
+# Handoff — Candidata verificable DriverAI (2026-12-18)
+
+- **Rama:** `manus/driverai-release-candidate-2026-12-18`, basada en `ac161c7` (`origin/perplexity/estetica-2026-12-17`); 47 commits por delante de `origin/main`. Sin merge a `main`, Release ni cambios productivos.
+- **Alcance de esta candidata:** evita doble conteo de resúmenes de billetera superpuestos y exige confirmar cobro liquidado al importar OCR; marca las señales IA como estimadas/no verificadas, abre sus fuentes HTTPS, filtra señales vencidas y solo puntúa arribos explícitos de vuelos. Sin dato de recogida no calcula llegada de destino.
+- **Código/pruebas:** cambios locales revisados; `git diff --check` pasa. La prueba dirigida `./gradlew --stacktrace testDebugUnitTest --tests 'ar.driverai.bridge.DataAndCopilotTest' --tests 'ar.driverai.bridge.IntelTest' --tests 'ar.driverai.bridge.AiReportAndPilotTest' --tests 'ar.driverai.bridge.capture.DestinationArrivalTest'` no llegó a compilar: este sandbox no tiene Android SDK (`ANDROID_HOME`/`sdk.dir`).
+- **CI/APK:** pendiente de ejecutar en esta rama con `run_live_contract=false`; hasta entonces no hay APK de esta revisión ni resultado de CI atribuible a ella. El contrato backend y la publicación Release deben permanecer fuera de esta candidata.
+- **Integridad:** `/home/ubuntu/driverai-current` conserva sus 24 rutas WIP sin tocar; no afirmar validación física, compatibilidad fuera de Uber ni feeds oficiales/precisión calibrada. Ver [limitaciones conocidas](KNOWN_LIMITATIONS.md).
+- **Próximo paso:** commit/push de esta rama, disparar workflow manual seguro, verificar build/tests/lint/emulador y SHA exacto del APK; luego actualizar aquí el enlace del run y artefacto. Prueba en teléfono/campo sigue pendiente.
+
+---
+
 # Handoff — Estética sofisticada + propuesta de cerebro IA (2026-12-17)
 
 - **Rama:** `perplexity/estetica-2026-12-17`, desde `90eef65` (cabeza de la PR #33). `main` no se tocó; sin force push, Release ni despliegue en Supabase.

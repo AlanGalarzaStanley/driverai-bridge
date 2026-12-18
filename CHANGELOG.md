@@ -1,5 +1,12 @@
 # Changelog
 
+## Candidata de integridad y procedencia (2026-12-18; CI pendiente)
+
+- Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
+- Radar: las señales de IA se identifican como estimaciones no verificadas y permiten abrir la URL HTTPS de origen; el mapa y detalle omiten señales vencidas/desactualizadas. Solo arribos aéreos explícitos puntúan por ahora; partidas o dirección desconocida no se convierten en demanda de llegadas.
+- Destino: la estimación de llegada requiere minutos de recogida y de viaje; no sustituye un dato ausente por cero.
+- Pruebas de regresión añadidas para períodos superpuestos, dirección de vuelos, tiempos de llegada incompletos e overflow. CI/emulador y APK de esta candidata aún pendientes; no hay validación física.
+
 ## En desarrollo · Estética (2026-12-17)
 
 - Tipografía propia Manrope con cifras tabulares en toda la app, el mapa y la tarjeta flotante.

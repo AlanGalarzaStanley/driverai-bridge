@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
@@ -94,7 +95,7 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSpace.screen, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ScreenTitle("", "Mapa", "¿Dónde conviene estar en un rato? · ${city.name}")
+        ScreenTitle("", "Mapa", "¿Dónde puede haber más actividad? · ${city.name}")
 
         val f = forecast
         if (f == null) {
@@ -103,10 +104,13 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             val brief = rememberShiftBrief(clock)
             val aiAt = cache.aiImportedAt
             val aiFresh = AiReport.isFresh(aiAt, clock)
+            val allSignals = IntelRepository.allSignals(cache, now = clock)
+            val freshSignals = allSignals.filterNot { DemandRadar.isStale(it, clock) }
+            val staleSignalCount = allSignals.size - freshSignals.size
 
             ShiftZonePicker(city, brief?.currentZoneName ?: settings.currentZone)
 
-            RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
+            RadarMapCard(f, freshSignals, city, settings.currentZone ?: settings.homeZone)
 
             if (brief != null && brief.bestNow.isNotEmpty()) {
                 Section("Mejores zonas ahora", Modifier.fillMaxWidth().testTag("radar_top")) {
@@ -134,11 +138,13 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             Text(if (details) "Ocultar fuentes y clima" else "Fuentes y clima", style = MaterialTheme.typography.labelLarge)
         }
         if (details) {
-            val signals = IntelRepository.allSignals(cache)
-                .sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt })
-            Section("Eventos en uso") {
+            val allSignals = IntelRepository.allSignals(cache, now = clock)
+            val signals = allSignals.filterNot { DemandRadar.isStale(it, clock) }
+            val staleSignalCount = allSignals.size - signals.size
+            Section("Eventos vigentes") {
+                if (staleSignalCount > 0) SectionCaption("Se omitieron $staleSignalCount señal(es) vencida(s) o desactualizada(s); no se usan en el mapa ni en el cálculo.")
                 if (signals.isEmpty()) EmptyState("Todavía no hay eventos", "Sumalos con IA, actualizá las fuentes o anotá un paro, partido o vuelo.")
-                signals.take(25).forEach { s ->
+                signals.sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt }).take(25).forEach { s ->
                     SignalRow(s, onDelete = when (s.origin) {
                         SignalOrigin.CONDUCTOR -> ({ g.radar.removeManual(s.id) })
                         SignalOrigin.IA_EXTERNA -> ({ g.radar.removeAi(s.id) })
@@ -226,7 +232,8 @@ private fun ZoneRow(rank: Int, w: ZoneWindow) {
 }
 
 private fun signalProvenance(origin: SignalOrigin): Provenance = when (origin) {
-    SignalOrigin.API_PUBLICA, SignalOrigin.IA_EXTERNA -> Provenance.PROGRAMADO
+    SignalOrigin.API_PUBLICA -> Provenance.PROGRAMADO
+    SignalOrigin.IA_EXTERNA -> Provenance.ESTIMADO
     SignalOrigin.CONDUCTOR -> Provenance.OBSERVADO
     SignalOrigin.PATRON_GENERAL, SignalOrigin.TU_HISTORIAL -> Provenance.HISTORICO
 }
@@ -234,6 +241,7 @@ private fun signalProvenance(origin: SignalOrigin): Provenance = when (origin) {
 @Composable
 private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
     val (from, to) = DemandRadar.impactWindow(s)
+    val uriHandler = LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth()
             .background(DriverPalette.surfaceRaised, RoundedCornerShape(14.dp))
@@ -241,7 +249,7 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProvenanceChip(signalProvenance(s.origin), s.kind.label)
+            ProvenanceChip(signalProvenance(s.origin), if (s.origin == SignalOrigin.IA_EXTERNA) "IA sin verificar · ${s.kind.label}" else s.kind.label)
         }
         Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -254,9 +262,14 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
         s.sourceUpdatedAt?.let { SectionCaption("Fuente actualizada: ${dayHhmm.format(Date(it))}") }
             ?: SectionCaption("La fuente no informa su hora de actualización.")
         s.validUntil?.let { SectionCaption("Vigente hasta ${dayHhmm.format(Date(it))}") }
-        SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        if (s.kind == SignalKind.VUELOS && s.flightMovement != ar.driverai.bridge.intel.FlightMovement.ARRIVAL) {
+            SectionCaption("${dayHhmm.format(Date(s.startAt))} · sin impacto puntuado: partida o dirección no confirmada")
+        } else {
+            SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(s.sourceName, style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.weight(1f), maxLines = 1)
+            s.sourceUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text("Abrir fuente") } }
             onDelete?.let { TextButton(onClick = it) { Text("Quitar") } }
         }
         if (s.origin == SignalOrigin.IA_EXTERNA) {

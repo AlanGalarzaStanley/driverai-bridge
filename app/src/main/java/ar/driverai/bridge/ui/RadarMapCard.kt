@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -276,6 +277,7 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
     val s = e.signal
     val venue = city.venue(s.venueId)
     val zone = city.zone(s.zoneId ?: venue?.zoneId)
+    val uriHandler = LocalUriHandler.current
     var more by remember(s.id) { mutableStateOf(false) }
     val nf = NumberFormat.getIntegerInstance(esAR)
     SheetBox("radar_event_sheet", s.title, onClose) {
@@ -283,7 +285,14 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
         val (from, to) = DemandRadar.impactWindow(s)
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            ProvenanceChip(if (s.origin == SignalOrigin.CONDUCTOR) Provenance.OBSERVADO else Provenance.PROGRAMADO, s.kind.label)
+            ProvenanceChip(
+                when (s.origin) {
+                    SignalOrigin.CONDUCTOR -> Provenance.OBSERVADO
+                    SignalOrigin.IA_EXTERNA -> Provenance.ESTIMADO
+                    else -> Provenance.PROGRAMADO
+                },
+                if (s.origin == SignalOrigin.IA_EXTERNA) "IA sin verificar · ${s.kind.label}" else s.kind.label,
+            )
             ConfidenceChip(s.confidence, Modifier.align(Alignment.CenterVertically))
         }
         SheetLine(
@@ -293,7 +302,11 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
                 else -> "Lugar aproximado"
             } + " · ${mapClock.format(Date(s.startAt))}–${mapClock.format(Date(end))}"
         )
-        SheetLine("Salida de gente estimada: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
+        if (s.kind == ar.driverai.bridge.intel.SignalKind.VUELOS && s.flightMovement != ar.driverai.bridge.intel.FlightMovement.ARRIVAL) {
+            SheetLine("Sin impacto puntuado: partida o dirección del vuelo no confirmada.")
+        } else {
+            SheetLine("Salida de gente estimada: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
+        }
         Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
         val cap = s.capacity ?: venue?.capacity
         if ((cap ?: 0) > 0 || s.reportedCapacity != null) {
@@ -311,6 +324,7 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
             SheetLine("Dato declarado: ${s.factType.label} · ${s.origin.label}", muted = true)
             if (s.origin == SignalOrigin.IA_EXTERNA) SheetLine("Sumado con IA: DriverAI no verificó la fuente automáticamente.", muted = true)
             SheetLine("Fuente: ${s.sourceName} · consultada ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+            s.sourceUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text("Abrir fuente") } }
             s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
                 ?: SheetLine("La fuente no informa cuándo actualizó este dato.", muted = true)
             s.validUntil?.let { SheetLine("Vigente hasta ${mapDayClock.format(Date(it))}", muted = true) }

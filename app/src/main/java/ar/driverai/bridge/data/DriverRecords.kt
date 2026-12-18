@@ -141,6 +141,13 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
                     abs(it.amountArs - amountArs) < 0.005
             }
             if (sameStatement) return@edit
+            if (parsedStart != null && parsedEnd != null && current.any { existing ->
+                    existing.sourceLabel.equals(sourceLabel, ignoreCase = true) &&
+                        statementPeriod(existing)?.let { (existingStart, existingEnd) ->
+                            !existingEnd.isBefore(parsedStart) && !existingStart.isAfter(parsedEnd)
+                        } == true
+                }
+            ) return@edit
             val entry = MoneyEntry(
                 id = UUID.randomUUID().toString(),
                 at = at,
@@ -195,14 +202,29 @@ class MoneyLedgerRepository(private val store: DataStore<Preferences>) {
             zone: ZoneId = ZoneId.systemDefault(),
         ): MoneyDaySummary {
             require(endExclusive.isAfter(startInclusive)) { "El período debe contener al menos un día." }
-            var unallocated = 0
+            val importedPeriods = entries.mapNotNull { entry -> statementPeriod(entry)?.let { entry to it } }
+            val ambiguousStatementIds = importedPeriods
+                .groupBy { (entry, _) -> entry.sourceLabel?.lowercase() ?: "#${entry.id}" }
+                .values
+                .flatMap { group ->
+                    group.filter { (candidate, period) ->
+                        group.any { (other, otherPeriod) ->
+                            candidate.id != other.id && !period.second.isBefore(otherPeriod.first) && !period.first.isAfter(otherPeriod.second)
+                        }
+                    }.map { it.first.id }
+                }.toSet()
+            var unallocated = importedPeriods.count { (entry, period) ->
+                entry.id in ambiguousStatementIds && !period.second.isBefore(startInclusive) && period.first.isBefore(endExclusive)
+            }
             var superseded = 0
-            val coveringStatements = entries.mapNotNull { statementPeriod(it)?.let { period -> it to period } }
-                .filter { (_, period) -> !period.first.isBefore(startInclusive) && period.second.isBefore(endExclusive) }
+            val coveringStatements = importedPeriods
+                .filter { (entry, period) -> entry.id !in ambiguousStatementIds && !period.first.isBefore(startInclusive) && period.second.isBefore(endExclusive) }
             val selected = entries.filter { entry ->
                 val rawStart = entry.periodStartDate
                 val rawEnd = entry.periodEndDate
-                if (rawStart != null || rawEnd != null) {
+                if (entry.id in ambiguousStatementIds) {
+                    false
+                } else if (rawStart != null || rawEnd != null) {
                     val periodStart = rawStart?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                     val periodEnd = rawEnd?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                     if (periodStart == null || periodEnd == null || periodEnd.isBefore(periodStart)) {

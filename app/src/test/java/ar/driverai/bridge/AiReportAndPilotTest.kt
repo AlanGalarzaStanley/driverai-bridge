@@ -14,6 +14,7 @@ import ar.driverai.bridge.intel.AiReport
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
+import ar.driverai.bridge.intel.FlightMovement
 import ar.driverai.bridge.intel.IntelCache
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.PeakAlerts
@@ -83,6 +84,7 @@ class AiReportAndPilotTest {
         assertTrue(p.contains("aforo_reportado"))
         assertTrue(p.contains("asistencia_esperada"))
         assertTrue(p.contains("flujo_probable"))
+        assertTrue(p.contains("direccion_vuelo"))
         assertTrue(p.contains("entradas_agotadas"))
         assertTrue(p.contains("No afirmes que podés ver el mapa privado"))
         assertFalse(p.lowercase().contains("gps"))
@@ -137,6 +139,18 @@ class AiReportAndPilotTest {
         assertTrue(signal.impactNote!!.contains("recinto hacia transporte y hoteles"))
         assertEquals(SignalOrigin.IA_EXTERNA, signal.origin)
         assertTrue("la IA externa no supera el límite de confianza", signal.confidence <= AiReport.MAX_CONFIDENCE)
+    }
+
+    @Test fun parse_distingueArribosPartidasYDireccionDesconocida() {
+        val raw = """{"senales":[
+            {"tipo":"vuelos","titulo":"Llegadas AEP","zona":"aeroparque","inicio":"2026-11-25T20:00:00-03:00","direccion_vuelo":"arribo","fuente":"Aeropuerto","url":"https://example.org/aep"},
+            {"tipo":"vuelos","titulo":"Partidas EZE","zona":"ezeiza","inicio":"2026-11-25T21:00:00-03:00","direccion_vuelo":"partida","fuente":"Aeropuerto","url":"https://example.org/eze"},
+            {"tipo":"vuelos","titulo":"Vuelo sin tipo","zona":"ezeiza","inicio":"2026-11-25T22:00:00-03:00","fuente":"Aeropuerto","url":"https://example.org/unknown"}
+        ]}"""
+        val parsed = AiReport.parse(raw, city, now).signals.associateBy { it.title }
+        assertEquals(FlightMovement.ARRIVAL, parsed.getValue("Llegadas AEP").flightMovement)
+        assertEquals(FlightMovement.DEPARTURE, parsed.getValue("Partidas EZE").flightMovement)
+        assertEquals(FlightMovement.UNKNOWN, parsed.getValue("Vuelo sin tipo").flightMovement)
     }
 
     @Test fun parse_sinTimestampDeFuenteReduceConfianza() {

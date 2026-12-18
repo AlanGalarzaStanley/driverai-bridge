@@ -318,6 +318,19 @@ class DataAndCopilotTest {
         assertEquals(20000.0, importedMonth.incomeArs, 0.0)
     }
 
+    @Test fun billetera_resumenesHistoricosSuperpuestosSeExcluyenParaNoInflarCobrado() {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val start = LocalDate.of(2026, 11, 1)
+        val entries = listOf(
+            MoneyEntry("uber-week", start.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), MoneyKind.INCOME, 30_000.0, MoneyCategory.TRIP_INCOME, sourceLabel = "Uber", sourceFingerprint = "week", periodStartDate = start.toString(), periodEndDate = start.plusDays(6).toString()),
+            MoneyEntry("uber-month", start.plusDays(5).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), MoneyKind.INCOME, 90_000.0, MoneyCategory.TRIP_INCOME, sourceLabel = "Uber", sourceFingerprint = "month", periodStartDate = start.toString(), periodEndDate = start.plusDays(29).toString()),
+        )
+        val summary = MoneyLedgerRepository.summarizeRange(entries, start, start.plusDays(30), zone)
+        assertEquals(0.0, summary.incomeArs, 0.0)
+        assertEquals(2, summary.unallocatedStatementCount)
+        assertTrue(summary.entries.isEmpty())
+    }
+
     @Test fun billetera_resumenImportadoReemplazaCobrosDeLaMismaPlataformaSinDuplicar() = runBlocking {
         val zone = ZoneId.of("America/Argentina/Buenos_Aires")
         val monday = LocalDate.of(2026, 11, 16)
@@ -338,6 +351,9 @@ class DataAndCopilotTest {
         assertTrue(repo.addImported(30000.0, "Uber", "fp-1", at(sunday), monday.toString(), sunday.toString()))
         // Otra captura del mismo resumen produce otro texto OCR: mismo período, plataforma e importe no se duplica.
         assertFalse(repo.addImported(30000.0, "Uber", "fp-2", at(sunday), monday.toString(), sunday.toString()))
+        // Un segundo resumen de período parcialmente solapado (p. ej. semanal + mensual) también se bloquea.
+        assertFalse(repo.addImported(51000.0, "Uber", "fp-month", at(sunday), monday.plusDays(2).toString(), sunday.plusDays(14).toString()))
+        assertEquals(1, repo.entries.first().size)
         val all = individual + repo.entries.first()
         val week = MoneyLedgerRepository.summarizeRange(all, monday, sunday.plusDays(1), zone)
         // El resumen de Uber (30000) reemplaza al cobro individual de Uber (8000); DiDi y el manual se suman.

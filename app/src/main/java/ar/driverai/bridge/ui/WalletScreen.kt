@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var importError by remember { mutableStateOf<String?>(null) }
     var importPlatform by remember { mutableStateOf("Uber") }
     var importPlatformMenu by remember { mutableStateOf(false) }
+    var importCashReceived by remember { mutableStateOf(false) }
     var importPeriodStartText by remember { mutableStateOf(LocalDate.now().toString()) }
     var importPeriodEndText by remember { mutableStateOf(LocalDate.now().toString()) }
     val context = LocalContext.current
@@ -112,6 +114,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         pendingActionMessage = "No pude leer texto en la imagen. Probá con una captura más nítida."
                     } else {
                         importDraft = OcrImportDraft(lines, statementFingerprint(lines))
+                        importCashReceived = false
                         importPlatform = "Uber"
                         importPeriodStartText = LocalDate.now().toString()
                         importPeriodEndText = LocalDate.now().toString()
@@ -148,7 +151,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             PeriodSummaryRow("Esta semana · desde lunes", weekSummary, "wallet_period_week")
             PeriodSummaryRow("Este mes · hasta hoy", monthSummary, "wallet_period_month")
             if (weekSummary.unallocatedStatementCount > 0 || monthSummary.unallocatedStatementCount > 0) {
-                Text("Algún resumen importado cruza el límite de este período. Se excluyó del total para no inventar cómo repartirlo.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
+                Text("Algún resumen importado se excluyó porque cruza el límite de este período o se superpone con otro de la misma plataforma.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
             }
             if (weekSummary.supersededByStatementCount > 0 || monthSummary.supersededByStatementCount > 0) {
                 Text("Los cobros individuales cubiertos por un resumen importado de la misma plataforma no se suman de nuevo: cuenta el total del resumen.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -187,7 +190,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
         )
         if (summary.unallocatedStatementCount > 0) {
-            Text("Hay un resumen importado que cubre varios días y no se puede atribuir solo a hoy; no lo sumé a lo cobrado hoy.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
+            Text("Hay un resumen que no se puede atribuir con certeza a hoy o se superpone con otro; no lo sumé a lo cobrado hoy.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
         }
         Section("Por cobrar", modifier = Modifier.fillMaxWidth().testTag("wallet_pending_trip_estimate")) {
             if (pendingTrips.tripCount == 0) {
@@ -281,12 +284,18 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     }
 
     importDraft?.let { draft ->
+        val previewStart = runCatching { LocalDate.parse(importPeriodStartText.trim()) }.getOrNull()
+        val previewEnd = runCatching { LocalDate.parse(importPeriodEndText.trim()) }.getOrNull()
+        val validPreviewPeriod = previewStart != null && previewEnd != null && !previewEnd.isBefore(previewStart)
+        val previewOverlap = if (validPreviewPeriod) {
+            MoneyLedgerRepository.statementOverlap(entries, importPlatform, previewStart!!, previewEnd!!)
+        } else null
         AlertDialog(
-            onDismissRequest = { importDraft = null; importError = null },
+            onDismissRequest = { importDraft = null; importError = null; importCashReceived = false },
             title = { Text("Revisar resumen importado") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("El OCR propone un importe a partir del texto, pero no es una confirmación automática. Corregilo antes de guardar.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text("El OCR solo propone un importe. Al guardar confirmás que ya recibiste y se liquidó ese dinero; no importes tarifas ofrecidas ni montos pendientes.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     Text("Plataforma", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     OutlinedButton(onClick = { importPlatformMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(importPlatform) }
                     DropdownMenu(expanded = importPlatformMenu, onDismissRequest = { importPlatformMenu = false }) {
@@ -317,10 +326,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         modifier = Modifier.fillMaxWidth().testTag("wallet_import_period_end"),
                     )
                     Text("Ingresá el período que cubre el resumen. No repartimos totales semanales o mensuales entre días que no conocemos.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    val previewStart = runCatching { LocalDate.parse(importPeriodStartText.trim()) }.getOrNull()
-                    val previewEnd = runCatching { LocalDate.parse(importPeriodEndText.trim()) }.getOrNull()
-                    if (previewStart != null && previewEnd != null && !previewEnd.isBefore(previewStart)) {
-                        val overlap = MoneyLedgerRepository.statementOverlap(entries, importPlatform, previewStart, previewEnd)
+                    if (validPreviewPeriod) {
+                        val overlap = previewOverlap!!
                         if (overlap.samePlatformCount > 0) {
                             Text(
                                 "Conciliación: ya anotaste ${overlap.samePlatformCount} cobro(s) de $importPlatform en ese período (${Fmt.ars(overlap.samePlatformArs)}). En los totales que cubren todo el resumen, el resumen los reemplaza; no se suman dos veces.",
@@ -337,10 +344,15 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         }
                         if (overlap.overlappingStatementCount > 0) {
                             Text(
-                                "Ya importaste un resumen de $importPlatform que se superpone con estas fechas. Revisá que no sea el mismo período.",
+                                "Bloqueado: ya hay un resumen de $importPlatform que se superpone con estas fechas. Borrá el anterior antes de importar un período corregido o distinto.",
                                 style = MaterialTheme.typography.bodySmall, color = Red,
+                                modifier = Modifier.testTag("wallet_import_overlap_blocked"),
                             )
                         }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Checkbox(checked = importCashReceived, onCheckedChange = { importCashReceived = it })
+                        Text("Confirmo que este monto ya fue recibido/liquidado y no está por cobrar.", style = MaterialTheme.typography.bodySmall)
                     }
                     Text("Texto reconocido · solo vista previa", style = MaterialTheme.typography.labelMedium)
                     Text(draft.lines.take(18).joinToString("\n").take(1600), style = MaterialTheme.typography.bodySmall, color = TextMuted)
@@ -373,13 +385,14 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                                     amountText = ""
                                     pendingActionMessage = "Resumen importado; sumado a lo cobrado."
                                 }
-                                else -> importError = "Este resumen ya se había importado. Evité duplicar el ingreso."
+                                else -> importError = "No se guardó: ya existe un resumen igual o superpuesto para esta plataforma. Revisá el período."
                             }
                         }
                     }
-                }, modifier = Modifier.testTag("wallet_import_save")) { Text("Guardar ingreso revisado") }
+                }, enabled = importCashReceived && validPreviewPeriod && previewOverlap?.overlappingStatementCount == 0,
+                    modifier = Modifier.testTag("wallet_import_save")) { Text("Guardar cobro recibido") }
             },
-            dismissButton = { TextButton(onClick = { importDraft = null; importError = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { importDraft = null; importError = null; importCashReceived = false }) { Text("Cancelar") } },
         )
     }
 

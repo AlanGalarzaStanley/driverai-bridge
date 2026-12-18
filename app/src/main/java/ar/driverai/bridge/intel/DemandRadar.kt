@@ -227,8 +227,11 @@ object DemandRadar {
         return when (s.kind) {
             // Salida del público: desde 10 min antes del final hasta ~70 min después.
             SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW -> (end - 10 * MINUTE) to (end + 70 * MINUTE)
-            // Pasajeros salen 25–80 min después del aterrizaje (equipaje y migraciones).
-            SignalKind.VUELOS -> (s.startAt + 25 * MINUTE) to (max(end, s.startAt) + 80 * MINUTE)
+            // Solo un arribo explícito modela pasajeros que salen 25–80 min después del aterrizaje.
+            // Partidas/desconocidos no tienen aún un flujo terrestre calibrado.
+            SignalKind.VUELOS -> if (s.flightMovement == FlightMovement.ARRIVAL) {
+                (s.startAt + 25 * MINUTE) to (max(end, s.startAt) + 80 * MINUTE)
+            } else s.startAt to max(end, s.startAt)
             // Desembarco escalonado durante varias horas.
             SignalKind.CRUCERO -> (s.startAt + 60 * MINUTE) to (max(end, s.startAt) + 300 * MINUTE)
             else -> s.startAt to end
@@ -239,6 +242,7 @@ object DemandRadar {
         // Una señal puede estar vigente ahora pero vencer antes de una franja futura del pronóstico.
         if (s.validUntil != null && at > s.validUntil) return null
         if (s.kind == SignalKind.FERIADO) return null // el feriado cambia el patrón, no suma puntos directos
+        if (s.kind == SignalKind.VUELOS && s.flightMovement != FlightMovement.ARRIVAL) return null
         val (from, to) = impactWindow(s)
         if (at < from || at > to) return null
         val citywide = s.zoneId == null
