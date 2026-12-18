@@ -165,7 +165,7 @@ class OverlayManager(private val app: Context) {
         val body = listOfNotNull(decisive, destinationLine, historyDisabledNote)
         val fareText = m.fare?.let { Fmt.ars(it) } ?: "sin tarifa"
         val title = "${e.verdict.label} · $fareText"
-        render(title, color, body, actionHistoryId, compact, metricTiles, listOf(primaryReason) + details, decisive,
+        render(title, color, body, actionHistoryId, compact, metricTiles, details, decisive,
             verdictWord = e.verdict.label, fareText = fareText, appChip = rec.platform?.label)
     }
 
@@ -229,7 +229,7 @@ class OverlayManager(private val app: Context) {
         }
         fun smallBtn(label: String, desc: String, onClick: () -> Unit) = Button(ctx).apply {
             text = label; contentDescription = desc; textSize = 16f; minWidth = dp(44); minimumWidth = dp(44); minHeight = dp(40); minimumHeight = dp(40)
-            setPadding(dp(4), 0, dp(4), 0); setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
+            setPadding(dp(4), 0, dp(4), 0); isAllCaps = false; setTextColor(Color.WHITE); setBackgroundColor(Color.TRANSPARENT); setOnClickListener { onClick() }
         }
         header.addView(smallBtn(if (compact) "+" else "–", "Cambiar modo compacto") {
             DriverAiApp.graph.scope.launch { DriverAiApp.graph.settingsRepo.update { it.copy(overlayCompact = !compact) } }

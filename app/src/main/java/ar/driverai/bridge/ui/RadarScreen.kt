@@ -113,9 +113,9 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
 
             if (brief != null) ShiftTimeline(brief.moments, onOpenAi, aiFresh)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                SecondaryButton(if (aiFresh) "Actualizar eventos" else "Sumar eventos", onOpenAi, Modifier.weight(1f).testTag("radar_ai"))
-                SecondaryButton("Anotar dinámica", { showAdd = true }, Modifier.weight(1f).testTag("radar_add_signal"))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                SecondaryButton(if (aiFresh) "Actualizar eventos con IA" else "Sumar eventos con IA", onOpenAi, Modifier.fillMaxWidth().testTag("radar_ai"))
+                SecondaryButton("Anotar dinámica o evento", { showAdd = true }, Modifier.fillMaxWidth().testTag("radar_add_signal"))
             }
             Text(
                 "Actualizado ${hhmm.format(Date(f.generatedAt))}" + when {

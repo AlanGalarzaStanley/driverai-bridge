@@ -232,12 +232,9 @@ fun ShiftTimeline(moments: List<ShiftMoment>, onOpenAi: () -> Unit, aiFresh: Boo
                 Column(Modifier.weight(1f)) {
                     Text(mo.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2)
                     Text(mo.zoneName, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2)
-                    ProvenanceChip(if (mo.concrete) Provenance.PROGRAMADO else Provenance.HISTORICO, confidenceLabel(mo.confidence), Modifier.padding(top = 4.dp))
+                    ProvenanceChip(if (mo.concrete) Provenance.PROGRAMADO else Provenance.HISTORICO, modifier = Modifier.padding(top = 4.dp))
                 }
             }
-        }
-        if (!aiFresh) {
-            SecondaryButton("Sumar eventos con IA", onOpenAi, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("plan_ask_ai"))
         }
     }
 }

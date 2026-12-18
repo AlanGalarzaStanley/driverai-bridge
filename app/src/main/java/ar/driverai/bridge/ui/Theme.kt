@@ -369,10 +369,14 @@ fun DecisionCard(
             .padding(DriverSpace.md),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            VerdictTag(verdict, tone, verdictModifier)
-            Box(Modifier.weight(1f))
-            trailing?.invoke()
+        // FlowRow: si el veredicto es largo, la confianza baja de línea en vez de cortarse.
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            VerdictTag(verdict, tone, verdictModifier.align(Alignment.CenterVertically))
+            trailing?.let { Box(Modifier.align(Alignment.CenterVertically)) { it() } }
         }
         if (number != null) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
