@@ -153,8 +153,8 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
                 modifier = Modifier.heightIn(min = 48.dp).testTag("shift_zone"),
             ) {
                 androidx.compose.material3.Icon(DriverIcons.Pin, contentDescription = null, tint = DriverPalette.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
-                Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2)
-                Text(currentName ?: "elegir zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (currentName != null) Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2, maxLines = 1)
+                Text(currentName ?: "Elegí tu zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 androidx.compose.material3.Icon(DriverIcons.ChevronDown, contentDescription = null, tint = DriverPalette.text2, modifier = Modifier.padding(start = 4.dp).size(16.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

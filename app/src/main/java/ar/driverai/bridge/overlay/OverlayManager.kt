@@ -287,10 +287,10 @@ class OverlayManager(private val app: Context) {
                 setPadding(0, dp(6), 0, 0)
             }
             val acceptButton = Button(ctx).apply {
-                text = if (compact) "La acepté" else "Confirmar que la acepté"
+                text = "La acepté"
                 isAllCaps = false
                 contentDescription = "Confirmar que acepté este viaje. Queda en Plata como por cobrar, no como cobrado."
-                textSize = 14f
+                textSize = 15f
                 minHeight = dp(50); minimumHeight = dp(50)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
                 setTextColor(0xFF06131F.toInt()); typeface = font(R.font.manrope_extrabold)
