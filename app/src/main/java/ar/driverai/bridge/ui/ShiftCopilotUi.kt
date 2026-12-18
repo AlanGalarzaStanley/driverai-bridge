@@ -143,8 +143,8 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
     val g = DriverAiApp.graph
     val scope = rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.weight(1f, fill = false)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box {
             OutlinedButton(
                 onClick = { open = true },
                 shape = RoundedCornerShape(50),
@@ -154,7 +154,7 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
             ) {
                 androidx.compose.material3.Icon(DriverIcons.Pin, contentDescription = null, tint = DriverPalette.accent, modifier = Modifier.padding(end = 6.dp).size(18.dp))
                 if (currentName != null) Text("Estoy en ", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2, maxLines = 1)
-                Text(currentName ?: "Elegí tu zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(currentName ?: "Elegí tu zona", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 androidx.compose.material3.Icon(DriverIcons.ChevronDown, contentDescription = null, tint = DriverPalette.text2, modifier = Modifier.padding(start = 4.dp).size(16.dp))
             }
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -166,7 +166,7 @@ fun ShiftZonePicker(city: CityPack, currentName: String?) {
                 }
             }
         }
-        Text("sin GPS", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp))
+        Text("Elegida por vos · sin GPS", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text3, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
     }
 }
 
