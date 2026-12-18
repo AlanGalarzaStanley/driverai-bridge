@@ -264,7 +264,7 @@ fun AiUpdateScreen(sharedText: String?, onSharedConsumed: () -> Unit, onBack: ()
                 ) { Text("Revisar") }
             }
             SectionCaption("Atajo: en la app de tu IA tocá Compartir → DriverAI y la respuesta llega sola.")
-            message?.let { Text(it, color = Amber, style = MaterialTheme.typography.bodySmall) }
+            message?.let { Text(it, color = if (it.startsWith("Listo")) DriverPalette.text else Amber, fontWeight = if (it.startsWith("Listo")) FontWeight.Bold else null, style = MaterialTheme.typography.bodyMedium) }
         }
 
         preview?.let { r ->

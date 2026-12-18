@@ -3,6 +3,7 @@ package ar.driverai.bridge.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -127,13 +129,26 @@ fun EvaluateScreen(prefill: Boolean, onPrefillConsumed: () -> Unit) {
 
         result?.let { rec ->
             val e = rec.evaluation
-            Section("Resultado") {
-                Text(e.verdict.label, color = verdictColor(e.verdict), style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold, modifier = Modifier.testTag("verdict"))
+            val evalSettings by g.settings.collectAsState()
+            Overline("Resultado")
+            DecisionCard(
+                verdict = e.verdict.label,
+                tone = toneOf(e.verdict),
+                verdictModifier = Modifier.testTag("verdict"),
+                number = OfferCopy.heroNumber(e),
+                numberSide = OfferCopy.fare(e),
+                reason = OfferCopy.decisiveLine(e, evalSettings),
+                chips = { ProvenanceChip(Provenance.OBSERVADO, "cargada a mano") },
+            )
+            Section("Cómo se calculó") {
                 MetricsSummary(e.metrics)
                 e.reasons.forEach { r ->
+                    val c = when (r.kind) { ReasonKind.PASA -> DriverPalette.decConviene; ReasonKind.FALLA -> DriverPalette.decNoConviene; ReasonKind.AVISO -> DriverPalette.decRevisar; else -> DriverPalette.text2 }
                     val prefix = when (r.kind) { ReasonKind.PASA -> "✓"; ReasonKind.FALLA -> "✗"; ReasonKind.AVISO -> "!"; ReasonKind.INFO -> "i" }
-                    Text("$prefix ${r.text}", color = when (r.kind) { ReasonKind.PASA -> Green; ReasonKind.FALLA -> Red; ReasonKind.AVISO -> Amber; else -> Color.LightGray })
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+                        Text(prefix, color = c, fontWeight = FontWeight.ExtraBold, modifier = Modifier.width(14.dp))
+                        Text(r.text, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text)
+                    }
                 }
                 e.fareAlternative?.let { alternative ->
                     val assumptions = listOfNotNull(

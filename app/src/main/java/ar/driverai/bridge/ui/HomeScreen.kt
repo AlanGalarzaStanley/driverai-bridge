@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ar.driverai.bridge.BuildConfig
 import ar.driverai.bridge.DriverAiApp
@@ -148,6 +149,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     val stats = remember(history, shiftStart, now) { ShiftCalculator.compute(history, shiftStart, now) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSpace.screen, vertical = 12.dp)) {
+        BrandHeader(reading)
         // 1. Barra de estado: lector + turno. Es el único lugar donde se inicia o termina el turno.
         StatusBar(
             reading = reading,
@@ -171,6 +173,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
         }
 
         // 2. ¿Dónde conviene estar? Tarjeta de decisión de zona.
+        Overline("Dónde estar")
         NowCard(
             cityId = settings.cityId,
             shiftStart = shiftStart,
@@ -194,9 +197,11 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
         )
 
         // 3. ¿Qué tal la última oferta?
+        Overline("Ofertas")
         LatestOfferCard(last, onEvaluate = { onNavigate("evaluar") })
 
         // 4. ¿Cómo voy? En turno · $/h · Cobrado hoy.
+        Overline("Tu turno")
         ShiftPerformanceStrip(
             shiftStart = shiftStart,
             stats = stats,
@@ -277,6 +282,52 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     }
 }
 
+/** Marca: la ruta-A de DriverAI y el nombre. Es la firma visual de la app. */
+@Composable
+private fun BrandHeader(reading: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        DriverMark(Modifier.size(30.dp))
+        Text("DriverAI", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), color = DriverPalette.text, modifier = Modifier.padding(start = 10.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Text(if (reading) "COPILOTO ACTIVO" else "COPILOTO EN PAUSA", style = OverlineStyle, color = if (reading) DriverPalette.accent else DriverPalette.text3)
+    }
+}
+
+/** Punto vivo: late suave cuando el lector está activo; anillo vacío cuando no. */
+@Composable
+fun LiveDot(on: Boolean, color: Color = DriverPalette.accent) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
+    val pulse by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Restart), label = "pulse")
+    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+        if (on) {
+            Box(Modifier.size((8 + 8 * pulse).dp).clip(CircleShape).background(color.copy(alpha = 0.35f * (1f - pulse))))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        } else {
+            Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, DriverPalette.text3, CircleShape))
+        }
+    }
+}
+
+/** Isotipo: ruta en perspectiva que forma una A y converge en el horizonte. */
+@Composable
+fun DriverMark(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val road = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.14f, h * 0.92f)
+            cubicTo(w * 0.24f, h * 0.62f, w * 0.38f, h * 0.30f, w * 0.5f, h * 0.10f)
+            cubicTo(w * 0.62f, h * 0.30f, w * 0.76f, h * 0.62f, w * 0.86f, h * 0.92f)
+        }
+        drawPath(
+            road,
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFC9BEFF), DriverPalette.accent)),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.13f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+        )
+        drawLine(DriverPalette.text.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.80f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.70f), strokeWidth = w * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(DriverPalette.text.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.56f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.49f), strokeWidth = w * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
 /** Barra de estado: ¿está leyendo mis ofertas? ¿estoy en turno? */
 @Composable
 private fun StatusBar(
@@ -295,26 +346,35 @@ private fun StatusBar(
     ) {
         Row(
             Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
-                .background(DriverPalette.surface)
-                .border(1.dp, DriverPalette.outline, RoundedCornerShape(50))
+                .background(DriverPalette.surfaceRaised)
+                .border(1.dp, DriverPalette.hairline, RoundedCornerShape(50))
                 .clickable(onClick = onReader)
                 .padding(horizontal = 14.dp)
                 .testTag("home_reading_options"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.size(10.dp).clip(CircleShape).background(if (reading) DriverPalette.text else Color.Transparent).border(2.dp, DriverPalette.text, CircleShape))
+            LiveDot(reading)
             Text(statusText, style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, maxLines = 1, modifier = Modifier.testTag("status"))
         }
         if (shiftStart == null) {
-            Button(onClick = onStart, shape = RoundedCornerShape(50), modifier = Modifier.heightIn(min = 48.dp).testTag("shift_start")) {
-                Text("Iniciar turno", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Button(
+                onClick = onStart, shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = DriverPalette.onAccent),
+                modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DriverPalette.accentHi, DriverPalette.accent)))
+                    .testTag("shift_start"),
+            ) {
+                androidx.compose.material3.Icon(DriverIcons.Power, contentDescription = null, modifier = Modifier.size(18.dp))
+                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+                Text("Iniciar turno", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
             }
         } else {
             val h = stats.hours ?: 0.0
             OutlinedButton(
                 onClick = onEnd, shape = RoundedCornerShape(50),
-                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.outline),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.hairline),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = DriverPalette.surfaceRaised),
                 modifier = Modifier.heightIn(min = 48.dp).testTag("end_shift"),
             ) {
                 Text("%d h %02d · Terminar".format(h.toInt(), ((h - h.toInt()) * 60).toInt()), style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, maxLines = 1)
@@ -327,9 +387,8 @@ private fun StatusBar(
 private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onReading: () -> Unit, onTestReader: () -> Unit, onHide: () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 6.dp)
-            .clip(RoundedCornerShape(DriverRadius.hero))
-            .background(DriverPalette.surfaceRaised)
-            .padding(DriverSpace.md)
+            .driverSurface(DriverRadius.hero, top = DriverPalette.surfaceHighlight, bottom = DriverPalette.surfaceRaised, glow = DriverPalette.accent)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
             .testTag("home_first_steps"),
     ) {
         Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge)
@@ -351,12 +410,15 @@ private fun StepRow(n: Int, title: String, caption: String, done: Boolean, onCli
         Box(
             Modifier.size(32.dp).clip(CircleShape).background(if (done) DriverPalette.surfaceHighlight else DriverPalette.accent),
             contentAlignment = Alignment.Center,
-        ) { Text(if (done) "✓" else "$n", color = if (done) DriverPalette.text2 else DriverPalette.onAccent, fontWeight = FontWeight.Bold) }
+        ) {
+            if (done) androidx.compose.material3.Icon(DriverIcons.Check, contentDescription = "Hecho", tint = DriverPalette.decConviene, modifier = Modifier.size(18.dp))
+            else Text("$n", color = DriverPalette.onAccent, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope)
+        }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (done) DriverPalette.text3 else DriverPalette.text)
             if (!done) Text(caption, style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
         }
-        if (!done) Text("›", style = MaterialTheme.typography.titleLarge, color = DriverPalette.text2)
+        if (!done) androidx.compose.material3.Icon(DriverIcons.ChevronRight, contentDescription = null, tint = DriverPalette.text3, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -375,7 +437,10 @@ private fun NowCard(cityId: String, shiftStart: Long?, now: Long, onRadar: () ->
                 header = { ShiftZonePicker(city, brief.currentZoneName) },
                 actions = {
                     ShiftFeedbackRow(brief, shiftStart)
-                    TextButton(onClick = onRadar, modifier = Modifier.testTag("home_open_radar")) { Text("Ver mapa ›", style = MaterialTheme.typography.labelLarge) }
+                    TextButton(onClick = onRadar, modifier = Modifier.testTag("home_open_radar")) {
+                        Text("Ver mapa", style = MaterialTheme.typography.labelLarge)
+                        androidx.compose.material3.Icon(DriverIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp).padding(start = 2.dp))
+                    }
                 },
             )
         }
@@ -409,10 +474,16 @@ private fun LatestOfferCard(record: EvalRecord?, onEvaluate: () -> Unit) {
 @Composable
 fun MetricsSummary(m: ar.driverai.bridge.engine.Metrics) {
     fun d(v: Double?, f: (Double) -> String) = v?.let(f) ?: "—"
-    Text("Tarifa: ${d(m.fare, Fmt::ars)}")
-    Text("Km recogida: ${d(m.pickupKm) { Fmt.num(it) }} · Km con pasajero: ${d(m.tripKm) { Fmt.num(it) }} · Retorno vacío: ${d(m.returnKm) { Fmt.num(it) }}")
-    Text("Km totales: ${d(m.totalKm) { Fmt.num(it) }} · Min con pasajero: ${d(m.tripMin) { Fmt.num(it, 0) }} · Min totales: ${d(m.totalMin) { Fmt.num(it, 0) }}")
-    Text("Bruto/km: ${d(m.grossPerKm, Fmt::ars)} · Bruto/h: ${d(m.grossPerHour, Fmt::ars)}", fontWeight = FontWeight.Bold, modifier = Modifier.testTag("metrics_gross"))
-    if (m.variableCost != null) Text("Costo variable est.: ${Fmt.ars(m.variableCost)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
+    @Composable fun line(label: String, value: String, strong: Boolean = false, mod: Modifier = Modifier) {
+        Row(Modifier.fillMaxWidth().then(mod), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = DriverPalette.text, fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold)
+        }
+    }
+    line("Tarifa", d(m.fare, Fmt::ars))
+    line("Km recogida · con pasajero · retorno", "${d(m.pickupKm) { Fmt.num(it) }} · ${d(m.tripKm) { Fmt.num(it) }} · ${d(m.returnKm) { Fmt.num(it) }}")
+    line("Km totales · min totales", "${d(m.totalKm) { Fmt.num(it) }} km · ${d(m.totalMin) { Fmt.num(it, 0) }} min")
+    Text("Bruto/km: ${d(m.grossPerKm, Fmt::ars)} · Bruto/h: ${d(m.grossPerHour, Fmt::ars)}", style = MaterialTheme.typography.titleSmall, color = DriverPalette.text, fontWeight = FontWeight.ExtraBold, modifier = Modifier.testTag("metrics_gross"))
+    if (m.variableCost != null) SectionCaption("Costo variable est.: ${Fmt.ars(m.variableCost)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
 }
 
