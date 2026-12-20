@@ -78,7 +78,7 @@
 ### D-F5-04 · Seguridad de tablas existentes (pendiente)
 - **Hallazgo:** con la clave pública (anon) se pueden leer y escribir `conductores` (nombre, teléfono, PIN), `turnos`, `viajes_historicos` y otras tablas; y ejecutar `buscar_conductor_por_telefono`.
 - **Propuesta:** `supabase/migrations/20261206_driverai_cerrar_tablas_privadas.sql` (RLS sin políticas en tablas privadas, lectura pública en tablas de referencia, revocar ejecución anon). Verificado que todas las funciones `driverai-*` usan `service_role` y que la web publicada no consulta Supabase.
-- **Estado:** **no aplicada**; requiere autorización específica del propietario por tocar tablas en producción.
+- **Estado:** aplicada antes del 2026-12-20 (RLS activo, revocado EXECUTE anon). Pendiente detectado en la auditoría del 2026-12-20: `system_config` seguía abierta (ver D-F7-SEC-01).
 
 ### D-F5-05 · Escáner de secretos en dos niveles
 - **Problema:** la corrida 157 falló porque el escáner prohibía la palabra `service_role` en todo el repo, y la función `driverai-copiloto` (servidor) la necesita para leer la clave de Groq.
@@ -93,3 +93,26 @@
 - **Alternativas descartadas:** convertir la hora de consulta en “actualización de fuente”; tratar una fuente caída como cero eventos; conservar señales IA vencidas dentro del índice.
 - **Consecuencia:** el Radar puede mostrar menos señales cuando están viejas. Eso es preferible a crear falsa precisión; la UI debe explicar el motivo y mantener la hora de consulta separada de la actualización de fuente.
 - **Límite de datos en vivo:** el mapa de calor de Uber Driver se trata como observación manual del conductor hasta que exista un feed/API autorizado. No se presupone acceso privado ni se automatiza la app de transporte.
+
+## 2026-12-20 — Auditoría de seguridad del backend (detalle en [AUDITORIA_SEGURIDAD.md](AUDITORIA_SEGURIDAD.md))
+
+### D-F7-SEC-01 · `system_config` solo para service_role
+- **Hallazgo:** una política `FOR ALL TO public USING (true)` dejaba leer y modificar las claves de Groq, Serper y Foursquare con la clave anon.
+- **Decisión:** sin políticas y sin grants para anon/authenticated. **Aplicada** el 2026-12-20. Las 3 claves se consideran expuestas: rotarlas es acción pendiente del propietario.
+
+### D-F7-SEC-02 · Funciones sin cliente quedan apagadas por defecto
+- **Decisión:** `driverai-proxy`, `driverai-ocr` y `driverai-registro` responden 410 salvo `DRIVERAI_PROXY_HABILITADO` / `DRIVERAI_OCR_HABILITADO` / `DRIVERAI_REGISTRO_HABILITADO` = `1`.
+- **Motivo:** la app no las usa, no tienen autenticación y exponían costo (proxy, OCR) o identidad de conductores (registro). Apagar es reversible; dejarlas abiertas no.
+
+### D-F7-SEC-03 · Límite de costo genérico y degradación sin LLM
+- **Decisión:** `driverai_uso` / `driverai_contar(funcion, cliente, limite_cliente, limite_total)` para toda función que llame a un LLM. Reporte y posición, al superar el límite, responden igual sin la parte del modelo (`llm: "limite"`, `tip: ""`) en vez de fallar.
+- **Límite conocido:** el id de cliente lo manda el teléfono; el tope total diario es el control real hasta que haya autenticación.
+
+### D-F7-SEC-04 · PIN con PBKDF2 y sin búsqueda por teléfono
+- **Decisión:** `driverai-registro` guarda el PIN como `pbkdf2$iter$sal$hash`, limita intentos por teléfono y por cliente, elimina `GET ?tel=` y no devuelve datos de una cuenta existente al registrarse con su teléfono.
+
+### D-F7-SEC-05 · Retención mínima
+- **Decisión:** contadores de uso 35 días, señales comunitarias vencidas 30 días, `raw_ocr` nunca más de 7 días (y el OCR endurecido ya no lo guarda). Función `driverai_retencion()` propuesta; programación con pg_cron a decidir.
+
+### D-F7-SEC-06 · Backend versionado en el repo
+- **Decisión:** el código de cada función `driverai-*` vive en `supabase/functions/`. Primero se guardó la copia literal de lo desplegado y después el endurecimiento, para que el diff muestre cada cambio. Lo que está en el repo y no está desplegado se marca "PROPUESTA".
