@@ -1,30 +1,69 @@
+// Driver AI — reporte de turno (endurecido, PROPUESTA 2026-12-20; ver docs/AUDITORIA_SEGURIDAD.md).
+// Cambios vs. v5 desplegada: solo POST, cuerpo ≤ 4 KB, zonas/plataforma validadas, límite diario de
+// llamadas al LLM (driverai_contar), caché de 5 min, timeout al proveedor, CORS por lista y sin
+// detalles internos en la respuesta. Si se supera el límite, responde igual sin la parte del LLM.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const CORS = {
-  "Access-Control-Allow-Origin":"*",
-  "Access-Control-Allow-Methods":"POST,OPTIONS",
-  "Access-Control-Allow-Headers":"Content-Type"
-};
+const FUNCION = "reporte";
+const LIMITE_CLIENTE = Number(Deno.env.get("REPORTE_LIMITE_CLIENTE") ?? "60");
+const LIMITE_TOTAL = Number(Deno.env.get("REPORTE_LIMITE_TOTAL") ?? "3000");
+const MAX_BODY = 4 * 1024;
+const PLATAFORMAS = ["todas", "uber", "didi", "cabify", "indrive"];
+const ZONAS_DEFAULT = ["Quilmes", "Bernal", "Lomas", "Lan\u00fas", "Avellaneda", "Microcentro", "Palermo"];
+const ORIGENES = (Deno.env.get("DRIVERAI_CORS_ORIGINS") ?? "https://driverai-ba.lovable.app").split(",").map((s) => s.trim()).filter(Boolean);
+
+function headers(req: Request): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json", Vary: "Origin" };
+  const o = req.headers.get("origin");
+  if (o && ORIGENES.includes(o)) {
+    h["Access-Control-Allow-Origin"] = o;
+    h["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    h["Access-Control-Allow-Headers"] = "Content-Type, X-DriverAI-Install";
+  }
+  return h;
+}
+const json = (req: Request, d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: headers(req) });
+
+async function leerJson(req: Request, max: number): Promise<Record<string, unknown> | null> {
+  if (Number(req.headers.get("content-length") ?? "0") > max) return null;
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > max) return null;
+  if (buf.byteLength === 0) return {};
+  try {
+    const v = JSON.parse(new TextDecoder().decode(buf));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+async function clienteId(req: Request): Promise<string> {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocido";
+  const inst = (req.headers.get("x-driverai-install") ?? "").slice(0, 64);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${inst || ip}|driverai`)));
+  return Array.from(h.slice(0, 12)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 function sb() {
-  return createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
-  );
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 }
 
 async function cfg(k: string) {
   const { data } = await sb().from("system_config").select("value").eq("key", k).single();
-  return data?.value ?? "";
+  return (data?.value as string) ?? "";
 }
 
-const DIAS = ["domingo","lunes","martes","mi\u00e9rcoles","jueves","viernes","s\u00e1bado"];
+async function permitido(req: Request): Promise<boolean> {
+  const r = await sb().rpc("driverai_contar", { p_funcion: FUNCION, p_cliente: await clienteId(req), p_limite_cliente: LIMITE_CLIENTE, p_limite_total: LIMITE_TOTAL });
+  return !r.error && r.data === true; // si el límite no está disponible, no se gasta LLM
+}
+
+const DIAS = ["domingo", "lunes", "martes", "mi\u00e9rcoles", "jueves", "viernes", "s\u00e1bado"];
+const cache = new Map<string, { t: number; reporte: Record<string, unknown> }>();
+const CACHE_MS = 5 * 60 * 1000;
 
 async function getDemandaZonas(zonas: string[], mult: number, hayPartido: boolean, postExplosion: boolean) {
   const hora = new Date().getHours();
-  const dia  = new Date().getDay();
-
+  const dia = new Date().getDay();
   const { data: patrones } = await sb()
     .from("demanda_patrones")
     .select("zona, precio_promedio, total_viajes")
@@ -34,65 +73,72 @@ async function getDemandaZonas(zonas: string[], mult: number, hayPartido: boolea
     .lte("hora", hora + 2);
 
   return zonas.map((z, idx) => {
-    const pz = (patrones ?? []).filter((p: Record<string,unknown>) => p.zona === z);
+    const pz = (patrones ?? []).filter((p: Record<string, unknown>) => p.zona === z);
     let score = 5;
-
     if (pz.length) {
-      const pp = pz.reduce((s: number, p: Record<string,unknown>) => s + Number(p.precio_promedio), 0) / pz.length;
+      const pp = pz.reduce((s: number, p: Record<string, unknown>) => s + Number(p.precio_promedio), 0) / pz.length;
       score = pp > 5000 ? 8 : pp > 3500 ? 6 : 4;
     } else {
-      // Sin datos hist\u00f3ricos para esta zona/horario: variar levemente por posici\u00f3n
-      // para no devolver el mismo numero fijo en todas las zonas sin datos.
       score = 4 + (idx % 3);
     }
-
     score = Math.min(10, Math.round(score * Math.min(mult, 2)));
     if (postExplosion) score = Math.min(10, score + 3);
     if (hayPartido && !postExplosion) score = Math.min(10, score + 1);
-
     return { zona: z, score };
   }).sort((a, b) => b.score - a.score);
 }
 
+function validarZonas(v: unknown): string[] {
+  if (!Array.isArray(v)) return ZONAS_DEFAULT;
+  const zs = v.filter((x) => typeof x === "string").map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 10);
+  return zs.length ? zs : ZONAS_DEFAULT;
+}
+
 Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers(req) });
+  if (req.method !== "POST") return json(req, { ok: false, error: "Usá POST" }, 405);
 
-  const body = await req.json().catch(() => ({}));
-  const { zonas = ["Quilmes","Bernal","Lomas","Lan\u00fas","Avellaneda","Microcentro","Palermo"], plataforma = "todas" } = body;
-
-  const groqKey = await cfg("GROQ_API_KEY");
-  if (!groqKey) return new Response(
-    JSON.stringify({ error: "GROQ_API_KEY no configurada" }),
-    { status: 500, headers: { ...CORS, "Content-Type": "application/json" } }
-  );
+  const body = await leerJson(req, MAX_BODY);
+  if (body === null) return json(req, { ok: false, error: "Pedido demasiado grande" }, 413);
+  const zonas = validarZonas(body.zonas);
+  const plataforma = PLATAFORMAS.includes(String(body.plataforma ?? "todas")) ? String(body.plataforma ?? "todas") : "todas";
 
   const { data: ctx } = await sb().rpc("get_contexto_turno");
+  if (!ctx) return json(req, { ok: false, error: "No se pudo armar el contexto" }, 503);
 
-  if (!ctx) return new Response(
-    JSON.stringify({ error: "Error al obtener contexto" }),
-    { status: 500, headers: { ...CORS, "Content-Type": "application/json" } }
-  );
-
-  const mult        = Number(ctx.multiplicador) || 1;
-  const hayPartido  = Boolean(ctx.hay_partido);
-  const postExp     = Boolean(ctx.post_explosion);
-  const clima       = ctx.clima as Record<string, unknown> | null;
-  const eventos     = ctx.eventos as Record<string, unknown>[];
-  const senales     = ctx.senales as Record<string, unknown>[];
-  const scoreBase   = Number(ctx.score_turno);
-  const quincena    = Boolean(ctx.quincena);
+  const mult = Number(ctx.multiplicador) || 1;
+  const hayPartido = Boolean(ctx.hay_partido);
+  const postExp = Boolean(ctx.post_explosion);
+  const clima = ctx.clima as Record<string, unknown> | null;
+  const eventos = (ctx.eventos ?? []) as Record<string, unknown>[];
+  const senales = (ctx.senales ?? []) as Record<string, unknown>[];
+  const scoreBase = Number(ctx.score_turno);
+  const quincena = Boolean(ctx.quincena);
 
   const demandaZonas = await getDemandaZonas(zonas, mult, hayPartido, postExp);
 
   const climaTxt = clima
     ? `${clima.temperatura}\u00b0C, ${clima.lluvia_ahora ? "LLOVIENDO" : clima.prob_lluvia_3h && Number(clima.prob_lluvia_3h) >= 50 ? `lluvia probable ${clima.prob_lluvia_3h}%` : "seco"}`
     : "sin datos";
-
   const eventosTxt = eventos.length
-    ? eventos.map((e: Record<string,unknown>) => `${e.titulo} (${e.impacto}, patr\u00f3n: ${e.demanda_patron})`).join("; ")
+    ? eventos.map((e) => `${e.titulo} (${e.impacto}, patr\u00f3n: ${e.demanda_patron})`).join("; ")
     : "Ninguno";
 
-  const prompt = `Sos DriverAI. Gener\u00e1 un reporte de turno para conductores de ridesharing en Buenos Aires.
+  const clave = `${ctx.hora}|${plataforma}|${zonas.join(",")}`;
+  let reporte: Record<string, unknown> = {};
+  let llm = "ok";
+  const enCache = cache.get(clave);
+  if (enCache && Date.now() - enCache.t < CACHE_MS) {
+    reporte = enCache.reporte;
+    llm = "cache";
+  } else if (!(await permitido(req))) {
+    llm = "limite";
+  } else {
+    const groqKey = await cfg("GROQ_API_KEY");
+    if (!groqKey) {
+      llm = "sin_configurar";
+    } else {
+      const prompt = `Sos DriverAI. Gener\u00e1 un reporte de turno para conductores de ridesharing en Buenos Aires.
 
 CONTEXTO ACTUAL:
 - Hora: ${ctx.hora}:00 (${DIAS[ctx.dia_semana as number]})
@@ -100,15 +146,15 @@ CONTEXTO ACTUAL:
 - Clima: ${climaTxt}
 - Plataforma: ${plataforma}
 - Eventos hoy: ${eventosTxt}
-${postExp ? "\u26a0\ufe0f PATRON POST-PARTIDO ACTIVO: m\u00e1xima demanda en toda la ciudad ahora mismo." : ""}
-${hayPartido && !postExp ? "\u26bd Partido importante hoy: preparar para pico post-partido." : ""}
-${quincena ? "\ud83d\udcb0 Quincena: d\u00eda de cobro, mayor consumo esperado." : ""}
-- Se\u00f1ales comunidad: ${senales.length ? senales.map((s: Record<string,unknown>) => `${s.tipo} en ${s.zona}`).join(", ") : "ninguna"}
+${postExp ? "PATRON POST-PARTIDO ACTIVO: m\u00e1xima demanda en toda la ciudad ahora mismo." : ""}
+${hayPartido && !postExp ? "Partido importante hoy: preparar para pico post-partido." : ""}
+${quincena ? "Quincena: d\u00eda de cobro, mayor consumo esperado." : ""}
+- Se\u00f1ales comunidad: ${senales.length ? senales.map((s) => `${s.tipo} en ${s.zona}`).join(", ") : "ninguna"}
 
 DEMANDA POR ZONA:
-${demandaZonas.map(z => `- ${z.zona}: ${z.score}/10`).join("\n")}
+${demandaZonas.map((z) => `- ${z.zona}: ${z.score}/10`).join("\n")}
 
-Respond\u00e9 \u00danicamente con el JSON, sin texto antes ni despu\u00e9s, sin markdown, sin explicar tu razonamiento:
+Respond\u00e9 \u00fanicamente con el JSON, sin texto antes ni despu\u00e9s, sin markdown, sin explicar tu razonamiento:
 {
   "resumen": "2-3 oraciones directas en rioplatense sobre c\u00f3mo est\u00e1 la noche",
   "precio_minimo_sugerido": numero,
@@ -120,44 +166,43 @@ Respond\u00e9 \u00danicamente con el JSON, sin texto antes ni despu\u00e9s, sin 
   "factor_lluvia": true|false,
   "nivel_demanda_general": "bajo|medio|alto|muy_alto"
 }`;
+      try {
+        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+          body: JSON.stringify({ model: "openai/gpt-oss-120b", max_tokens: 1800, temperature: 0.3, reasoning_effort: "low", messages: [{ role: "user", content: prompt }] }),
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!r.ok) {
+          console.error("reporte: proveedor", r.status);
+          llm = "error";
+        } else {
+          const gd = await r.json();
+          const raw = String(gd?.choices?.[0]?.message?.content ?? "");
+          const m = raw.match(/\{[\s\S]*\}/);
+          reporte = m ? JSON.parse(m[0]) : {};
+          cache.set(clave, { t: Date.now(), reporte });
+        }
+      } catch (e) {
+        console.error("reporte:", String(e).slice(0, 200));
+        llm = "error";
+      }
+    }
+  }
 
-  const groqRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${groqKey}` },
-    body: JSON.stringify({
-      model: "openai/gpt-oss-120b",
-      max_tokens: 1800,
-      temperature: 0.3,
-      reasoning_effort: "low",
-      messages: [{ role: "user", content: prompt }]
-    })
+  return json(req, {
+    ok: true,
+    reporte,
+    llm,
+    demanda_por_zona: demandaZonas,
+    clima,
+    eventos,
+    hora: ctx.hora,
+    dia: DIAS[ctx.dia_semana as number],
+    score_turno: scoreBase,
+    multiplicador: mult,
+    hay_partido: hayPartido,
+    post_explosion: postExp,
+    quincena,
   });
-
-  const gd   = await groqRes.json();
-  const raw  = gd?.choices?.[0]?.message?.content ?? "";
-  let reporte: Record<string, unknown> = {};
-  try {
-    const m = raw.match(/\{[\s\S]*\}/);
-    reporte = m ? JSON.parse(m[0]) : {};
-  } catch { /* */ }
-
-  return new Response(
-    JSON.stringify({
-      ok: true,
-      reporte,
-      groq_status: groqRes.status,
-      groq_raw_len: raw.length,
-      demanda_por_zona: demandaZonas,
-      clima,
-      eventos,
-      hora:          ctx.hora,
-      dia:           DIAS[ctx.dia_semana as number],
-      score_turno:   scoreBase,
-      multiplicador: mult,
-      hay_partido:   hayPartido,
-      post_explosion: postExp,
-      quincena,
-    }),
-    { headers: { ...CORS, "Content-Type": "application/json" } }
-  );
 });

@@ -1,7 +1,16 @@
+// Driver AI — aeropuertos (endurecido, PROPUESTA 2026-12-20; ver docs/AUDITORIA_SEGURIDAD.md).
+// Cambios vs. v1 desplegada: corrige ReferenceError en cuandoSalir (variable inexistente
+// minutosHastaPicoMin), solo GET y CORS por lista. Sin LLM: no necesita límite de costo.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET,OPTIONS","Access-Control-Allow-Headers":"Content-Type"};
+const ORIGENES=(Deno.env.get("DRIVERAI_CORS_ORIGINS")??"https://driverai-ba.lovable.app").split(",").map(x=>x.trim()).filter(Boolean);
+function corsDe(req:Request):Record<string,string>{
+  const h:Record<string,string>={Vary:"Origin"};
+  const o=req.headers.get("origin");
+  if(o&&ORIGENES.includes(o)){h["Access-Control-Allow-Origin"]=o;h["Access-Control-Allow-Methods"]="GET,OPTIONS";h["Access-Control-Allow-Headers"]="Content-Type";}
+  return h;
+}
 function sb(){return createClient(Deno.env.get("SUPABASE_URL")??"",Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"")};
 
 function proximoPico(patrones:{hora_inicio:number,hora_fin:number,intensidad:string}[], horaActual:number){
@@ -26,7 +35,7 @@ function estadoActual(patrones:{hora_inicio:number,hora_fin:number,intensidad:st
 }
 
 function cuandoSalir(tiempoViajeMin:number, minutosHastaPicoVal:number):string{
-  const salirEnMinutos=Math.max(0,minutosHastaPicoMin-tiempoViajeMin-10);
+  const salirEnMinutos=Math.max(0,Math.round(minutosHastaPicoVal-tiempoViajeMin-10));
   if(salirEnMinutos<=0)return"Salir AHORA";
   if(salirEnMinutos<60)return`Salir en ${salirEnMinutos} min`;
   const h=Math.floor(salirEnMinutos/60);
@@ -35,7 +44,9 @@ function cuandoSalir(tiempoViajeMin:number, minutosHastaPicoVal:number):string{
 }
 
 Deno.serve(async(req:Request)=>{
+  const CORS=corsDe(req);
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+  if(req.method!=="GET")return new Response(JSON.stringify({ok:false,error:"Usá GET"}),{status:405,headers:{...CORS,"Content-Type":"application/json"}});
 
   const hora  = new Date().getHours();
   const minuto= new Date().getMinutes();

@@ -55,7 +55,7 @@ async function callProvider(key: string, user: string, jsonMode = true): Promise
   };
   if (jsonMode) body.response_format = { type: "json_object" };
   if (PROVIDER === "groq" && MODEL.startsWith("openai/gpt-oss")) body.reasoning_effort = "low";
-  const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const r = await fetch(url, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(8000) });
   if (!r.ok) {
     const detalle = (await r.text()).slice(0, 300).replace(/gsk_[A-Za-z0-9]+/g, "[clave]");
     throw new Error(`proveedor ${r.status}: ${detalle}`);
@@ -76,8 +76,14 @@ function clean(a: any) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Usá POST" }, 405);
+  // Cuerpo acotado (8 KB): el contrato v1 manda pregunta ≤ 300 y hasta 15+15 campos cortos.
+  if (Number(req.headers.get("content-length") ?? "0") > 8192) return json({ ok: false, error: "Pedido demasiado grande" }, 413);
   let body: any;
-  try { body = await req.json(); } catch { return json({ ok: false, error: "JSON inválido" }, 400); }
+  try {
+    const buf = await req.arrayBuffer();
+    if (buf.byteLength > 8192) return json({ ok: false, error: "Pedido demasiado grande" }, 413);
+    body = JSON.parse(new TextDecoder().decode(buf));
+  } catch { return json({ ok: false, error: "JSON inválido" }, 400); }
   const pregunta = String(body?.pregunta ?? "").slice(0, 300).trim();
   if (!pregunta) return json({ ok: false, error: "Falta la pregunta" }, 400);
 

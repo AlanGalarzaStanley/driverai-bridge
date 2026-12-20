@@ -1,9 +1,59 @@
+// Driver AI — recomendación de posición (endurecido, PROPUESTA 2026-12-20; ver docs/AUDITORIA_SEGURIDAD.md).
+// Cambios vs. v3 desplegada: solo POST, cuerpo ≤ 2 KB, zona_actual validada (≤ 60), límite diario solo
+// para el tip con LLM (si se supera, responde sin tip), timeout al proveedor y CORS por lista.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"POST,OPTIONS","Access-Control-Allow-Headers":"Content-Type"};
-function sb(){return createClient(Deno.env.get("SUPABASE_URL")??"",Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"")};
-async function cfg(k:string){const{data}=await sb().from("system_config").select("value").eq("key",k).single();return data?.value??""}
+const FUNCION = "posicion";
+const LIMITE_CLIENTE = Number(Deno.env.get("POSICION_LIMITE_CLIENTE") ?? "120");
+const LIMITE_TOTAL = Number(Deno.env.get("POSICION_LIMITE_TOTAL") ?? "4000");
+const MAX_BODY = 2 * 1024;
+const PLATAFORMAS = ["todas", "uber", "didi", "cabify", "indrive"];
+const ORIGENES = (Deno.env.get("DRIVERAI_CORS_ORIGINS") ?? "https://driverai-ba.lovable.app").split(",").map((s) => s.trim()).filter(Boolean);
+
+function headers(req: Request): Record<string, string> {
+  const h: Record<string, string> = { "Content-Type": "application/json", Vary: "Origin" };
+  const o = req.headers.get("origin");
+  if (o && ORIGENES.includes(o)) {
+    h["Access-Control-Allow-Origin"] = o;
+    h["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    h["Access-Control-Allow-Headers"] = "Content-Type, X-DriverAI-Install";
+  }
+  return h;
+}
+const json = (req: Request, d: unknown, s = 200) => new Response(JSON.stringify(d), { status: s, headers: headers(req) });
+
+async function leerJson(req: Request, max: number): Promise<Record<string, unknown> | null> {
+  if (Number(req.headers.get("content-length") ?? "0") > max) return null;
+  const buf = await req.arrayBuffer();
+  if (buf.byteLength > max) return null;
+  if (buf.byteLength === 0) return {};
+  try {
+    const v = JSON.parse(new TextDecoder().decode(buf));
+    return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  } catch { return {}; }
+}
+
+async function clienteId(req: Request): Promise<string> {
+  const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "desconocido";
+  const inst = (req.headers.get("x-driverai-install") ?? "").slice(0, 64);
+  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${inst || ip}|driverai`)));
+  return Array.from(h.slice(0, 12)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function sb() {
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
+}
+
+async function cfg(k: string) {
+  const { data } = await sb().from("system_config").select("value").eq("key", k).single();
+  return (data?.value as string) ?? "";
+}
+
+async function permitido(req: Request): Promise<boolean> {
+  const r = await sb().rpc("driverai_contar", { p_funcion: FUNCION, p_cliente: await clienteId(req), p_limite_cliente: LIMITE_CLIENTE, p_limite_total: LIMITE_TOTAL });
+  return !r.error && r.data === true; // si el límite no está disponible, no se gasta LLM
+}
 
 const ZONAS_CERCANAS:Record<string,string[]>={
   "Microcentro": ["Palermo","Recoleta","San Telmo","Belgrano","Puerto Madero"],
@@ -70,66 +120,68 @@ async function getScoreZona(zona:string,hora:number,dia:number,ctx:Record<string
   return Math.round(score);
 }
 
-Deno.serve(async(req:Request)=>{
-  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+const DIAS = ["domingo", "lunes", "martes", "mi\u00e9rcoles", "jueves", "viernes", "s\u00e1bado"];
 
-  const body=await req.json().catch(()=>({}));
-  const{zona_actual,plataforma="todas"}=body;
-  if(!zona_actual)return new Response(JSON.stringify({error:"zona_actual requerida"}),{status:400,headers:{...CORS,"Content-Type":"application/json"}});
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: headers(req) });
+  if (req.method !== "POST") return json(req, { ok: false, error: "Usá POST" }, 405);
 
-  const groqKey=await cfg("GROQ_API_KEY");
-  const hora=new Date().getHours();
-  const dia=new Date().getDay();
+  const body = await leerJson(req, MAX_BODY);
+  if (body === null) return json(req, { ok: false, error: "Pedido demasiado grande" }, 413);
+  const zona_actual = typeof body.zona_actual === "string" ? body.zona_actual.trim().slice(0, 60) : "";
+  if (!zona_actual) return json(req, { ok: false, error: "zona_actual requerida" }, 400);
+  const plataforma = PLATAFORMAS.includes(String(body.plataforma ?? "todas")) ? String(body.plataforma ?? "todas") : "todas";
 
-  const{data:ctx}=await sb().rpc("get_contexto_turno");
+  const hora = new Date().getHours();
+  const dia = new Date().getDay();
+  const { data: ctx } = await sb().rpc("get_contexto_turno");
 
-  const scoreActual=await getScoreZona(zona_actual,hora,dia,ctx??{},0);
+  const scoreActual = await getScoreZona(zona_actual, hora, dia, ctx ?? {}, 0);
+  const zonasCercanas = getZonasCercanas(zona_actual).slice(0, 5);
+  const scoresZonas = await Promise.all(zonasCercanas.map(async (z, i) => ({ zona: z, score: await getScoreZona(z, hora, dia, ctx ?? {}, i + 1) })));
+  const rankeadas = scoresZonas.sort((a, b) => b.score - a.score);
+  const mejor = rankeadas[0];
+  const decision = mejor.score > scoreActual + 1 ? "moverte" : "quedarte";
 
-  const zonasCercanas=getZonasCercanas(zona_actual).slice(0,5);
-  const scoresPromises=zonasCercanas.map(async (z,i)=>({
-    zona:z,
-    score:await getScoreZona(z,hora,dia,ctx??{},i+1)
-  }));
-  const scoresZonas=await Promise.all(scoresPromises);
-  const rankeadas=scoresZonas.sort((a,b)=>b.score-a.score);
-  const mejor=rankeadas[0];
-
-  const decision=mejor.score>scoreActual+1?"moverte":"quedarte";
-
-  let tip="";
-  if(groqKey){
-    try{
-      const dias=["domingo","lunes","martes","mi\u00e9rcoles","jueves","viernes","s\u00e1bado"];
-      const r=await fetch("https://api.groq.com/openai/v1/chat/completions",{
-        method:"POST",
-        headers:{"Content-Type":"application/json","Authorization":`Bearer ${groqKey}`},
-        body:JSON.stringify({model:"openai/gpt-oss-120b",max_tokens:400,temperature:0.3,reasoning_effort:"low",
-          messages:[{
-            role:"user",
-            content:`Conductor en ${zona_actual}, score ${scoreActual}/10. ${decision==="moverte"?`Se recomienda ir a ${mejor.zona} (score ${mejor.score}/10)`:"Se recomienda quedarse"}. Son las ${hora}:00 del ${dias[dia]}. Clima: ${ctx?.clima?(ctx.clima as Record<string,unknown>).lluvia_ahora?"lluvia":"seco":"ok"}. Responde SOLO con una oracion de tip en rioplatense, sin explicar tu razonamiento, sin introducir la respuesta.`
-          }]
-        })
-      });
-      const d=await r.json();
-      tip=(d?.choices?.[0]?.message?.content??"").trim();
-    }catch{}
+  let tip = "";
+  if (await permitido(req)) {
+    const groqKey = await cfg("GROQ_API_KEY");
+    if (groqKey) {
+      try {
+        const lluvia = ctx?.clima ? ((ctx.clima as Record<string, unknown>).lluvia_ahora ? "lluvia" : "seco") : "ok";
+        const r = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b", max_tokens: 400, temperature: 0.3, reasoning_effort: "low",
+            messages: [{
+              role: "user",
+              content: `Conductor en ${zona_actual} (${plataforma}), score ${scoreActual}/10. ${decision === "moverte" ? `Se recomienda ir a ${mejor.zona} (score ${mejor.score}/10)` : "Se recomienda quedarse"}. Son las ${hora}:00 del ${DIAS[dia]}. Clima: ${lluvia}. Responde SOLO con una oracion de tip en rioplatense, sin explicar tu razonamiento, sin introducir la respuesta.`,
+            }],
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (r.ok) {
+          const d = await r.json();
+          tip = String(d?.choices?.[0]?.message?.content ?? "").trim().slice(0, 300);
+        } else console.error("posicion: proveedor", r.status);
+      } catch (e) { console.error("posicion:", String(e).slice(0, 200)); }
+    }
   }
 
-  const espera=decision==="quedarte"
-    ?Math.round(15/Math.max(scoreActual,1)*5)
-    :Math.round(15/Math.max(mejor.score,1)*5);
+  const espera = decision === "quedarte" ? Math.round(15 / Math.max(scoreActual, 1) * 5) : Math.round(15 / Math.max(mejor.score, 1) * 5);
 
-  return new Response(JSON.stringify({
-    ok:true,
+  return json(req, {
+    ok: true,
     zona_actual,
-    score_actual:scoreActual,
+    score_actual: scoreActual,
     decision,
-    zona_recomendada:decision==="moverte"?mejor.zona:zona_actual,
-    score_recomendado:decision==="moverte"?mejor.score:scoreActual,
-    alternativas:rankeadas.slice(0,3),
-    espera_estimada_min:espera,
+    zona_recomendada: decision === "moverte" ? mejor.zona : zona_actual,
+    score_recomendado: decision === "moverte" ? mejor.score : scoreActual,
+    alternativas: rankeadas.slice(0, 3),
+    espera_estimada_min: espera,
     tip,
-    clima:ctx?.clima,
-    hay_partido:ctx?.hay_partido,
-  }),{headers:{...CORS,"Content-Type":"application/json"}});
+    clima: ctx?.clima,
+    hay_partido: ctx?.hay_partido,
+  });
 });
