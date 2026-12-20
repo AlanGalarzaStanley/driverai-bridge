@@ -13,11 +13,11 @@ Datos al 2026-12-20 (conteos): `conductores` 1 fila (con teléfono, sin PIN), `v
 | ID | Severidad | Hallazgo | Estado |
 |---|---|---|---|
 | SEC-01 | Crítica | `system_config` legible y modificable con la clave pública (3 claves de proveedores) | Cierre **aplicado** 2026-12-20; rotación de claves **pendiente del propietario** |
-| SEC-02 | Alta | `driverai-registro`: `GET ?tel=` y alta con teléfono existente devuelven `id` y `qr_token` sin PIN | Propuesta |
-| SEC-03 | Alta | `driverai-proxy`: clave por defecto `driverai-dev` y reenvío del cuerpo entero a Groq | Propuesta |
-| SEC-04 | Alta | `driverai-reporte`, `-posicion`, `-ocr`, `-proxy` llaman a Groq sin límite de uso | Propuesta |
-| SEC-05 | Media | `driverai-registro`: PIN en claro, sin límite de intentos ni validación | Propuesta |
-| SEC-06 | Media | `driverai-ocr`: acepta `conductor_id` del cliente, guarda y devuelve texto crudo del modelo, sin tope de imagen | Propuesta |
+| SEC-02 | Alta | `driverai-registro`: `GET ?tel=` y alta con teléfono existente devuelven `id` y `qr_token` sin PIN | **Desplegado** 2026-12-20 (v3, en 410) |
+| SEC-03 | Alta | `driverai-proxy`: clave por defecto `driverai-dev` y reenvío del cuerpo entero a Groq | **Desplegado** 2026-12-20 (v6, en 410) |
+| SEC-04 | Alta | `driverai-reporte`, `-posicion`, `-ocr`, `-proxy` llaman a Groq sin límite de uso | Ocr y proxy apagados (desplegado); reporte y posición: propuesta |
+| SEC-05 | Media | `driverai-registro`: PIN en claro, sin límite de intentos ni validación | **Desplegado** 2026-12-20 (v3, en 410) |
+| SEC-06 | Media | `driverai-ocr`: acepta `conductor_id` del cliente, guarda y devuelve texto crudo del modelo, sin tope de imagen | **Desplegado** 2026-12-20 (v4, en 410) |
 | SEC-07 | Media | Sin tope de tamaño de cuerpo ni validación de entrada; errores que reenvían mensajes de la base o del proveedor | Propuesta |
 | SEC-08 | Media | Límite por cliente evitable (id de instalación y `x-forwarded-for` los manda el cliente) | Mitigado por tope total; documentado |
 | SEC-09 | Media | Sin retención definida para contadores, señales y `raw_ocr` | Propuesta |
@@ -93,10 +93,11 @@ Datos al 2026-12-20 (conteos): `conductores` 1 fila (con teléfono, sin PIN), `v
 
 Orden: primero la migración (crea `driverai_contar`), después las funciones. Si se despliegan antes, reporte y posición responden sin LLM y proxy/ocr devuelven 429.
 
+Ya desplegadas el 2026-12-20 (commit `e9e3385`): `driverai-registro` v3, `driverai-proxy` v6 y `driverai-ocr` v4. Verificado por el agente raíz: las tres responden 410 "Función desactivada" y el copiloto sigue ok. Quedan así hasta que alguien defina `*_HABILITADO=1` (y `DRIVERAI_SECRET` en el proxy); para volver a usarlas hace falta antes la migración (`driverai_contar`).
+
 1. Migración `supabase/migrations/20261220_driverai_endurecimiento_seguridad.sql`.
-2. Funciones: `driverai-reporte`, `driverai-posicion`, `driverai-aeropuerto`, `driverai-copiloto`, `driverai-proxy`, `driverai-ocr`, `driverai-registro` (todas con `verify_jwt=false`, como hoy).
-3. Tras desplegar `driverai-proxy`, `-ocr` y `-registro` quedan en 410 hasta que alguien defina su variable `*_HABILITADO=1` (y `DRIVERAI_SECRET` en el proxy).
-4. Opcional: `select cron.schedule('driverai-retencion', '17 6 * * *', 'select public.driverai_retencion()');`
-5. Propietario: rotar `GROQ_API_KEY`, `SERPER_API_KEY` y `FOURSQUARE_API_KEY`.
+2. Funciones: `driverai-reporte`, `driverai-posicion`, `driverai-aeropuerto`, `driverai-copiloto` (con `verify_jwt=false`, como hoy).
+3. Opcional: `select cron.schedule('driverai-retencion', '17 6 * * *', 'select public.driverai_retencion()');`
+4. Propietario: rotar `GROQ_API_KEY`, `SERPER_API_KEY` y `FOURSQUARE_API_KEY`.
 
 Contrato con la app: reporte y posición conservan todos los campos que lee `DriverAiApi` (se quitan solo `groq_status` y `groq_raw_len`, que la app no usa; se agrega `llm`). Hay pruebas unitarias para la respuesta sin LLM y para el encabezado de instalación.

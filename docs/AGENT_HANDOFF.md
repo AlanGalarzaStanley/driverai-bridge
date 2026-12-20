@@ -1,9 +1,9 @@
 # Handoff — Auditoría de seguridad backend y cliente (2026-12-20)
 
 - **Rama:** `perplexity/consol-backend-2026-12-20`, desde `bf37d14` (`perplexity/consolidacion-2026-12-20`). `main` no se tocó; sin force push ni Release.
-- **Qué cambió:** código desplegado de las 7 funciones `driverai-*` versionado en `supabase/functions/` y después endurecido (PROPUESTA, sin desplegar); migraciones `20261220_driverai_cerrar_system_config.sql` (aplicada) y `20261220_driverai_endurecimiento_seguridad.sql` (PROPUESTA); la app manda el id de instalación también a reporte y posición. Detalle y estado en [AUDITORIA_SEGURIDAD.md](AUDITORIA_SEGURIDAD.md); decisiones D-F7-SEC-01..06.
+- **Qué cambió:** código desplegado de las 7 funciones `driverai-*` versionado en `supabase/functions/` y después endurecido (`-registro`, `-proxy` y `-ocr` desplegados 2026-12-20 y apagados con 410; el resto PROPUESTA); migraciones `20261220_driverai_cerrar_system_config.sql` (aplicada) y `20261220_driverai_endurecimiento_seguridad.sql` (PROPUESTA); la app manda el id de instalación también a reporte y posición. Detalle y estado en [AUDITORIA_SEGURIDAD.md](AUDITORIA_SEGURIDAD.md); decisiones D-F7-SEC-01..06.
 - **Validación local:** `deno check` de las 7 funciones sin errores; prueba local de hash/verificación de PIN; `BackendTest` 12/12 (Gradle con `ANDROID_HOME=/home/user/android`).
-- **Pendiente:** propietario rota GROQ/SERPER/FOURSQUARE; con autorización, aplicar la migración propuesta y luego desplegar las funciones (orden en la auditoría).
+- **Pendiente:** propietario rota GROQ/SERPER/FOURSQUARE; con autorización, aplicar la migración propuesta y luego desplegar reporte, posición, aeropuerto y copiloto (orden en la auditoría).
 
 ---
 
