@@ -77,6 +77,8 @@ sealed class ApiResult<out T> {
 class DriverAiApi(
     private val baseUrl: String,
     private val client: OkHttpClient = defaultClient(),
+    /** Id anónimo de instalación para el límite de uso del servidor. Nunca teléfono ni nombre. */
+    private val installId: () -> String? = { null },
 ) {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -93,6 +95,7 @@ class DriverAiApi(
         val req = Request.Builder().url(baseUrl.trimEnd('/') + "/" + fn)
             .post(body.toRequestBody(jsonType))
             .header("Accept", "application/json")
+            .apply { installId()?.take(64)?.let { header("X-DriverAI-Install", it) } }
             .build()
         try {
             client.newCall(req).execute().use { resp ->
