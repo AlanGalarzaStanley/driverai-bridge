@@ -55,6 +55,24 @@ class BackendTest {
         assertEquals("""{"zona_actual":"Microcentro"}""", req.body.readUtf8())
     }
 
+    @Test fun idDeInstalacion_seEnviaSoloSiExiste() = runBlocking {
+        server.enqueue(MockResponse().setBody(posicionJson))
+        api.posicion("Microcentro")
+        assertNull(server.takeRequest().getHeader("X-DriverAI-Install"))
+        val conId = DriverAiApi(server.url("/functions/v1/").toString(), installId = { "inst-123" })
+        server.enqueue(MockResponse().setBody(posicionJson))
+        conId.posicion("Microcentro")
+        assertEquals("inst-123", server.takeRequest().getHeader("X-DriverAI-Install"))
+    }
+
+    /** Servidor endurecido con el límite del LLM agotado: responde ok=true sin reporte del modelo. */
+    @Test fun reporteSinLlm_porLimite_noRompe() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"ok":true,"reporte":{},"llm":"limite","demanda_por_zona":[{"zona":"Lomas","score":7}],"hora":21}"""))
+        val r = api.reporte() as ApiResult.Ok
+        assertNull(r.value.reporte!!.mejor_zona_ahora)
+        assertEquals(1, r.value.demanda_por_zona.size)
+    }
+
     @Test fun camposFaltantesONuevos_noRompen() = runBlocking {
         server.enqueue(MockResponse().setBody("""{"ok":true,"campo_nuevo":123,"reporte":{"zonas_rankeadas":[{"zona":"Flores"}]}}"""))
         val r = api.reporte() as ApiResult.Ok

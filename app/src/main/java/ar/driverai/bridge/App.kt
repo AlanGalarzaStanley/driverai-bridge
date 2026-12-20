@@ -79,8 +79,8 @@ class AppGraph(val app: DriverAiApp) {
     val historyRepo = HistoryRepository(app.driverStore)
     val walletRepo = MoneyLedgerRepository(app.driverStore)
     val vehicleRepo = VehicleRecordsRepository(app.driverStore)
-    val api = DriverAiApi(BuildConfig.BACKEND_BASE_URL)
-    /** Identificador anónimo y aleatorio de esta instalación: solo sirve para el límite diario del copiloto con IA. */
+    val api = DriverAiApi(BuildConfig.BACKEND_BASE_URL, installId = { installId })
+    /** Identificador anónimo y aleatorio de esta instalación: solo sirve para los límites diarios del servidor (copiloto, reporte, posición). */
     val installId: String by lazy {
         val prefs = app.getSharedPreferences("driverai_install", android.content.Context.MODE_PRIVATE)
         prefs.getString("id", null) ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("id", it).apply() }
