@@ -93,3 +93,33 @@
 - **Alternativas descartadas:** convertir la hora de consulta en “actualización de fuente”; tratar una fuente caída como cero eventos; conservar señales IA vencidas dentro del índice.
 - **Consecuencia:** el Radar puede mostrar menos señales cuando están viejas. Eso es preferible a crear falsa precisión; la UI debe explicar el motivo y mantener la hora de consulta separada de la actualización de fuente.
 - **Límite de datos en vivo:** el mapa de calor de Uber Driver se trata como observación manual del conductor hasta que exista un feed/API autorizado. No se presupone acceso privado ni se automatiza la app de transporte.
+
+## 2026-12-20 — Consolidación de demanda (PR #30, #23, #24)
+
+### D-F7-DEM-01 · Lógica del PR #30 ya presente en la base: no se duplica
+- **Hallazgo:** la base (`bf37d14`) ya tenía, con nombres propios, casi todo el PR #30: exclusión de señales vencidas (`DemandRadar.isStale`, más estricta que el PR porque además caduca por antigüedad según tipo), `deduplicateSignals` con el mismo criterio, `SignalFactType` ampliado (CONFIRMADO, ESTIMADO), metadatos de frescura y asistencia en `DemandSignal` y `AiReport`, prompt con procedencia y la línea de destino «oportunidad estimada … índice relativo».
+- **Decisión:** no se hizo cherry-pick de ningún commit del PR #30; se conservan los nombres y la UI actuales. Los tests del PR equivalen a `senalVencidaNoAportaAlRadar`, `senalesDuplicadasNoInflanElIndice`, `parse_preservaProcedenciaAforoAsistenciaYVigencia`, `parse_sinTimestampDeFuenteReduceConfianza` y `zonaDeDestino_combinaConElRadar`, que ya existían.
+
+### D-F7-DEM-02 · Capacidad del catálogo y aforo publicado, separados en las fichas
+- **Problema:** la ficha de evento mostraba `reportedCapacity ?: capacidad del catálogo` en una sola línea «Capacidad del lugar»: el conductor no podía saber si el número venía del catálogo de DriverAI o de la fuente. La lista de señales mostraba solo la del catálogo como «aforo».
+- **Decisión:** `RadarSheetText.capacityLines` (función pura con test) emite líneas separadas, o una sola si coinciden, siempre seguidas del aviso «no es asistencia confirmada ni cantidad de viajes». Se usa en el mapa y en la lista sin cambiar el diseño (mismas `SheetLine`/`SectionCaption`).
+
+### D-F7-DEM-03 · Alias del esquema del PR #30 en el informe IA
+- **Problema:** un informe generado con el prompt del PR #30 traía `vigencia_hasta` y `estado_entradas`; la base solo leía `valido_hasta` y `entradas_agotadas`, así que la vigencia se perdía y la confianza quedaba recortada sin motivo visible.
+- **Decisión:** aceptar `vigencia_hasta` como alias y `estado_entradas` solo con valores conocidos (`agotadas_confirmadas`, `venta_activa`); cualquier otro texto se descarta en lugar de guardarse como estado de entradas.
+
+### D-F7-DEM-04 · Test de duplicados en toda la ventana de impacto
+- **Decisión:** el test existente comparaba una sola franja. Ahora compara índice y confianza en cada franja de la ventana de impacto (equivalente a `30a9971` del PR #30) y verifica que se conserva la señal con mejor evidencia.
+
+### D-F7-DEM-05 · Limpieza de `DemandSignal.isValid`
+- **Decisión:** se quitaron cinco condiciones repetidas por una integración anterior. El resultado de la validación no cambia.
+
+### D-F7-DEM-06 · `docs/DEMANDA_PREDICTIVA_FUSION.md` reescrito contra el código
+- **Decisión:** se porta el documento pero acotado a las reglas implementadas, con tabla regla → código → test, y la tabla de nombres de campos actuales vs. alias del PR #30. El diseño amplio sigue en `DEMAND_INTELLIGENCE_FUSION.md`.
+- **Descartado:** «Economía visual universal» con ✓/✕/! (contradice `LENGUAJE_VISUAL.md`, que prohíbe emojis/símbolos sueltos) y «conservar todas las fuentes corroborantes» como hecho (el código conserva solo la mejor; queda como pendiente).
+
+### D-F7-DEM-07 · `VehicleWearTest` del PR #23
+- **Decisión:** se porta sin cambios (`data/VehicleWearTest.kt`): la API `WearItem`/`VehicleWear` no cambió. Se superpone en parte con `DemandSymbolsWearTest` (ítem más rápido, falta de precio, 0 km) pero agrega intervalo solo por tiempo, agregación mensual/anual exacta y reserva por km 0 cuando falta el precio. Se conserva por esa cobertura extra.
+
+### D-F7-DEM-08 · `docs/PRODUCT_DECISION_ENGINE.md` del PR #24, con estado real
+- **Decisión:** se porta con una sección «Estado en el código». Corrige lo que el texto podía dar a entender: `StrategicOfferAdvisor` existe como modelo puro con tests pero no está conectado a la tarjeta; los dos veredictos no existen en la UI; el máximo de recogida en `OfferEvaluator` es una falla, no una regla blanda; no hay planificación de GNC ni feedback de reposicionamiento por viaje.
