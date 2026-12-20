@@ -227,4 +227,22 @@ class RadarMapLayoutTest {
         assertEquals("según informe IA (verificar)", RadarSheetText.endInfo(signal("c", "bombonera", "la_boca", endAt = t0 + 1, origin = SignalOrigin.IA_EXTERNA)).second)
         assertTrue(RadarSheetText.CAPACIDAD_AVISO.contains("no es asistencia confirmada"))
     }
+
+    @Test fun fichaDeEventoSeparaCapacidadDelCatalogoDelAforoPublicado() {
+        val fmt: (Int) -> String = { it.toString() }
+        val both = RadarSheetText.capacityLines(catalogCapacity = 54_000, reportedCapacity = 49_000, format = fmt)
+        assertTrue(both.any { it.contains("catálogo") && it.contains("54000") })
+        assertTrue(both.any { it.contains("publicado por la fuente") && it.contains("49000") })
+        assertFalse("no se mezclan en una misma línea", both.any { it.contains("54000") && it.contains("49000") })
+        assertEquals(RadarSheetText.CAPACIDAD_AVISO, both.last())
+        val onlyReported = RadarSheetText.capacityLines(null, 15_000, fmt)
+        assertTrue(onlyReported.none { it.contains("catálogo DriverAI") })
+        assertTrue(onlyReported.first().contains("publicado por la fuente"))
+        val same = RadarSheetText.capacityLines(15_000, 15_000, fmt)
+        assertEquals(2, same.size)
+        assertTrue(same.first().contains("coinciden"))
+        assertTrue(RadarSheetText.capacityLines(null, null, fmt).isEmpty())
+        assertTrue(RadarSheetText.capacityLines(0, 0, fmt).isEmpty())
+        assertTrue("ninguna línea habla de asistencia como dato", both.dropLast(1).none { it.contains("asistencia", ignoreCase = true) })
+    }
 }

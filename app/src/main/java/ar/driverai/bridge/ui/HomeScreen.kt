@@ -65,6 +65,7 @@ import ar.driverai.bridge.R
 import ar.driverai.bridge.capture.DriverAccessibilityService
 import ar.driverai.bridge.capture.EvalRecord
 import ar.driverai.bridge.capture.ScreenCaptureService
+import ar.driverai.bridge.copilot.ShiftBriefSource
 import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.MoneyTime
 import ar.driverai.bridge.data.ShiftCalculator
@@ -112,6 +113,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     val moneyEntries by g.walletRepo.entries.collectAsState(initial = emptyList())
     val capturing by ScreenCaptureService.running.collectAsState()
     val cache by g.radar.cache.collectAsState()
+    val visibleSurge by g.visibleSurge.collectAsState()
     var a11yOn by remember { mutableStateOf(false) }
     var overlayOk by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -184,6 +186,16 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             shiftStart = shiftStart,
             now = now,
             onRadar = { onNavigate("radar") },
+        )
+
+        ObservedTurnPulseCard(
+            entries = history,
+            shiftStart = shiftStart,
+            now = now,
+            zoneId = ShiftBriefSource.currentZoneId(settings, now),
+            zoneSetAt = settings.currentZoneSetAt,
+            surge = visibleSurge,
+            modifier = Modifier.padding(top = 8.dp),
         )
 
         // Aviso único: eventos del día.
