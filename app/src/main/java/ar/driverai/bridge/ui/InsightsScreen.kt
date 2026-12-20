@@ -25,7 +25,6 @@ import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.insights.FleetReport
 import ar.driverai.bridge.insights.Insights
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -34,7 +33,8 @@ fun InsightsScreen() {
     val ctx = LocalContext.current
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
     val money by g.walletRepo.entries.collectAsState(initial = emptyList())
-    val tz = remember { ZoneId.systemDefault() }
+    // Misma zona que la billetera (Buenos Aires), no la del teléfono.
+    val tz = ar.driverai.bridge.data.MoneyTime.ZONE
     val platforms = remember(history) { Insights.byPlatform(history) }
     val hours = remember(history) { Insights.byHour(history, tz) }
     val best = remember(history) { Insights.bestHours(history, tz) }

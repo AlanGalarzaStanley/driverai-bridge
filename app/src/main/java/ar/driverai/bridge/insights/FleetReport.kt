@@ -3,7 +3,8 @@ package ar.driverai.bridge.insights
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.data.MaintenanceRecord
 import ar.driverai.bridge.data.MoneyEntry
-import ar.driverai.bridge.data.MoneyKind
+import ar.driverai.bridge.data.MoneyCents
+import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.OdometerEntry
 import ar.driverai.bridge.engine.DataSource
 import ar.driverai.bridge.engine.Fmt
@@ -42,7 +43,7 @@ object FleetReport {
         val odometerKm: Double,
         val pendingMaintenance: List<String>,
     ) {
-        val netArs: Double get() = incomeArs - expenseArs
+        val netArs: Double get() = MoneyCents.toArs(Math.round(incomeArs * 100.0) - Math.round(expenseArs * 100.0))
         val adherencePct: Int? get() = if (accepted > 0) (acceptedConvenient * 100 / accepted) else null
     }
 
@@ -63,7 +64,8 @@ object FleetReport {
         fun inWeek(at: Long): Boolean = Instant.ofEpochMilli(at).atZone(tz).toLocalDate().let { !it.isBefore(start) && it.isBefore(end) }
         val h = history.filter { inWeek(it.at) }
         val acc = h.filter(Insights::isAccepted)
-        val m = money.filter { inWeek(it.at) }
+        // Igual que la billetera: centavos y resúmenes importados sin doble conteo.
+        val moneySummary = MoneyLedgerRepository.summarizeRange(money, start, end, tz)
         val odo = odometer.filter { e -> runCatching { LocalDate.parse(e.localDate) }.getOrNull()?.let { !it.isBefore(start) && it.isBefore(end) } == true }
         fun conv(e: HistoryEntry) = e.verdict.equals("CONVIENE", true)
         fun against(e: HistoryEntry) = e.verdict.equals("NO_CONVIENE", true) || e.verdict.equals("NO CONVIENE", true)
@@ -83,8 +85,8 @@ object FleetReport {
             readManual = h.count { it.source == DataSource.MANUAL },
             avgGrossPerHourAccepted = acc.mapNotNull { it.grossPerHour?.takeIf { v -> v.isFinite() && v > 0 } }.takeIf { it.isNotEmpty() }?.average(),
             avgGrossPerKmAccepted = acc.mapNotNull { it.grossPerKm?.takeIf { v -> v.isFinite() && v > 0 } }.takeIf { it.isNotEmpty() }?.average(),
-            incomeArs = m.filter { it.kind == MoneyKind.INCOME }.sumOf { it.amountArs },
-            expenseArs = m.filter { it.kind == MoneyKind.EXPENSE }.sumOf { it.amountArs },
+            incomeArs = moneySummary.incomeArs,
+            expenseArs = moneySummary.expensesArs,
             odometerKm = odo.sumOf { it.drivenKm.coerceAtLeast(0.0) },
             pendingMaintenance = maintenance.filter { it.completedAt == null }
                 .filter { r -> (r.dueOdometerKm != null && lastKm != null && r.dueOdometerKm - lastKm <= 500) || (r.dueDate != null && runCatching { !LocalDate.parse(r.dueDate).isAfter(today.plusDays(7)) }.getOrDefault(false)) }
