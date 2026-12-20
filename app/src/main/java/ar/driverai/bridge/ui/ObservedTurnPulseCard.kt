@@ -57,7 +57,7 @@ fun ObservedTurnPulseCard(
         }
         val extraLine = pulse.maxExtraArs?.let { " · extra máx. visto: ${ar.driverai.bridge.engine.Fmt.ars(it)}" }.orEmpty()
         Text(
-            "Ventana de 30 min$extraLine",
+            "Ventana: últimos hasta 30 min$extraLine",
             style = MaterialTheme.typography.bodySmall,
             color = DriverPalette.text2,
         )
