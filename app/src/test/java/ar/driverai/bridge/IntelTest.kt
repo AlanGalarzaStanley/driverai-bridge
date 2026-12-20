@@ -219,7 +219,20 @@ class IntelTest {
         val one = DemandRadar.forecast(city, listOf(official), now)
         val two = DemandRadar.forecast(city, listOf(official, duplicate), now)
         assertEquals(one.at("villa_crespo", now + 2 * H)!!.index, two.at("villa_crespo", now + 2 * H)!!.index)
+        // En toda la ventana de impacto: ni el índice ni la confianza suben por repetir la noticia.
+        val (from, to) = DemandRadar.impactWindow(official)
+        var t = from
+        while (t <= to) {
+            val a = one.at("villa_crespo", t)
+            val b = two.at("villa_crespo", t)
+            if (a != null && b != null) {
+                assertEquals("índice en ${t - now}", a.index, b.index)
+                assertEquals("confianza en ${t - now}", a.confidence, b.confidence, 1e-9)
+            }
+            t += 30 * 60_000L
+        }
         assertEquals(1, two.signalsUsed.count { it.venueId == "movistar_arena" })
+        assertEquals("official", two.signalsUsed.single { it.venueId == "movistar_arena" }.id)
         assertTrue(two.warnings.any { it.contains("duplicadas") })
     }
 
