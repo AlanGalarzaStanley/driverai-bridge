@@ -4,6 +4,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+/** Hora local de Buenos Aires: el runtime y la base corren en UTC. */
+function ahoraBA(): { fecha: string; hora: number; minuto: number; dia: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const fecha = `${p.year}-${p.month}-${p.day}`;
+  return { fecha, hora: Number(p.hour), minuto: Number(p.minute), dia: new Date(`${fecha}T12:00:00Z`).getUTCDay() };
+}
+
 const FUNCION = "posicion";
 const LIMITE_CLIENTE = Number(Deno.env.get("POSICION_LIMITE_CLIENTE") ?? "120");
 const LIMITE_TOTAL = Number(Deno.env.get("POSICION_LIMITE_TOTAL") ?? "4000");
@@ -132,9 +139,10 @@ Deno.serve(async (req: Request) => {
   if (!zona_actual) return json(req, { ok: false, error: "zona_actual requerida" }, 400);
   const plataforma = PLATAFORMAS.includes(String(body.plataforma ?? "todas")) ? String(body.plataforma ?? "todas") : "todas";
 
-  const hora = new Date().getHours();
-  const dia = new Date().getDay();
-  const { data: ctx } = await sb().rpc("get_contexto_turno");
+  const ba = ahoraBA();
+  const hora = ba.hora;
+  const dia = ba.dia;
+  const { data: ctx } = await sb().rpc("get_contexto_turno", { p_fecha: ba.fecha, p_hora: ba.hora, p_dia: ba.dia });
 
   const scoreActual = await getScoreZona(zona_actual, hora, dia, ctx ?? {}, 0);
   const zonasCercanas = getZonasCercanas(zona_actual).slice(0, 5);
@@ -156,7 +164,7 @@ Deno.serve(async (req: Request) => {
             model: "openai/gpt-oss-120b", max_tokens: 400, temperature: 0.3, reasoning_effort: "low",
             messages: [{
               role: "user",
-              content: `Conductor en ${zona_actual} (${plataforma}), score ${scoreActual}/10. ${decision === "moverte" ? `Se recomienda ir a ${mejor.zona} (score ${mejor.score}/10)` : "Se recomienda quedarse"}. Son las ${hora}:00 del ${DIAS[dia]}. Clima: ${lluvia}. Responde SOLO con una oracion de tip en rioplatense, sin explicar tu razonamiento, sin introducir la respuesta.`,
+              content: `Sos asistente de un conductor de app de viajes (Uber, DiDi, Cabify) que maneja su propio auto en el AMBA. Está en ${zona_actual} (plataforma: ${plataforma}). Índice relativo de la zona: ${scoreActual}/10. ${decision === "moverte" ? `El cálculo sugiere reposicionarse con el auto hacia ${mejor.zona} (índice ${mejor.score}/10).` : "El cálculo sugiere quedarse en la zona."} Son las ${hora}:00 del ${DIAS[dia]}. Clima: ${lluvia}. Escribí UNA sola oración corta en español rioplatense con un consejo práctico para el conductor sobre esa decisión. No inventes datos (ni cantidad de autos, ni tarifas, ni eventos), no hables de transporte público y no expliques tu razonamiento.`,
             }],
           }),
           signal: AbortSignal.timeout(12000),

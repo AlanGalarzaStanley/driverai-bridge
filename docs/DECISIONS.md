@@ -146,3 +146,8 @@
 
 ### D-F7-SEC-06 · Backend versionado en el repo
 - **Decisión:** el código de cada función `driverai-*` vive en `supabase/functions/`. Primero se guardó la copia literal de lo desplegado y después el endurecimiento, para que el diff muestre cada cambio. Lo que está en el repo y no está desplegado se marca "PROPUESTA".
+
+### D-F7-SEC-07 · Hora de Buenos Aires en el backend
+- **Hallazgo (20/12, verificado en producción):** `driverai-reporte`, `driverai-posicion` y `driverai-aeropuerto` usaban `new Date().getHours()` y `get_contexto_turno()` sin parámetros. El runtime y la base corren en UTC, así que todas las recomendaciones salían corridas 3 horas. A las 19:14 de Buenos Aires, aeropuerto respondía "hora 22, últimos vuelos" en lugar del pico vespertino.
+- **Decisión:** helper `ahoraBA()` con `Intl.DateTimeFormat` y la zona `America/Argentina/Buenos_Aires`. Se pasa `p_fecha`, `p_hora` y `p_dia` explícitos a `get_contexto_turno`. Desplegado y verificado: reporte v7, posicion v5 y aeropuerto v3 responden la hora local.
+- **También:** el prompt del consejo de posición generaba frases absurdas ("dejá el auto y tomá el colectivo"). Ahora aclara que es un conductor con auto propio y prohíbe inventar datos y hablar de transporte público.

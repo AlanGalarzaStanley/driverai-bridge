@@ -5,6 +5,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+/** Hora local de Buenos Aires: el runtime y la base corren en UTC. */
+function ahoraBA(): { fecha: string; hora: number; minuto: number; dia: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const fecha = `${p.year}-${p.month}-${p.day}`;
+  return { fecha, hora: Number(p.hour), minuto: Number(p.minute), dia: new Date(`${fecha}T12:00:00Z`).getUTCDay() };
+}
+
 const FUNCION = "reporte";
 const LIMITE_CLIENTE = Number(Deno.env.get("REPORTE_LIMITE_CLIENTE") ?? "60");
 const LIMITE_TOTAL = Number(Deno.env.get("REPORTE_LIMITE_TOTAL") ?? "3000");
@@ -62,8 +69,9 @@ const cache = new Map<string, { t: number; reporte: Record<string, unknown> }>()
 const CACHE_MS = 5 * 60 * 1000;
 
 async function getDemandaZonas(zonas: string[], mult: number, hayPartido: boolean, postExplosion: boolean) {
-  const hora = new Date().getHours();
-  const dia = new Date().getDay();
+  const ba = ahoraBA();
+  const hora = ba.hora;
+  const dia = ba.dia;
   const { data: patrones } = await sb()
     .from("demanda_patrones")
     .select("zona, precio_promedio, total_viajes")
@@ -103,7 +111,8 @@ Deno.serve(async (req: Request) => {
   const zonas = validarZonas(body.zonas);
   const plataforma = PLATAFORMAS.includes(String(body.plataforma ?? "todas")) ? String(body.plataforma ?? "todas") : "todas";
 
-  const { data: ctx } = await sb().rpc("get_contexto_turno");
+  const ba = ahoraBA();
+  const { data: ctx } = await sb().rpc("get_contexto_turno", { p_fecha: ba.fecha, p_hora: ba.hora, p_dia: ba.dia });
   if (!ctx) return json(req, { ok: false, error: "No se pudo armar el contexto" }, 503);
 
   const mult = Number(ctx.multiplicador) || 1;

@@ -4,6 +4,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
+/** Hora local de Buenos Aires: el runtime y la base corren en UTC. */
+function ahoraBA(): { fecha: string; hora: number; minuto: number; dia: number } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const fecha = `${p.year}-${p.month}-${p.day}`;
+  return { fecha, hora: Number(p.hour), minuto: Number(p.minute), dia: new Date(`${fecha}T12:00:00Z`).getUTCDay() };
+}
+
 const ORIGENES=(Deno.env.get("DRIVERAI_CORS_ORIGINS")??"https://driverai-ba.lovable.app").split(",").map(x=>x.trim()).filter(Boolean);
 function corsDe(req:Request):Record<string,string>{
   const h:Record<string,string>={Vary:"Origin"};
@@ -48,8 +55,9 @@ Deno.serve(async(req:Request)=>{
   if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
   if(req.method!=="GET")return new Response(JSON.stringify({ok:false,error:"Usá GET"}),{status:405,headers:{...CORS,"Content-Type":"application/json"}});
 
-  const hora  = new Date().getHours();
-  const minuto= new Date().getMinutes();
+  const ba = ahoraBA();
+  const hora  = ba.hora;
+  const minuto= ba.minuto;
   const client= sb();
 
   // Cargar datos de los dos aeropuertos en paralelo
