@@ -73,7 +73,7 @@ fun ObservedTurnPulseCard(
 private fun PulseMetric(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
-            .driverSurface(DriverRadius.small, top = DriverPalette.sheen, bottom = DriverPalette.surface)
+            .driverSurface(DriverRadius.control, top = DriverPalette.sheen, bottom = DriverPalette.surface)
             .padding(horizontal = 9.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
