@@ -151,3 +151,34 @@
 - **Hallazgo (20/12, verificado en producción):** `driverai-reporte`, `driverai-posicion` y `driverai-aeropuerto` usaban `new Date().getHours()` y `get_contexto_turno()` sin parámetros. El runtime y la base corren en UTC, así que todas las recomendaciones salían corridas 3 horas. A las 19:14 de Buenos Aires, aeropuerto respondía "hora 22, últimos vuelos" en lugar del pico vespertino.
 - **Decisión:** helper `ahoraBA()` con `Intl.DateTimeFormat` y la zona `America/Argentina/Buenos_Aires`. Se pasa `p_fecha`, `p_hora` y `p_dia` explícitos a `get_contexto_turno`. Desplegado y verificado: reporte v7, posicion v5 y aeropuerto v3 responden la hora local.
 - **También:** el prompt del consejo de posición generaba frases absurdas ("dejá el auto y tomá el colectivo"). Ahora aclara que es un conductor con auto propio y prohíbe inventar datos y hablar de transporte público.
+
+## 2026-12-20 — Auditoría financiera (ver `docs/AUDITORIA_FINANCIERA.md`)
+
+### D-F7-FIN-01 · Centavos en el dominio, Double en el almacenamiento
+- **Decisión:** toda suma, resta y comparación de dinero se hace en `Long` centavos (`MoneyCents`). El JSON guardado y el de las copias de seguridad siguen usando `amountArs: Double`.
+- **Por qué:** con el tope de 1e8 ARS (1e10 centavos, menos que 2^53), un Double con hasta dos decimales se recupera exacto con `round(x·100)`. Cambiar el esquema (agregar `amountCents` o pasar a una versión 2 de la copia) habría hecho que las versiones anteriores de la app rechacen copias nuevas, y habría dejado dos fuentes de verdad.
+- **Migración:** al leer, los importes válidos se normalizan a su valor canónico. Los inválidos se conservan sin cambios (no se borra nada), pero no se suman y se cuentan en `invalidAmountCount`.
+
+### D-F7-FIN-02 · La billetera nunca descarta movimientos
+- **Decisión:** se elimina `takeLast(MAX_ENTRIES)` y el tope pasa de 3000 a 10.000. Al llegar, el alta falla con un mensaje claro (`LEDGER_FULL`).
+- **Alternativa descartada:** seguir descartando los más viejos, porque cambia en silencio los totales de meses anteriores.
+
+### D-F7-FIN-03 · Idempotencia y corrección de cobros
+- **Decisión:** el diálogo de alta manual genera un `requestId` al abrirse, que se usa como id del movimiento. El cobro de un viaje ya era único por `tripHistoryId`. Al corregirlo se conserva la hora original. Borrar un movimiento manual se puede deshacer con `restore`, que es idempotente.
+
+### D-F7-FIN-04 · Zona horaria de la plata
+- **Decisión:** los cortes de día de la billetera, los informes y el CSV usan siempre `America/Argentina/Buenos_Aires` (`MoneyTime.ZONE`), no la zona del teléfono.
+- **Por qué:** el ledger es en ARS y la única ciudad soportada es AMBA, que ya usa esa zona en el Radar. Si se suman ciudades de otros países, la zona deberá salir del `CityPack` elegido.
+
+### D-F7-FIN-05 · Jornada que cruza medianoche
+- **Decisión:** si hay un turno abierto que empezó un día anterior y tiene 20 h o menos, «Cobrado» y la meta diaria suman desde el día de inicio del turno, con la etiqueta «Cobrado jornada». Si no, se usa el día calendario. En Plata, «hoy» sigue siendo el día calendario.
+
+### D-F7-FIN-06 · Copia de seguridad: integridad, no autenticidad
+- **Decisión:** además del checksum, la importación valida el contenido con las reglas de la billetera (importe, ids únicos, períodos) y rechaza la copia entera si algo falla. La copia automática previa a importar se restaura sin esa validación, para que deshacer siempre funcione.
+- **Límite:** el SHA-256 no lleva clave, así que quien edite el archivo puede recalcularlo. Un HMAC necesitaría un secreto compartido entre teléfonos (una contraseña del usuario). Queda fuera de este alcance.
+
+### D-F7-FIN-07 · Una sola regla de totales
+- **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
+
+### D-F7-FIN-08 · Doble confirmación y visualización con centavos
+- **Decisión:** se pide un segundo «Sí, guardar» cuando el cobro es 3 veces la tarifa ofrecida o más, o cuando un movimiento llega a $1.000.000. No se bloquea el guardado. Los importes reales se muestran con centavos cuando los hay (`$1.234,50`) para que cobrado − gastos = balance también en pantalla. Las estimaciones siguen en pesos enteros.

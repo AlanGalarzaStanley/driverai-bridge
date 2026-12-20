@@ -34,6 +34,9 @@ import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.data.JournalResult
 import ar.driverai.bridge.data.MoneyAmountParser
+import ar.driverai.bridge.data.MoneyCents
+import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.PaymentSanity
 import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.Verdict
@@ -56,6 +59,10 @@ fun HistoryScreen() {
     var actualMinutesText by remember { mutableStateOf("") }
     var paymentText by remember { mutableStateOf("") }
     var dialogError by remember { mutableStateOf<String?>(null) }
+    // Evita doble toque: mientras se guarda, el botón queda deshabilitado.
+    var saving by remember { mutableStateOf(false) }
+    // Segunda confirmación pendiente para un importe sospechoso (importe y motivo).
+    var paymentRecheck by remember { mutableStateOf<Pair<Double, String>?>(null) }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)) {
         ScreenTitle("", "Historial de ofertas", "De la oferta al viaje y al cobro")
@@ -93,7 +100,7 @@ fun HistoryScreen() {
                             Text("Datos reales que anotaste: ${entry.actualDistanceKm?.let { Fmt.num(it, 1) + " km" } ?: "km sin cargar"} · ${entry.actualDurationMin?.let { Fmt.num(it, 0) + " min" } ?: "tiempo sin cargar"}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                         if (entry.tripStatus == TripStatus.PAID) {
-                            Text("Ingreso cobrado y vinculado: ${entry.actualIncomeArs?.let(Fmt::ars) ?: "revisar importe"}. No es ganancia neta.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text, modifier = Modifier.padding(top = 4.dp))
+                            Text("Ingreso cobrado y vinculado: ${entry.actualIncomeArs?.let(Fmt::arsCents) ?: "revisar importe"}. No es ganancia neta.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text, modifier = Modifier.padding(top = 4.dp))
                         }
                         TripActions(
                             entry = entry,
@@ -107,8 +114,9 @@ fun HistoryScreen() {
                             onCancel = { scope.launch { g.historyRepo.cancelTrip(entry.id) } },
                             onRestore = { scope.launch { g.historyRepo.restoreObserved(entry.id) } },
                             onPayment = {
-                                paymentText = entry.actualIncomeArs?.let(::formatInput) ?: ""
+                                paymentText = entry.actualIncomeArs?.let(MoneyCents::editText) ?: ""
                                 dialogError = null
+                                paymentRecheck = null
                                 paymentTarget = entry
                             },
                             onUndoPayment = { undoPaymentTarget = entry },
@@ -162,6 +170,7 @@ fun HistoryScreen() {
                                 JournalResult.INVALID_TRANSITION -> dialogError = "El estado cambió. Actualizá el historial antes de continuar."
                                 JournalResult.INVALID_AMOUNT -> dialogError = "Revisá los valores reales ingresados."
                                 JournalResult.NOT_FOUND -> dialogError = "La oferta ya no está en el historial."
+                                JournalResult.LEDGER_FULL -> dialogError = MoneyLedgerRepository.LEDGER_FULL_MESSAGE
                             }
                         }
                     }
@@ -172,31 +181,60 @@ fun HistoryScreen() {
     }
 
     paymentTarget?.let { entry ->
+        fun save(amount: Double) {
+            if (saving) return
+            saving = true
+            scope.launch {
+                try {
+                    when (g.historyRepo.recordTripPayment(entry.id, amount)) {
+                        JournalResult.UPDATED -> { paymentTarget = null; paymentRecheck = null }
+                        JournalResult.INVALID_AMOUNT -> dialogError = "El importe no es válido."
+                        JournalResult.INVALID_TRANSITION -> dialogError = "Primero registrá el viaje como completado."
+                        JournalResult.NOT_FOUND -> dialogError = "La oferta ya no está en el historial."
+                        JournalResult.LEDGER_FULL -> dialogError = MoneyLedgerRepository.LEDGER_FULL_MESSAGE
+                    }
+                } finally {
+                    saving = false
+                }
+            }
+        }
+        val recheck = paymentRecheck
         AlertDialog(
-            onDismissRequest = { paymentTarget = null },
-            title = { Text(if (entry.tripStatus == TripStatus.PAID) "Corregir cobro" else "Registrar cobro real") },
+            onDismissRequest = { paymentTarget = null; paymentRecheck = null },
+            title = { Text(if (recheck != null) "¿Confirmás el importe?" else if (entry.tripStatus == TripStatus.PAID) "Corregir cobro" else "Registrar cobro real") },
             text = {
                 Column {
-                    Text("Ingresá lo efectivamente recibido por este viaje. Pasa a Plata y lo podés corregir.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                    OutlinedTextField(paymentText, { paymentText = it; dialogError = null }, label = { Text("Importe cobrado en ARS") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag("trip_actual_income"))
+                    if (recheck != null) {
+                        Text("Revisá: ${Fmt.arsCents(recheck.first)} ${recheck.second}. Si es correcto, confirmalo; si no, corregilo.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("trip_income_recheck"))
+                    } else {
+                        Text("Ingresá lo efectivamente recibido por este viaje. Pasa a Plata y lo podés corregir.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                        OutlinedTextField(paymentText, { paymentText = it; dialogError = null }, label = { Text("Importe cobrado en ARS") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag("trip_actual_income"))
+                    }
                     dialogError?.let { Text(it, color = Red, style = MaterialTheme.typography.bodySmall) }
                 }
             },
             confirmButton = {
                 Button(onClick = {
-                    val amount = MoneyAmountParser.parse(paymentText)
-                    if (amount == null) dialogError = "Ingresá un importe válido mayor que cero (por ejemplo 12.500 o 12.500,50)."
-                    else scope.launch {
-                        when (g.historyRepo.recordTripPayment(entry.id, amount)) {
-                            JournalResult.UPDATED -> paymentTarget = null
-                            JournalResult.INVALID_AMOUNT -> dialogError = "El importe no es válido."
-                            JournalResult.INVALID_TRANSITION -> dialogError = "Primero registrá el viaje como completado."
-                            JournalResult.NOT_FOUND -> dialogError = "La oferta ya no está en el historial."
+                    if (recheck != null) {
+                        save(recheck.first)
+                    } else {
+                        val amount = MoneyAmountParser.parse(paymentText)
+                        if (amount == null) {
+                            dialogError = "Ingresá un importe válido mayor que cero (por ejemplo 12.500 o 12.500,50)."
+                        } else {
+                            val reason = PaymentSanity.secondConfirmationReason(amount, entry.fare)
+                            if (reason != null) paymentRecheck = amount to reason else save(amount)
                         }
                     }
-                }, modifier = Modifier.testTag("trip_save_income")) { Text("Guardar cobro") }
+                }, enabled = !saving, modifier = Modifier.testTag(if (recheck != null) "trip_confirm_income" else "trip_save_income")) {
+                    Text(if (recheck != null) "Sí, guardar" else "Guardar cobro")
+                }
             },
-            dismissButton = { TextButton(onClick = { paymentTarget = null }) { Text("Cancelar") } },
+            dismissButton = {
+                TextButton(onClick = { if (recheck != null) paymentRecheck = null else paymentTarget = null }) {
+                    Text(if (recheck != null) "Corregir" else "Cancelar")
+                }
+            },
         )
     }
 
@@ -204,14 +242,16 @@ fun HistoryScreen() {
         AlertDialog(
             onDismissRequest = { undoPaymentTarget = null },
             title = { Text("Deshacer cobro vinculado") },
-            text = { Text("Se quitará ${entry.actualIncomeArs?.let(Fmt::ars) ?: "el cobro"} de Plata y el viaje volverá a completado. Los demás movimientos no cambian.") },
+            text = { Text("Se quitará ${entry.actualIncomeArs?.let(Fmt::arsCents) ?: "el cobro"} de Plata y el viaje volverá a completado. Los demás movimientos no cambian.") },
             confirmButton = {
                 Button(onClick = {
-                    scope.launch {
-                        g.historyRepo.removeTripPayment(entry.id)
-                        undoPaymentTarget = null
+                    if (!saving) {
+                        saving = true
+                        scope.launch {
+                            try { g.historyRepo.removeTripPayment(entry.id) } finally { saving = false; undoPaymentTarget = null }
+                        }
                     }
-                }) { Text("Deshacer cobro") }
+                }, enabled = !saving) { Text("Deshacer cobro") }
             },
             dismissButton = { TextButton(onClick = { undoPaymentTarget = null }) { Text("Conservar") } },
         )

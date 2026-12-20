@@ -49,8 +49,10 @@ fun BackupSection(onRestored: () -> Unit = {}) {
             msg = runCatching {
                 val text = Backup.export(store, System.currentTimeMillis(), BuildConfig.VERSION_NAME)
                 withContext(Dispatchers.IO) { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }
-                val back = Backup.decode(text) as Backup.Decoded.Ok
-                "Copia guardada y verificada. ${back.summary.text}"
+                when (val back = Backup.decode(text)) {
+                    is Backup.Decoded.Ok -> "Copia guardada y verificada. ${back.summary.text}"
+                    is Backup.Decoded.Error -> "Copia guardada, pero no pasa la verificación: ${back.reason} Revisá Plata antes de usarla."
+                }
             }.getOrElse { "No se pudo guardar la copia: ${it.message ?: "error desconocido"}" }
         }
     }

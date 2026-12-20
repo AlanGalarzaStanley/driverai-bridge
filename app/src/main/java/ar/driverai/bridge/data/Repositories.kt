@@ -15,8 +15,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.util.UUID
-import kotlin.math.abs
-import kotlin.math.round
 
 val AppJson = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true; coerceInputValues = true }
 
@@ -42,7 +40,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 @Serializable
 enum class TripStatus { OBSERVED, ACCEPTED, REJECTED, CANCELLED, COMPLETED, PAID }
 
-enum class JournalResult { UPDATED, NOT_FOUND, INVALID_TRANSITION, INVALID_AMOUNT }
+enum class JournalResult { UPDATED, NOT_FOUND, INVALID_TRANSITION, INVALID_AMOUNT, LEDGER_FULL }
 
 /**
  * Historial mínimo: números, veredicto, fuente, hora y estado confirmado por el conductor.
@@ -209,9 +207,13 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             JournalResult.UPDATED to current.copy(taken = false, tripStatus = TripStatus.OBSERVED, tripStatusUpdatedAt = at)
         }
 
-    /** Saves a confirmed payment and its linked wallet income in one DataStore transaction. */
+    /**
+     * Saves a confirmed payment and its linked wallet income in one DataStore transaction.
+     * Idempotent: repeating it (double tap, retry) keeps a single linked movement. A correction keeps the
+     * original payment time, so editing the amount the next day does not move the income to another day.
+     */
     suspend fun recordTripPayment(id: String, amountArs: Double, at: Long = System.currentTimeMillis()): JournalResult {
-        if (!validMoneyAmount(amountArs)) return JournalResult.INVALID_AMOUNT
+        val amount = MoneyCents.canonical(amountArs) ?: return JournalResult.INVALID_AMOUNT
         var result = JournalResult.NOT_FOUND
         store.edit { p ->
             val list = decode(p[key])
@@ -225,11 +227,16 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
 
             val money = MoneyLedgerRepository.decode(p[moneyKey])
             val linked = money.firstOrNull { it.tripHistoryId == id }
+            if (linked == null && money.size >= MoneyLedgerRepository.MAX_ENTRIES) {
+                result = JournalResult.LEDGER_FULL
+                return@edit
+            }
+            val paidAt = linked?.at ?: at
             val payment = MoneyEntry(
                 id = linked?.id ?: UUID.randomUUID().toString(),
-                at = at,
+                at = paidAt,
                 kind = MoneyKind.INCOME,
-                amountArs = amountArs,
+                amountArs = amount,
                 category = MoneyCategory.TRIP_INCOME,
                 tripHistoryId = id,
                 sourceLabel = current.platform?.let { platform ->
@@ -243,13 +250,13 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
                     }
                 },
             )
-            p[moneyKey] = MoneyLedgerRepository.encode((money.filterNot { it.tripHistoryId == id } + payment).takeLast(MoneyLedgerRepository.MAX_ENTRIES))
+            p[moneyKey] = MoneyLedgerRepository.encode(money.filterNot { it.tripHistoryId == id } + payment)
             p[key] = encode(list.toMutableList().also { items ->
                 items[index] = current.copy(
                     taken = true,
                     tripStatus = TripStatus.PAID,
                     tripStatusUpdatedAt = at,
-                    actualIncomeArs = amountArs,
+                    actualIncomeArs = amount,
                 )
             })
             result = JournalResult.UPDATED
@@ -315,11 +322,6 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
     suspend fun startShift(now: Long) { store.edit { it[shiftKey] = now } }
     suspend fun endShift() { store.edit { it.remove(shiftKey) } }
 
-    private fun validMoneyAmount(amount: Double): Boolean {
-        val cents = amount * 100.0
-        return amount.isFinite() && amount > 0.0 && amount <= MoneyAmountParser.MAX_AMOUNT_ARS && abs(cents - round(cents)) < 1e-6
-    }
-
     private fun validOptionalMetric(value: Double?, max: Double): Boolean =
         value == null || (value.isFinite() && value > 0.0 && value <= max)
 
@@ -357,9 +359,7 @@ data class PendingTripEstimateSummary(
             val pending = entries.filter {
                 it.tripStatus == TripStatus.ACCEPTED || it.tripStatus == TripStatus.COMPLETED
             }
-            val estimatedFare = pending.sumOf { entry ->
-                entry.fare?.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
-            }
+            val estimatedFare = MoneyCents.toArs(pending.sumOf { MoneyCents.ofEstimate(it.fare) })
             return PendingTripEstimateSummary(pending, estimatedFare)
         }
     }
@@ -382,9 +382,10 @@ object ShiftCalculator {
         val accepted = shiftEntries.filter {
             it.taken || it.tripStatus in setOf(TripStatus.ACCEPTED, TripStatus.COMPLETED, TripStatus.PAID)
         }
-        val gross = accepted.sumOf { it.fare ?: 0.0 }
-        val paid = accepted.filter { it.tripStatus == TripStatus.PAID && it.actualIncomeArs != null }
-        val actualIncome = paid.sumOf { it.actualIncomeArs ?: 0.0 }
+        // Sumas en centavos: sin deriva de redondeo y sin NaN/negativos de una lectura rota.
+        val gross = MoneyCents.toArs(accepted.sumOf { MoneyCents.ofEstimate(it.fare) })
+        val paid = accepted.filter { it.tripStatus == TripStatus.PAID && it.actualIncomeArs?.let(MoneyCents::isValid) == true }
+        val actualIncome = MoneyCents.toArs(paid.sumOf { MoneyCents.ofValid(it.actualIncomeArs!!)!! })
         val hours = shiftStart?.let { (now - it) / 3_600_000.0 }?.takeIf { it > 0 }
         return ShiftStats(
             trips = accepted.size,

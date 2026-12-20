@@ -440,6 +440,13 @@ class DataAndCopilotTest {
         assertTrue(objective, objective.contains("No es una predicción"))
     }
 
+    @Test fun copiloto_sinTurnoAbiertoNoPresentaElHistorialComoTurno() {
+        // D-F7-FIN-07: la pantalla pasa shift = null cuando no hay turno; el resumen no inventa un «turno».
+        val copilotContext = ctx().copy(moneyToday = ar.driverai.bridge.data.MoneyDaySummary(0.0, 0.0, 0.0, emptyList()), shift = null)
+        val summary = CopilotEngine.answer("¿Cómo va mi jornada hoy?", copilotContext)
+        assertFalse(summary, summary.contains("En el turno"))
+    }
+
     @Test fun informeExterno_contextualizaSinAfirmarBusquedaNiGps() {
         val prompt = ExternalBriefingPrompt.build(
             now = 1_800_000_000_000L,

@@ -56,11 +56,11 @@ import ar.driverai.bridge.copilot.CopilotContext
 import ar.driverai.bridge.copilot.CopilotEngine
 import ar.driverai.bridge.copilot.Intent as CopilotIntent
 import ar.driverai.bridge.data.ShiftCalculator
+import ar.driverai.bridge.data.MoneyTime
 import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.VehicleRecordsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 private data class CopilotMessage(val fromDriver: Boolean, val text: String)
 
@@ -90,8 +90,12 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(System.currentTimeMillis()) }
-    val today = remember(clock) { LocalDate.now() }
-    val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
+    val today = remember(clock) { MoneyTime.today(clock) }
+    // Misma jornada que Inicio: un turno que cruza la medianoche sigue sumando desde el día en que empezó.
+    val workdayStart = MoneyTime.workdayStart(shiftStart, clock)
+    val moneyToday = remember(moneyEntries, workdayStart, today) {
+        MoneyLedgerRepository.summarizeRange(moneyEntries, workdayStart, today.plusDays(1))
+    }
     val odometerToday = remember(odometerEntries, today) { VehicleRecordsRepository.entryForDay(odometerEntries, today) }
 
     LaunchedEffect(Unit) { while (true) { clock = System.currentTimeMillis(); delay(30_000) } }
@@ -115,13 +119,14 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     g.strategic.refreshReporte()
                 }
                 val now = System.currentTimeMillis()
-                val shiftStats = ShiftCalculator.compute(history, shiftStart, now)
+                // Sin turno abierto no hay «turno»: antes se resumía todo el historial como si fuera el turno actual.
+                val shiftStats = shiftStart?.let { ShiftCalculator.compute(history, it, now) }
                 val copilotContext = CopilotContext(
                     latest?.evaluation, shiftStats, g.strategic.state.value, settings, now,
                     moneyToday = moneyToday,
                     odometerTodayKm = odometerToday?.drivenKm,
                     radar = g.radar.forecast.value,
-                    bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, java.time.ZoneId.systemDefault())
+                    bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, MoneyTime.ZONE)
                         .mapNotNull { (h, b) -> b.avgGrossPerHour?.let { Triple(h, it, b.offers) } },
                 )
                 val local = CopilotEngine.answer(clean, copilotContext)

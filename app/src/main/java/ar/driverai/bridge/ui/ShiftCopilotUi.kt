@@ -181,6 +181,7 @@ fun ShiftPerformanceStrip(
     onIncome: (() -> Unit)? = null,
     incomeModifier: Modifier = Modifier,
     incomeValueModifier: Modifier = Modifier,
+    incomeLabel: String = "Cobrado hoy",
 ) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min)
@@ -208,7 +209,7 @@ fun ShiftPerformanceStrip(
         )
         StripDivider()
         StripCell(
-            "Cobrado hoy",
+            incomeLabel,
             Fmt.ars(confirmedTodayArs),
             dailyTargetArs?.takeIf { it > 0.0 }?.let { "Meta ${Fmt.ars(it)} · ${(confirmedTodayArs / it * 100).toInt().coerceAtMost(999)} %" } ?: "sin meta",
             Modifier.weight(1f).then(incomeModifier).then(if (onIncome != null) Modifier.clickable(onClick = onIncome) else Modifier),

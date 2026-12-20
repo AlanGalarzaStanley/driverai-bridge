@@ -52,6 +52,8 @@ import ar.driverai.bridge.data.MoneyDaySummary
 import ar.driverai.bridge.data.JournalResult
 import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.data.MoneyAmountParser
+import ar.driverai.bridge.data.MoneyTime
+import ar.driverai.bridge.data.PaymentSanity
 import ar.driverai.bridge.data.PendingTripEstimateSummary
 import ar.driverai.bridge.engine.Fmt
 import kotlinx.coroutines.launch
@@ -59,7 +61,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.DayOfWeek
-import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -71,7 +72,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val entries by g.walletRepo.entries.collectAsState(initial = emptyList())
     val history by g.historyRepo.entries.collectAsState(initial = emptyList())
-    val today = LocalDate.now()
+    val today = MoneyTime.today()
     val summary = remember(entries, today) { MoneyLedgerRepository.summarize(entries, today) }
     val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weekSummary = remember(entries, weekStart, today) {
@@ -88,6 +89,12 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var categoryMenu by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<MoneyEntry?>(null) }
+    // Último movimiento borrado, para ofrecer «Deshacer».
+    var lastDeleted by remember { mutableStateOf<MoneyEntry?>(null) }
+    // Idempotencia del alta manual: un id por apertura del diálogo; doble toque o reintento no duplican.
+    var addRequestId by remember { mutableStateOf(java.util.UUID.randomUUID().toString()) }
+    var saving by remember { mutableStateOf(false) }
+    var addRecheck by remember { mutableStateOf<Pair<Double, String>?>(null) }
     var pendingActionMessage by remember { mutableStateOf<String?>(null) }
     var isImportingStatement by remember { mutableStateOf(false) }
     var importDraft by remember { mutableStateOf<OcrImportDraft?>(null) }
@@ -95,8 +102,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     var importPlatform by remember { mutableStateOf("Uber") }
     var importPlatformMenu by remember { mutableStateOf(false) }
     var importCashReceived by remember { mutableStateOf(false) }
-    var importPeriodStartText by remember { mutableStateOf(LocalDate.now().toString()) }
-    var importPeriodEndText by remember { mutableStateOf(LocalDate.now().toString()) }
+    var importPeriodStartText by remember { mutableStateOf(MoneyTime.today().toString()) }
+    var importPeriodEndText by remember { mutableStateOf(MoneyTime.today().toString()) }
     val context = LocalContext.current
 
     val imageImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -116,8 +123,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         importDraft = OcrImportDraft(lines, statementFingerprint(lines))
                         importCashReceived = false
                         importPlatform = "Uber"
-                        importPeriodStartText = LocalDate.now().toString()
-                        importPeriodEndText = LocalDate.now().toString()
+                        importPeriodStartText = MoneyTime.today().toString()
+                        importPeriodEndText = MoneyTime.today().toString()
                         amountText = suggestStatementAmount(lines)?.let { String.format(Locale.ROOT, "%.2f", it) } ?: ""
                         category = MoneyCategory.TRIP_INCOME
                         importError = null
@@ -133,17 +140,17 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSpace.screen, vertical = 12.dp)) {
         ScreenTitle("", "Plata", today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-AR"))))
-        MetricCard("Balance de hoy", Fmt.ars(summary.cashBalanceArs), "Cobrado − gastos · no es ganancia neta", Modifier.fillMaxWidth().testTag("wallet_balance_metric"), DriverPalette.text)
+        MetricCard("Balance de hoy", Fmt.arsCents(summary.cashBalanceArs), "Cobrado − gastos · no es ganancia neta", Modifier.fillMaxWidth().testTag("wallet_balance_metric"), DriverPalette.text)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            MetricCard("Cobrado hoy", Fmt.ars(summary.incomeArs), "Lo que anotaste", Modifier.weight(1f).testTag("wallet_income_metric"), DriverPalette.text)
-            MetricCard("Gastos hoy", Fmt.ars(summary.expensesArs), "Nafta, peajes y más", Modifier.weight(1f).testTag("wallet_expense_metric"), DriverPalette.text)
+            MetricCard("Cobrado hoy", Fmt.arsCents(summary.incomeArs), "Lo que anotaste", Modifier.weight(1f).testTag("wallet_income_metric"), DriverPalette.text)
+            MetricCard("Gastos hoy", Fmt.arsCents(summary.expensesArs), "Nafta, peajes y más", Modifier.weight(1f).testTag("wallet_expense_metric"), DriverPalette.text)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Button(onClick = { editingType = MoneyKind.INCOME; category = MoneyCategory.TRIP_INCOME; amountText = ""; formError = null }, modifier = Modifier.weight(1f).height(56.dp).testTag("wallet_add_income"),
+            Button(onClick = { editingType = MoneyKind.INCOME; category = MoneyCategory.TRIP_INCOME; amountText = ""; formError = null; addRecheck = null; addRequestId = java.util.UUID.randomUUID().toString() }, modifier = Modifier.weight(1f).height(56.dp).testTag("wallet_add_income"),
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = DriverPalette.accent, contentColor = DriverPalette.onAccent)) {
                 Text("Anotar cobro")
             }
-            OutlinedButton(onClick = { editingType = MoneyKind.EXPENSE; category = MoneyCategory.FUEL; amountText = ""; formError = null }, modifier = Modifier.weight(1f).height(56.dp).testTag("wallet_add_expense")) {
+            OutlinedButton(onClick = { editingType = MoneyKind.EXPENSE; category = MoneyCategory.FUEL; amountText = ""; formError = null; addRecheck = null; addRequestId = java.util.UUID.randomUUID().toString() }, modifier = Modifier.weight(1f).height(56.dp).testTag("wallet_add_expense")) {
                 Text("Anotar gasto")
             }
         }
@@ -173,10 +180,10 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         Column(Modifier.weight(1f)) {
                             Text(report.sourceLabel ?: "Plataforma", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                if (report.periodStartDate != null && report.periodEndDate != null) "${report.periodStartDate} a ${report.periodEndDate}" else DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(report.at).atZone(java.time.ZoneId.systemDefault())),
+                                if (report.periodStartDate != null && report.periodEndDate != null) "${report.periodStartDate} a ${report.periodEndDate}" else DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(report.at).atZone(MoneyTime.ZONE)),
                                 style = MaterialTheme.typography.bodySmall, color = TextMuted,
                             )
-                            Text(Fmt.ars(report.amountArs), style = MaterialTheme.typography.titleMedium, color = DriverPalette.text)
+                            Text(Fmt.arsCents(report.amountArs), style = MaterialTheme.typography.titleMedium, color = DriverPalette.text)
                         }
                         TextButton(onClick = { deleteTarget = report }, modifier = Modifier.testTag("wallet_delete_imported_statement")) { Text("Borrar") }
                     }
@@ -245,6 +252,21 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         pendingActionMessage?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2, modifier = Modifier.padding(vertical = 4.dp))
         }
+        lastDeleted?.let { removed ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("wallet_deleted_undo_row")) {
+                Text("Borraste ${Fmt.arsCents(removed.amountArs)}.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2, modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    scope.launch {
+                        val restored = runCatching { g.walletRepo.restore(removed) }
+                        pendingActionMessage = if (restored.isSuccess) "Movimiento restaurado." else restored.exceptionOrNull()?.message ?: "No se pudo restaurar."
+                        lastDeleted = null
+                    }
+                }, modifier = Modifier.testTag("wallet_undo_delete")) { Text("Deshacer") }
+            }
+        }
+        if (summary.invalidAmountCount > 0) {
+            Text("Hay ${summary.invalidAmountCount} movimiento(s) con importe inválido que no se suman. Revisalos o borralos.", style = MaterialTheme.typography.bodySmall, color = Red)
+        }
         OutlinedButton(
             onClick = { imageImportLauncher.launch("image/*") },
             enabled = !isImportingStatement,
@@ -263,10 +285,10 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text(entry.sourceLabel?.let { label -> if (entry.periodStartDate != null && entry.periodEndDate != null) "Resumen · $label · ${entry.periodStartDate} a ${entry.periodEndDate}" else "Resumen importado · $label" } ?: if (entry.kind == MoneyKind.INCOME) "Ingreso confirmado" else "Gasto", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                            Text(DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(entry.at).atZone(java.time.ZoneId.systemDefault())), style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                            Text(DateTimeFormatter.ofPattern("HH:mm", Locale.forLanguageTag("es-AR")).format(java.time.Instant.ofEpochMilli(entry.at).atZone(MoneyTime.ZONE)), style = MaterialTheme.typography.bodySmall, color = TextMuted)
                         }
                         Text(
-                            (if (entry.kind == MoneyKind.INCOME) "+ " else "− ") + Fmt.ars(entry.amountArs),
+                            (if (entry.kind == MoneyKind.INCOME) "+ " else "− ") + Fmt.arsCents(entry.amountArs),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = DriverPalette.text,
@@ -330,14 +352,14 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                         val overlap = previewOverlap!!
                         if (overlap.samePlatformCount > 0) {
                             Text(
-                                "Conciliación: ya anotaste ${overlap.samePlatformCount} cobro(s) de $importPlatform en ese período (${Fmt.ars(overlap.samePlatformArs)}). En los totales que cubren todo el resumen, el resumen los reemplaza; no se suman dos veces.",
+                                "Conciliación: ya anotaste ${overlap.samePlatformCount} cobro(s) de $importPlatform en ese período (${Fmt.arsCents(overlap.samePlatformArs)}). En los totales que cubren todo el resumen, el resumen los reemplaza; no se suman dos veces.",
                                 style = MaterialTheme.typography.bodySmall, color = Amber,
                                 modifier = Modifier.testTag("wallet_import_overlap_same"),
                             )
                         }
                         if (overlap.unlabeledCount > 0) {
                             Text(
-                                "Hay ${overlap.unlabeledCount} ingreso(s) manual(es) sin plataforma en ese período (${Fmt.ars(overlap.unlabeledArs)}). Si ya están dentro de este resumen, borralos para no duplicar.",
+                                "Hay ${overlap.unlabeledCount} ingreso(s) manual(es) sin plataforma en ese período (${Fmt.arsCents(overlap.unlabeledArs)}). Si ya están dentro de este resumen, borralos para no duplicar.",
                                 style = MaterialTheme.typography.bodySmall, color = Amber,
                                 modifier = Modifier.testTag("wallet_import_overlap_unlabeled"),
                             )
@@ -369,7 +391,7 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
                     } else if (periodStart == null || periodEnd == null || periodEnd.isBefore(periodStart)) {
                         importError = "Revisá las fechas del resumen: usá AAAA-MM-DD y no pongas un final anterior al inicio."
                     } else {
-                        val recordedAt = periodEnd.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        val recordedAt = periodEnd.atTime(12, 0).atZone(MoneyTime.ZONE).toInstant().toEpochMilli()
                         scope.launch {
                             val result = runCatching {
                                 g.walletRepo.addImported(
@@ -399,7 +421,29 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
     editingType?.let { type ->
         val categories = if (type == MoneyKind.INCOME) listOf(MoneyCategory.TRIP_INCOME, MoneyCategory.BONUS, MoneyCategory.OTHER_INCOME)
             else listOf(MoneyCategory.FUEL, MoneyCategory.TOLL, MoneyCategory.PARKING, MoneyCategory.MAINTENANCE, MoneyCategory.OTHER_EXPENSE)
-        AlertDialog(
+        val recheck = addRecheck
+        fun save(amount: Double) {
+            if (saving) return
+            saving = true
+            scope.launch {
+                try {
+                    runCatching { g.walletRepo.add(type, amount, category, requestId = addRequestId) }
+                        .onSuccess { editingType = null; addRecheck = null }
+                        .onFailure { formError = it.message ?: "No se pudo guardar el movimiento."; addRecheck = null }
+                } finally {
+                    saving = false
+                }
+            }
+        }
+        if (recheck != null) {
+            AlertDialog(
+                onDismissRequest = { addRecheck = null },
+                title = { Text("¿Confirmás el importe?") },
+                text = { Text("Revisá: ${Fmt.arsCents(recheck.first)} ${recheck.second}. Si es correcto, confirmalo; si no, corregilo.", modifier = Modifier.testTag("wallet_amount_recheck")) },
+                confirmButton = { Button(onClick = { save(recheck.first) }, enabled = !saving, modifier = Modifier.testTag("wallet_confirm_amount")) { Text("Sí, guardar") } },
+                dismissButton = { TextButton(onClick = { addRecheck = null }) { Text("Corregir") } },
+            )
+        } else AlertDialog(
             onDismissRequest = { editingType = null },
             title = { Text(if (type == MoneyKind.INCOME) "Anotar cobro" else "Anotar gasto") },
             text = {
@@ -421,16 +465,13 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
             confirmButton = {
                 Button(onClick = {
                     val amount = MoneyAmountParser.parse(amountText)
-                    if (amount == null || !amount.isFinite() || amount <= 0.0) {
-                        formError = "Ingresá un importe válido mayor que cero."
+                    if (amount == null) {
+                        formError = "Ingresá un importe válido mayor que cero (por ejemplo 12.500 o 12.500,50)."
                     } else {
-                        scope.launch {
-                            runCatching { g.walletRepo.add(type, amount, category) }
-                                .onSuccess { editingType = null }
-                                .onFailure { formError = it.message ?: "No se pudo guardar el movimiento." }
-                        }
+                        val reason = PaymentSanity.secondConfirmationReason(amount)
+                        if (reason != null) addRecheck = amount to reason else save(amount)
                     }
-                }, modifier = Modifier.testTag("wallet_save")) { Text("Guardar") }
+                }, enabled = !saving, modifier = Modifier.testTag("wallet_save")) { Text("Guardar") }
             },
             dismissButton = { TextButton(onClick = { editingType = null }) { Text("Cancelar") } },
         )
@@ -440,8 +481,8 @@ fun WalletScreen(onHistory: () -> Unit = {}) {
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Borrar movimiento") },
-            text = { Text("¿Querés borrar ${entry.category.displayLabel().lowercase()} por ${Fmt.ars(entry.amountArs)}? Esta acción no se puede deshacer.") },
-            confirmButton = { Button(onClick = { scope.launch { g.walletRepo.delete(entry.id); deleteTarget = null } }) { Text("Borrar") } },
+            text = { Text("¿Querés borrar ${entry.category.displayLabel().lowercase()} por ${Fmt.arsCents(entry.amountArs)}? Podés deshacerlo enseguida desde Plata.") },
+            confirmButton = { Button(onClick = { scope.launch { if (g.walletRepo.delete(entry.id)) lastDeleted = entry; deleteTarget = null } }) { Text("Borrar") } },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancelar") } },
         )
     }
@@ -491,11 +532,11 @@ private fun PeriodSummaryRow(label: String, summary: MoneyDaySummary, tag: Strin
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text("Cobrado ${Fmt.ars(summary.incomeArs)} · Gastos ${Fmt.ars(summary.expensesArs)}",
+            Text("Cobrado ${Fmt.arsCents(summary.incomeArs)} · Gastos ${Fmt.arsCents(summary.expensesArs)}",
                 style = MaterialTheme.typography.bodySmall, color = TextMuted)
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(Fmt.ars(summary.cashBalanceArs), style = MaterialTheme.typography.titleMedium,
+            Text(Fmt.arsCents(summary.cashBalanceArs), style = MaterialTheme.typography.titleMedium,
                 color = DriverPalette.text, fontWeight = FontWeight.Bold)
             Text("balance", style = MaterialTheme.typography.labelSmall, color = TextMuted)
         }
