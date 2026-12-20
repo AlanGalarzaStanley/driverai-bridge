@@ -334,6 +334,21 @@ object Fmt {
         return (if (neg) "-$" else "$") + digits
     }
 
+    /**
+     * Importe de dinero real (billetera) en formato es-AR: punto de miles y coma decimal solo si hay centavos.
+     * Redondea a centavos (no a pesos) para que cobrado − gastos = balance también en pantalla.
+     * 1234.5 → "$1.234,50"; 1234.0 → "$1.234"; -0.5 → "-$0,50".
+     */
+    fun arsCents(v: Double): String {
+        if (!v.isFinite() || kotlin.math.abs(v) > 1e15) return "—"
+        val cents = kotlin.math.round(v * 100.0).toLong()
+        val neg = cents < 0
+        val abs = kotlin.math.abs(cents)
+        val digits = (abs / 100).toString().reversed().chunked(3).joinToString(".").reversed()
+        val frac = abs % 100
+        return (if (neg) "-$" else "$") + digits + if (frac != 0L) "," + frac.toString().padStart(2, '0') else ""
+    }
+
     fun num(v: Double, decimals: Int = 1): String {
         val factor = Math.pow(10.0, decimals.toDouble())
         val r = Math.round(v * factor) / factor

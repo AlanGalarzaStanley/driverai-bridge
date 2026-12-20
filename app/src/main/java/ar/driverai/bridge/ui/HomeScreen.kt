@@ -66,12 +66,12 @@ import ar.driverai.bridge.capture.DriverAccessibilityService
 import ar.driverai.bridge.capture.EvalRecord
 import ar.driverai.bridge.capture.ScreenCaptureService
 import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.MoneyTime
 import ar.driverai.bridge.data.ShiftCalculator
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.intel.AiReport
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -118,8 +118,12 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     var dialog by remember { mutableStateOf<String?>(null) }
     var showRestrictedHelp by remember { mutableStateOf(false) }
 
-    val today = LocalDate.now()
-    val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
+    val today = MoneyTime.today(now)
+    // Jornada: si el turno abierto empezó ayer (cruza la medianoche), lo cobrado y la meta siguen contando desde ese día.
+    val workdayStart = MoneyTime.workdayStart(shiftStart, now)
+    val moneyToday = remember(moneyEntries, workdayStart, today) {
+        MoneyLedgerRepository.summarizeRange(moneyEntries, workdayStart, today.plusDays(1))
+    }
     val reading = a11yOn || capturing
 
     LifecycleResumeEffect(Unit) {
@@ -207,6 +211,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             shiftStart = shiftStart,
             stats = stats,
             confirmedTodayArs = moneyToday.incomeArs,
+            incomeLabel = if (workdayStart.isBefore(today)) "Cobrado jornada" else "Cobrado hoy",
             minGrossPerHour = settings.minGrossPerHour,
             dailyTargetArs = settings.dailyTargetArs,
             onIncome = { onNavigate("billetera") },
