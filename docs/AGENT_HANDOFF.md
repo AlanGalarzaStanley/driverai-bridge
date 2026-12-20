@@ -1,3 +1,14 @@
+# Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
+
+- **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.
+- **CI:** run 299 (Actions 50687906850) `success` en build+unitarias+lint, contrato con backend real y emulador, sobre a02388e (merge ref 1eb102e con main 2543ea3).
+- **APK:** pre-release [`piloto-2026-12-20`](https://github.com/AlanGalarzaStanley/driverai-bridge/releases/tag/piloto-2026-12-20), `DriverAI-piloto-2026-12-20-v299.apk`, versionCode 299, 47.080.428 bytes, SHA-256 `f844e31f8eda0ccfd9a2ea5571b5a5665dcb70bf1b0dc0bfc5d485118677b0c0` (igual al probado en emulador y al descargado públicamente), certificado estable `f0ef2221…3ede`.
+- **Producción Supabase (aplicado y verificado):** migraciones `cerrar_tablas_privadas`, `cerrar_system_config`, `driverai_endurecimiento_seguridad`; funciones registro v3/proxy v6/ocr v4 apagadas (410), copiloto v4, reporte v7, posicion v5, aeropuerto v3 (hora de Buenos Aires, D-F7-SEC-07); cron `driverai-retencion` diario 06:17 ART.
+- **Pendiente del dueño:** rotar GROQ/SERPER/FOURSQUARE y cargarlas en `system_config` desde el panel; `public.transacciones` (no DriverAI) sigue abierta a anon.
+- **No validado:** teléfono real y campo (Uber/DiDi/Cabify/inDrive). Próximo paso: protocolo de `PILOTO_FLOTA.md` con el dueño y luego 5–10 conductores.
+
+---
+
 # Handoff — Auditoría de seguridad backend y cliente (2026-12-20)
 
 - **Rama:** `perplexity/consol-backend-2026-12-20`, desde `bf37d14` (`perplexity/consolidacion-2026-12-20`). `main` no se tocó; sin force push ni Release.

@@ -39,3 +39,9 @@ Cada fase se revisa buscando lo que puede salir mal antes de darla por cerrada. 
 - Hallazgo de seguridad previo: tablas de conductores accesibles con la clave pública. Migración propuesta, no aplicada (falta autorización específica). Ver D-F5-04.
 - Firma estable: app y APK de pruebas firmados con la misma clave (verificado con apksigner localmente).
 - Local: 229 pruebas unitarias, 0 fallas; contrato en vivo (2 pruebas) OK; lint 0 errores.
+
+## F7 — Consolidación multiagente (2026-12-20)
+- PR #37 demanda, #38 seguridad, #39 Billetera revisados (sin tests borrados ni debilitados; diffs de código leídos) e integrados.
+- Hallazgo propio en producción: backend en UTC → recomendaciones corridas 3 h; corregido y verificado (aeropuerto pasó de "últimos vuelos" a "pico vespertino" a las 19 h).
+- Prompt de posición generaba consejos absurdos ("tomá el colectivo"); corregido.
+- CI run 299 verde completo; APK publicado como pre-release `piloto-2026-12-20` con SHA verificado. Sin validación en teléfono real ni campo.
