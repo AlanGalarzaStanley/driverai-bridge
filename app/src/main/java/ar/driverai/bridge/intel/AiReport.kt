@@ -198,7 +198,7 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             val end = time(o.str("fin") ?: o.str("endAt"), tz, now)
             val sourceUpdatedRaw = o.str("actualizado_fuente") ?: o.str("sourceUpdatedAt")
             val sourceUpdatedAt = time(sourceUpdatedRaw, tz, now)
-            val validUntilRaw = o.str("valido_hasta") ?: o.str("validUntil")
+            val validUntilRaw = o.str("valido_hasta") ?: o.str("vigencia_hasta") ?: o.str("validUntil")
             val validUntil = time(validUntilRaw, tz, now)
             val reason = when {
                 title.isBlank() -> "sin título"
@@ -238,7 +238,12 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             val ticketStatus = when (o.str("entradas_agotadas")?.lowercase()) {
                 "true", "agotadas_confirmadas" -> "agotadas_confirmadas"
                 "false" -> "no_agotadas_confirmadas"
-                else -> null
+                // Formato del informe de PR #30: solo valores conocidos, nunca texto libre de la IA.
+                else -> when (o.str("estado_entradas")?.lowercase()) {
+                    "agotadas_confirmadas" -> "agotadas_confirmadas"
+                    "venta_activa" -> "venta_activa"
+                    else -> null
+                }
             }
             val id = "ia-" + Integer.toHexString("${kind!!.name}|${CityPack.fold(title)}|$start|${zone?.id}".hashCode())
             if (accepted.any { it.id == id }) return@forEach

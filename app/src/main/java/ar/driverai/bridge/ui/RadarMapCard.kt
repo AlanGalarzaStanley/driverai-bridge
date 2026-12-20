@@ -308,10 +308,8 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
             SheetLine("Salida de gente estimada: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
         }
         Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
-        val cap = s.capacity ?: venue?.capacity
-        if ((cap ?: 0) > 0 || s.reportedCapacity != null) {
-            SheetLine("Capacidad del lugar: ${nf.format(s.reportedCapacity ?: cap ?: 0)} personas. ${RadarSheetText.CAPACIDAD_AVISO}", muted = true)
-        }
+        RadarSheetText.capacityLines(s.capacity ?: venue?.capacity, s.reportedCapacity) { nf.format(it) }
+            .forEach { SheetLine(it, muted = true) }
         TextButton(onClick = { more = !more }, modifier = Modifier.testTag("radar_sheet_more")) { Text(if (more) "Ocultar fuente" else "Ver fuente") }
         if (more) {
             SheetLine("Inicio: ${mapDayClock.format(Date(s.startAt))} · fin ${mapClock.format(Date(end))} ($endOrigin)", muted = true)

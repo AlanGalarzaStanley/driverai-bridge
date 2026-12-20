@@ -406,6 +406,26 @@ object RadarSheetText {
         DemandLevel.BAJA -> "<35"
     }
 
+    /**
+     * Capacidad del catálogo local y aforo publicado por la fuente, siempre en líneas separadas.
+     * Ninguna de las dos es asistencia ni demanda de viajes; si coinciden se muestra una sola vez
+     * aclarando que ambas lo informan.
+     */
+    fun capacityLines(catalogCapacity: Int?, reportedCapacity: Int?, format: (Int) -> String): List<String> {
+        val catalog = catalogCapacity?.takeIf { it > 0 }
+        val reported = reportedCapacity?.takeIf { it > 0 }
+        if (catalog == null && reported == null) return emptyList()
+        val out = mutableListOf<String>()
+        if (catalog != null && catalog == reported) {
+            out += "Capacidad del recinto: ${format(catalog)} personas (catálogo y fuente coinciden)"
+        } else {
+            catalog?.let { out += "Capacidad del recinto (catálogo DriverAI): ${format(it)} personas" }
+            reported?.let { out += "Aforo publicado por la fuente: ${format(it)} personas" }
+        }
+        out += CAPACIDAD_AVISO
+        return out
+    }
+
     /** Fin del hecho y de dónde sale ese dato. */
     fun endInfo(s: DemandSignal): Pair<Long, String> {
         val informed = s.endAt

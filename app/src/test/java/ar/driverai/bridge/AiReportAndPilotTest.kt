@@ -141,6 +141,36 @@ class AiReportAndPilotTest {
         assertTrue("la IA externa no supera el límite de confianza", signal.confidence <= AiReport.MAX_CONFIDENCE)
     }
 
+    @Test fun parse_aceptaFormatoVigenciaHastaYEstadoEntradasSinTextoLibre() {
+        val raw = """{"senales":[{"tipo":"show","titulo":"Recital","lugar":"Movistar Arena","zona":"villa_crespo",
+            "inicio":"2026-11-25T21:00:00-03:00","tipo_dato":"programado",
+            "actualizado_fuente":"2026-11-25T17:30:00-03:00","vigencia_hasta":"2026-11-26T02:00:00-03:00",
+            "aforo_publicado":15000,"asistencia_esperada":12000,"estado_entradas":"venta_activa",
+            "fuente":"Agenda del recinto","url":"https://example.org/evento"},
+          {"tipo":"show","titulo":"Otro","zona":"palermo","inicio":"2026-11-25T21:00:00-03:00",
+            "estado_entradas":"seguro se llena","fuente":"Agenda","url":"https://example.org/otro"}]}"""
+        val parsed = AiReport.parse(raw, city, now).signals.associateBy { it.title }
+        val recital = parsed.getValue("Recital")
+        assertEquals(at(2026, 11, 26, 2, 0), recital.validUntil)
+        assertEquals(15000, recital.reportedCapacity)
+        assertEquals(12000, recital.expectedAttendance)
+        assertNull("el aforo publicado no se convierte en asistencia", recital.reportedAttendance)
+        assertEquals("venta_activa", recital.ticketStatus)
+        assertNull("texto libre de la IA no se guarda como estado de entradas", parsed.getValue("Otro").ticketStatus)
+    }
+
+    @Test fun parse_rechazaVigenciaVencidaYActualizacionFutura() {
+        val expired = """{"senales":[{"tipo":"show","titulo":"Vencido","zona":"palermo",
+          "inicio":"2026-11-25T20:00:00-03:00","fuente":"Fuente","url":"https://example.org",
+          "actualizado_fuente":"2026-11-25T17:00:00-03:00","vigencia_hasta":"2026-11-25T17:30:00-03:00"}]}"""
+        val future = """{"senales":[{"tipo":"show","titulo":"Futuro","zona":"palermo",
+          "inicio":"2026-11-25T20:00:00-03:00","fuente":"Fuente","url":"https://example.org",
+          "actualizado_fuente":"2026-11-25T19:00:00-03:00"}]}"""
+        assertEquals("señal vencida", AiReport.parse(expired, city, now).rejected.single().reason)
+        assertTrue(AiReport.parse(expired, city, now).signals.isEmpty())
+        assertEquals("actualización de fuente en el futuro", AiReport.parse(future, city, now).rejected.single().reason)
+    }
+
     @Test fun parse_distingueArribosPartidasYDireccionDesconocida() {
         val raw = """{"senales":[
             {"tipo":"vuelos","titulo":"Llegadas AEP","zona":"aeroparque","inicio":"2026-11-25T20:00:00-03:00","direccion_vuelo":"arribo","fuente":"Aeropuerto","url":"https://example.org/aep"},

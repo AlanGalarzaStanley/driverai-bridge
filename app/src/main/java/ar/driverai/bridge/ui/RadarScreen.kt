@@ -257,7 +257,9 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
             ConfidenceChip(s.confidence)
         }
         s.volumeDetails?.let { SectionCaption("Dato de la fuente: $it") }
-        s.capacity?.let { SectionCaption("Aforo del recinto: ${"%,d".format(Locale.forLanguageTag("es-AR"), it)} personas (capacidad, no asistencia confirmada)") }
+        ar.driverai.bridge.intel.RadarSheetText.capacityLines(s.capacity, s.reportedCapacity) {
+            "%,d".format(Locale.forLanguageTag("es-AR"), it)
+        }.forEach { SectionCaption(it) }
         SectionCaption("Consultado por DriverAI: ${dayHhmm.format(Date(s.fetchedAt))}")
         s.sourceUpdatedAt?.let { SectionCaption("Fuente actualizada: ${dayHhmm.format(Date(it))}") }
             ?: SectionCaption("La fuente no informa su hora de actualización.")
