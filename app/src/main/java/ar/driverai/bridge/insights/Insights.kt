@@ -2,7 +2,8 @@ package ar.driverai.bridge.insights
 
 import ar.driverai.bridge.data.HistoryEntry
 import ar.driverai.bridge.data.MoneyEntry
-import ar.driverai.bridge.data.MoneyKind
+import ar.driverai.bridge.data.MoneyCents
+import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.TripStatus
 import ar.driverai.bridge.engine.RidePlatform
 import java.time.DayOfWeek
@@ -31,7 +32,7 @@ object Insights {
     }
 
     data class Week(val start: LocalDate, val income: Double, val expense: Double) {
-        val net: Double get() = income - expense
+        val net: Double get() = MoneyCents.toArs(Math.round(income * 100.0) - Math.round(expense * 100.0))
     }
 
     fun isAccepted(e: HistoryEntry): Boolean =
@@ -72,13 +73,15 @@ object Insights {
         return (0 until weeks).map { i ->
             val start = thisMonday.minusWeeks(i.toLong())
             val end = start.plusWeeks(1)
-            val inWeek = money.filter { m ->
-                val d = Instant.ofEpochMilli(m.at).atZone(tz).toLocalDate()
-                !d.isBefore(start) && d.isBefore(end)
-            }
-            Week(start, inWeek.filter { it.kind == MoneyKind.INCOME }.sumOf { it.amountArs }, inWeek.filter { it.kind == MoneyKind.EXPENSE }.sumOf { it.amountArs })
+            // Misma regla que la billetera: centavos, resúmenes importados por período y sin doble conteo
+            // de cobros individuales ya cubiertos por un resumen de la misma plataforma.
+            val summary = MoneyLedgerRepository.summarizeRange(money, start, end, tz)
+            Week(start, summary.incomeArs, summary.expensesArs)
         }
     }
+
+    private const val FORMULA_TRIGGERS = "=+-@\t\r＝＋－＠"
+    private val PLAIN_NUMBER = Regex("^-?\\d+(\\.\\d+)?$")
 
     private val tsFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
 
@@ -88,9 +91,12 @@ object Insights {
             is Double -> if (v.isFinite()) String.format(Locale.ROOT, "%.2f", v) else ""
             else -> v.toString()
         }
-        // Evita inyección de fórmulas en planillas y escapa comillas.
-        val safe = if (s.isNotEmpty() && s.first() in "=+-@" && s.toDoubleOrNull() == null) "'$s" else s
-        return if (safe.any { it == ',' || it == '"' || it == '\n' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
+        // Evita inyección de fórmulas en planillas (OWASP: = + - @ tabulador y retorno de carro, también tras
+        // espacios iniciales) y escapa comillas. Un número puro (p. ej. -1500.00) se deja tal cual.
+        val trimmed = s.trimStart(' ')
+        val numeric = PLAIN_NUMBER.matches(s)
+        val safe = if (trimmed.isNotEmpty() && trimmed.first() in FORMULA_TRIGGERS && !numeric) "'$s" else s
+        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
     }
 
     fun historyCsv(entries: List<HistoryEntry>, tz: ZoneId): String = buildString {

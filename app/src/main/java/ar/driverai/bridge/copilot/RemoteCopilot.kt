@@ -94,8 +94,28 @@ object RemoteCopilotContract {
         ctx.radar?.let { f ->
             f.now().take(3).forEachIndexed { i, z -> calc["radar_top${i + 1}"] = "${z.zoneName}: ${z.index}/100 (índice relativo)" }
         }
-        return CopilotRemoteRequest(pregunta = question.take(300), observados = obs, calculos = calc, respuestaLocal = localAnswer?.take(600))
+        return CopilotRemoteRequest(
+            pregunta = redact(question).take(300), observados = obs, calculos = calc,
+            respuestaLocal = localAnswer?.let(::redact)?.take(600),
+        )
     }
+
+    private val phoneLike = Regex("""\+?\d[\d\s().-]{6,}\d""")
+    private val addressLike = Regex(
+        """(?i)\b(?:calle|av\.?|avda\.?|avenida|pasaje|pje\.?|diagonal|boulevard|bv\.?|ruta)\s+[\p{L}\d .]{2,40}?\s\d{1,5}\b""",
+    )
+    private val streetNumber = Regex("""\b\p{Lu}[\p{L}.]+(?:\s\p{Lu}[\p{L}.]+){0,3}\s(?:al\s)?\d{2,5}\b(?!\s*(?i:km|min|%|ars|\$|pesos|hs?\b|hrs\b|horas|viajes|ofertas))""")
+    private val email = Regex("""[\w.+-]+@[\w-]+\.[\w.]+""")
+
+    /**
+     * La pregunta es texto libre (a veces dictado): antes de salir del teléfono se tapan teléfonos, mails y
+     * cosas con forma de dirección. Importes, km y minutos quedan.
+     */
+    fun redact(text: String): String = text
+        .replace(email, "[mail]")
+        .replace(addressLike, "[dirección]")
+        .replace(phoneLike) { m -> if (m.value.count(Char::isDigit) >= 8) "[número]" else m.value }
+        .replace(streetNumber, "[dirección]")
 }
 
 class RemoteCopilotClient(

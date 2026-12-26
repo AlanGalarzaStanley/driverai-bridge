@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,6 +56,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.core.animateFloat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ar.driverai.bridge.BuildConfig
 import ar.driverai.bridge.DriverAiApp
@@ -62,21 +65,21 @@ import ar.driverai.bridge.R
 import ar.driverai.bridge.capture.DriverAccessibilityService
 import ar.driverai.bridge.capture.EvalRecord
 import ar.driverai.bridge.capture.ScreenCaptureService
+import ar.driverai.bridge.copilot.ShiftBriefSource
 import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.MoneyTime
 import ar.driverai.bridge.data.ShiftCalculator
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.intel.AiReport
-import ar.driverai.bridge.intel.SignalOrigin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 const val DISCLOSURE_ACCESSIBILITY = """DriverAI usa el servicio de accesibilidad de Android para LEER el texto visible de las apps de conductor que habilites (Uber Driver, DiDi Conductor, Cabify Driver, inDrive y Bolt Driver; solo esos paquetes) mientras están abiertas, con el único fin de detectar tarifa, distancias, tiempos y una calificación del pasajero si está explícitamente etiquetada, y mostrarte una evaluación económica.
 
 • Qué procesa: el texto visible de esas apps, incluida la calificación del pasajero solo si está etiquetada explícitamente, dentro de tu teléfono.
-• Qué guarda: solo tarifa, km, minutos y veredicto en el historial si lo activás. La calificación no se añade al historial; el Chequeo temporal puede mostrarla reducida. Del destino se guarda solo la zona aproximada (ej. "Palermo"), nunca la dirección. Nunca nombres ni capturas.
+• Qué guarda: solo tarifa, km, minutos y veredicto en el historial si lo activás. La calificación no se añade al historial; el Diagnóstico temporal puede mostrarla reducida. Del destino se guarda solo la zona aproximada (ej. "Palermo"), nunca la dirección. Nunca nombres ni capturas.
 • Qué transmite: nada del contenido de pantalla. Al servidor solo se envía la zona que elegís para el reporte estratégico.
 • Qué NO hace: no toca la pantalla, no acepta ni rechaza viajes, no lee otras apps fuera de esa lista.
 
@@ -110,14 +113,19 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     val moneyEntries by g.walletRepo.entries.collectAsState(initial = emptyList())
     val capturing by ScreenCaptureService.running.collectAsState()
     val cache by g.radar.cache.collectAsState()
+    val visibleSurge by g.visibleSurge.collectAsState()
     var a11yOn by remember { mutableStateOf(false) }
     var overlayOk by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var showRestrictedHelp by remember { mutableStateOf(false) }
 
-    val today = LocalDate.now()
-    val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
+    val today = MoneyTime.today(now)
+    // Jornada: si el turno abierto empezó ayer (cruza la medianoche), lo cobrado y la meta siguen contando desde ese día.
+    val workdayStart = MoneyTime.workdayStart(shiftStart, now)
+    val moneyToday = remember(moneyEntries, workdayStart, today) {
+        MoneyLedgerRepository.summarizeRange(moneyEntries, workdayStart, today.plusDays(1))
+    }
     val reading = a11yOn || capturing
 
     LifecycleResumeEffect(Unit) {
@@ -136,96 +144,123 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
         projectionLauncher.launch(mpm.createScreenCaptureIntent())
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text("DriverAI", style = MaterialTheme.typography.titleLarge, color = AccentMint, fontWeight = FontWeight.Bold)
-                Text(today.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale.forLanguageTag("es-AR"))), style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            }
-            StatusPill(if (reading) "LECTOR ACTIVO" else "LECTOR APAGADO", if (reading) Green else Amber)
+    val startShift: () -> Unit = {
+        scope.launch {
+            g.historyRepo.startShift(System.currentTimeMillis())
+            g.radar.refreshIfStale(maxAgeMs = 30 * 60_000L)
+            launch { g.weather.refresh() }
         }
+        // El turno arranca igual; si no hay eventos de hoy, se ofrece sumarlos (opcional).
+        if (!AiReport.isFresh(cache.aiImportedAt, now)) dialog = "ai_day"
+    }
+    val stats = remember(history, shiftStart, now) { ShiftCalculator.compute(history, shiftStart, now) }
 
-        val stepsDone = listOf(settings.hasEconomicThreshold, reading, settings.readerVerifiedAt != null, AiReport.isFresh(cache.aiImportedAt, now))
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSpace.screen, vertical = 12.dp)) {
+        BrandHeader(reading)
+        // 1. Barra de estado: lector + turno. Es el único lugar donde se inicia o termina el turno.
+        StatusBar(
+            reading = reading,
+            statusText = if (reading) "Lector activo" else "Lector apagado",
+            shiftStart = shiftStart,
+            stats = stats,
+            onReader = { dialog = if (reading) "reading" else "a11y" },
+            onStart = startShift,
+            onEnd = { scope.launch { g.historyRepo.endShift() } },
+        )
+
+        val stepsDone = listOf(settings.hasEconomicThreshold, reading, settings.readerVerifiedAt != null)
         if (!settings.onboardingDismissed && stepsDone.any { !it }) {
             FirstStepsCard(
                 done = stepsDone,
                 onThresholds = { dialog = "quick" },
                 onReading = { dialog = "reading" },
                 onTestReader = { activity.startActivity(android.content.Intent(activity, SimulatorActivity::class.java)) },
-                onAi = { onNavigate("ia") },
                 onHide = { scope.launch { g.settingsRepo.update { it.copy(onboardingDismissed = true) } } },
             )
         }
 
+        // 2. ¿Dónde conviene estar? Tarjeta de decisión de zona.
+        Overline("Dónde estar")
         NowCard(
-            aiImportedAt = cache.aiImportedAt,
-            now = now,
-            onRadar = { onNavigate("radar") },
-            onAi = { onNavigate("ia") },
-        )
-
-        ShiftCard(
+            cityId = settings.cityId,
             shiftStart = shiftStart,
             now = now,
-            status = status.label,
-            reading = reading,
-            stats = remember(history, shiftStart, now) { ShiftCalculator.compute(history, shiftStart, now) },
-            onStart = {
-                scope.launch {
-                    g.historyRepo.startShift(System.currentTimeMillis())
-                    g.radar.refreshIfStale(maxAgeMs = 30 * 60_000L)
-                    launch { g.weather.refresh() }
-                }
-                // El turno arranca igual; si no hay informe del día fresco, se ofrece pedirlo (opcional).
-                val aiAt = cache.aiImportedAt
-                if (!AiReport.isFresh(aiAt, now)) dialog = "ai_day"
-            },
-            onEnd = { scope.launch { g.historyRepo.endShift() } },
-            onActivate = { dialog = "a11y" },
-            onOptions = { dialog = "reading" },
+            onRadar = { onNavigate("radar") },
         )
 
+        ObservedTurnPulseCard(
+            entries = history,
+            shiftStart = shiftStart,
+            now = now,
+            zoneId = ShiftBriefSource.currentZoneId(settings, now),
+            zoneSetAt = settings.currentZoneSetAt,
+            surge = visibleSurge,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+
+        // Aviso único: eventos del día.
+        val aiAt = cache.aiImportedAt
+        val aiFresh = AiReport.isFresh(aiAt, now)
+        Notice(
+            text = when {
+                aiFresh -> "Eventos de hoy sumados a las ${formatHomeTime(aiAt!!)}."
+                aiAt != null -> "Los eventos cargados tienen más de 6 h."
+                else -> "Sin eventos de hoy: se usa el patrón de cada hora."
+            },
+            action = if (aiFresh) "Actualizar" else "Sumar eventos",
+            onAction = { onNavigate("ia") },
+            modifier = Modifier.testTag("home_ai_notice"),
+            actionModifier = Modifier.testTag("home_ai"),
+        )
+
+        // 3. ¿Qué tal la última oferta?
+        Overline("Ofertas")
         LatestOfferCard(last, onEvaluate = { onNavigate("evaluar") })
 
-        TodayCard(
-            incomeArs = moneyToday.incomeArs,
-            expensesArs = moneyToday.expensesArs,
+        // 4. ¿Cómo voy? En turno · $/h · Cobrado hoy.
+        Overline("Tu turno")
+        ShiftPerformanceStrip(
+            shiftStart = shiftStart,
+            stats = stats,
+            confirmedTodayArs = moneyToday.incomeArs,
+            incomeLabel = if (workdayStart.isBefore(today)) "Cobrado jornada" else "Cobrado hoy",
+            minGrossPerHour = settings.minGrossPerHour,
             dailyTargetArs = settings.dailyTargetArs,
-            onWallet = { onNavigate("billetera") },
+            onIncome = { onNavigate("billetera") },
+            incomeModifier = Modifier.testTag("home_wallet"),
+            incomeValueModifier = Modifier.testTag("home_daily_income"),
         )
 
-        OutlinedButton(onClick = { onNavigate("copiloto") }, modifier = Modifier.fillMaxWidth().height(52.dp).padding(top = 4.dp).testTag("home_open_copilot")) {
-            Text("Preguntale al copiloto")
-        }
-        Spacer(Modifier.height(12.dp))
+        PrimaryButton("Preguntar", { onNavigate("copiloto") }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("home_open_copilot"))
+        HonestyFooter()
     }
 
     when (dialog) {
         "ai_day" -> AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text("¿Cargás el informe del día?") },
+            title = { Text("¿Sumás los eventos de hoy?") },
             text = {
-                Text("Es opcional. Pedile a tu IA de confianza los eventos, vuelos y paros de hoy, pegá el resultado y el Plan del día sale con lugares y horarios reales.")
+                Text("Es opcional. Tu IA busca partidos, shows, vuelos y paros de hoy; pegás la respuesta y DriverAI los suma al mapa con su horario.")
             },
             confirmButton = {
-                Button(onClick = { dialog = null; onNavigate("ia") }, modifier = Modifier.testTag("ai_day_ask")) { Text("Pedir informe") }
+                Button(onClick = { dialog = null; onNavigate("ia") }, modifier = Modifier.testTag("ai_day_ask")) { Text("Sumar eventos") }
             },
             dismissButton = {
-                TextButton(onClick = { dialog = null }, modifier = Modifier.testTag("ai_day_skip")) { Text("Seguir sin informe") }
+                TextButton(onClick = { dialog = null }, modifier = Modifier.testTag("ai_day_skip")) { Text("Ahora no") }
             },
         )
         "quick" -> QuickSetupDialog(onDismiss = { dialog = null })
         "reading" -> AlertDialog(onDismissRequest = { dialog = null },
-            title = { Text("Opciones de lectura") },
+            title = { Text("Cómo leer ofertas") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (a11yOn) "Lectura automática activa." else "Lectura automática apagada.", color = if (a11yOn) Green else Amber)
-                    Text("Recomendado para empezar: OCR por captura, más simple de configurar. La lectura automática es opcional y puede requerir habilitar Accesibilidad en Android.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                    Text(if (a11yOn) "Lectura automática activa." else "Lectura automática apagada.", color = DriverPalette.text)
+                    Text("Para empezar, lo más simple es leer por captura. La lectura automática es opcional y pide activar Accesibilidad en Android.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                     OutlinedButton(onClick = { dialog = if (a11yOn) "a11y_off" else "a11y" }, modifier = Modifier.fillMaxWidth()) {
                         Text(if (a11yOn) "Configurar accesibilidad" else "Activar lectura automática")
                     }
                     OutlinedButton(onClick = { if (capturing) { ScreenCaptureService.stop(activity); dialog = null } else dialog = "capture" }, modifier = Modifier.fillMaxWidth().testTag("home_capture")) {
-                        Text(if (capturing) "Detener lectura por captura" else "Leer por captura (OCR)")
+                        Text(if (capturing) "Detener lectura por captura" else "Leer por captura")
                     }
                     if (!overlayOk && !a11yOn) OutlinedButton(onClick = { openOverlaySettings(activity) }, modifier = Modifier.fillMaxWidth()) { Text("Permitir tarjeta sobre otras apps") }
                 }
@@ -242,7 +277,7 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
                     if (showRestrictedHelp) {
                         Section("Si aparece «Configuración restringida»") {
                             Text("1. Volvé a la pantalla de inicio del teléfono.\n2. Mantené apretado el icono DriverAI y tocá Información de la app.\n3. Abrí el menú ⋮ de arriba y elegí «Permitir configuración restringida».\n4. Volvé a DriverAI y repetí Activar lectura automática.", style = MaterialTheme.typography.bodySmall)
-                            Text("¿No encontrás esa opción o preferís algo más simple? Cerrá esta ventana y elegí Lectura por captura (OCR). No necesitás activar Accesibilidad.", style = MaterialTheme.typography.bodySmall, color = AccentMint)
+                            Text("¿No encontrás esa opción o preferís algo más simple? Cerrá esta ventana y elegí Lectura por captura (OCR). No necesitás activar Accesibilidad.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text)
                         }
                     }
                 }
@@ -265,192 +300,213 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
     }
 }
 
+/** Marca: la ruta-A de DriverAI y el nombre. Es la firma visual de la app. */
 @Composable
-private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onReading: () -> Unit, onTestReader: () -> Unit, onAi: () -> Unit, onHide: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp)
-            .clip(RoundedCornerShape(DriverRadius.hero))
-            .background(Brush.linearGradient(listOf(Color(0xFF12291C), Color(0xFF0D1A13))))
-            .border(1.dp, AccentMint.copy(alpha = 0.25f), RoundedCornerShape(DriverRadius.hero))
+private fun BrandHeader(reading: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        DriverMark(Modifier.size(30.dp))
+        Text("DriverAI", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.4).sp), color = DriverPalette.text, modifier = Modifier.padding(start = 10.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+        Text(if (reading) "COPILOTO ACTIVO" else "COPILOTO EN PAUSA", style = OverlineStyle, color = if (reading) DriverPalette.accent else DriverPalette.text3)
+    }
+}
+
+/** Punto vivo: late suave cuando el lector está activo; anillo vacío cuando no. */
+@Composable
+fun LiveDot(on: Boolean, color: Color = DriverPalette.accent) {
+    Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+        if (on) {
+            // La animación solo existe mientras el lector está activo: apagado no gasta cuadros.
+            val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "live")
+            val pulse: Float by t.animateFloat(
+                initialValue = 0f, targetValue = 1f,
+                animationSpec = androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600), androidx.compose.animation.core.RepeatMode.Restart),
+                label = "pulse",
+            )
+            val halo = (8f + 8f * pulse).dp
+            Box(Modifier.size(halo).clip(CircleShape).background(color.copy(alpha = 0.35f * (1f - pulse))))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        } else {
+            Box(Modifier.size(9.dp).clip(CircleShape).border(2.dp, DriverPalette.text3, CircleShape))
+        }
+    }
+}
+
+/** Isotipo: ruta en perspectiva que forma una A y converge en el horizonte. */
+@Composable
+fun DriverMark(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val road = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.14f, h * 0.92f)
+            cubicTo(w * 0.24f, h * 0.62f, w * 0.38f, h * 0.30f, w * 0.5f, h * 0.10f)
+            cubicTo(w * 0.62f, h * 0.30f, w * 0.76f, h * 0.62f, w * 0.86f, h * 0.92f)
+        }
+        drawPath(
+            road,
+            brush = androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFFC9BEFF), DriverPalette.accent)),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.13f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round),
+        )
+        drawLine(DriverPalette.text.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.80f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.70f), strokeWidth = w * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(DriverPalette.text.copy(alpha = 0.8f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.56f), androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.49f), strokeWidth = w * 0.07f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+    }
+}
+
+/** Barra de estado: ¿está leyendo mis ofertas? ¿estoy en turno? */
+@Composable
+private fun StatusBar(
+    reading: Boolean,
+    statusText: String,
+    shiftStart: Long?,
+    stats: ar.driverai.bridge.data.ShiftStats,
+    onReader: () -> Unit,
+    onStart: () -> Unit,
+    onEnd: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                .background(DriverPalette.surfaceRaised)
+                .border(1.dp, DriverPalette.hairline, RoundedCornerShape(50))
+                .clickable(onClick = onReader)
+                .padding(horizontal = 12.dp)
+                .testTag("home_reading_options"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LiveDot(reading)
+            Text(statusText, style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, maxLines = 1, modifier = Modifier.testTag("status"))
+        }
+        if (shiftStart == null) {
+            Button(
+                onClick = onStart, shape = RoundedCornerShape(50),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = DriverPalette.onAccent),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+                modifier = Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(DriverPalette.accentHi, DriverPalette.accent)))
+                    .testTag("shift_start"),
+            ) {
+                Text("Iniciar turno", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
+            }
+        } else {
+            val h = stats.hours ?: 0.0
+            OutlinedButton(
+                onClick = onEnd, shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, DriverPalette.hairline),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(containerColor = DriverPalette.surfaceRaised),
+                modifier = Modifier.heightIn(min = 48.dp).testTag("end_shift"),
+            ) {
+                Text("%d h %02d · Terminar".format(h.toInt(), ((h - h.toInt()) * 60).toInt()), style = MaterialTheme.typography.labelLarge, color = DriverPalette.text, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onReading: () -> Unit, onTestReader: () -> Unit, onHide: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = 6.dp)
+            .driverSurface(DriverRadius.hero, top = DriverPalette.surfaceHighlight, bottom = DriverPalette.surfaceRaised, glow = DriverPalette.accent)
+            .padding(horizontal = 20.dp, vertical = 18.dp)
             .testTag("home_first_steps"),
     ) {
-        Image(
-            painter = painterResource(R.drawable.driverai_hero_car),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            alpha = 0.35f,
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).width(130.dp).height(70.dp),
-        )
-        Column(Modifier.padding(18.dp)) {
-            Text("PRIMEROS PASOS", style = MaterialTheme.typography.labelSmall, color = AccentMint, fontWeight = FontWeight.Bold)
-            Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-            StepRow(1, "Cargá tus mínimos", "Con tu costo de combustible calculamos cuánto pedir por km.", done[0], onThresholds, "step_thresholds")
-            StepRow(2, "Elegí cómo leer las ofertas", "Lectura por captura es lo más simple. La automática es opcional.", done[1], onReading, "step_reading")
-            StepRow(3, "Probá el lector", if (BuildConfig.SIMULATOR_WATCH) "Abrí una oferta de prueba y fijate que aparezca la tarjeta. Se marca solo." else "Se marca solo cuando la app lea tu primera oferta.", done[2], if (BuildConfig.SIMULATOR_WATCH) onTestReader else onReading, "step_test_reader")
-            StepRow(4, "Actualizá el radar con IA", "Tu IA busca partidos, shows y paros de hoy.", done[3], onAi, "step_ai")
-            TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Ocultar") }
-        }
+        Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge)
+        Text("$/km y $/h se calculan con la tarifa completa, antes de nafta y desgaste. DriverAI no acepta ni rechaza viajes: vos decidís.",
+            style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+        StepRow(1, "Cargá tus mínimos", "Con lo que gastás en nafta calculamos tu mínimo por km.", done[0], onThresholds, "step_thresholds")
+        StepRow(2, "Elegí cómo leer las ofertas", "Por captura es lo más simple. La automática es opcional.", done[1], onReading, "step_reading")
+        StepRow(3, "Probá con una oferta de ejemplo", if (BuildConfig.SIMULATOR_WATCH) "Abrí el ejemplo y fijate que aparezca la tarjeta." else "Se marca sola con tu primera oferta leída.", done[2], if (BuildConfig.SIMULATOR_WATCH) onTestReader else onReading, "step_test_reader")
+        TextButton(onClick = onHide, modifier = Modifier.align(Alignment.End).testTag("first_steps_hide")) { Text("Más tarde") }
     }
 }
 
 @Composable
 private fun StepRow(n: Int, title: String, caption: String, done: Boolean, onClick: () -> Unit, tag: String) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = !done, onClick = onClick).padding(vertical = 7.dp).testTag(tag),
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(DriverRadius.control)).clickable(enabled = !done, onClick = onClick).padding(vertical = 6.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(30.dp).clip(CircleShape).background(if (done) Green.copy(alpha = 0.22f) else AccentMint.copy(alpha = 0.14f)),
+            Modifier.size(32.dp).clip(CircleShape).background(if (done) DriverPalette.surfaceHighlight else DriverPalette.accent),
             contentAlignment = Alignment.Center,
-        ) { Text(if (done) "✓" else "$n", color = if (done) Green else AccentMint, fontWeight = FontWeight.Bold) }
+        ) {
+            if (done) androidx.compose.material3.Icon(DriverIcons.Check, contentDescription = "Hecho", tint = DriverPalette.decConviene, modifier = Modifier.size(18.dp))
+            else Text("$n", color = DriverPalette.onAccent, fontWeight = FontWeight.ExtraBold, fontFamily = Manrope)
+        }
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (done) TextMuted else MaterialTheme.colorScheme.onSurface)
-            if (!done) Text(caption, style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (done) DriverPalette.text3 else DriverPalette.text)
+            if (!done) Text(caption, style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
         }
-        if (!done) Text("›", style = MaterialTheme.typography.titleLarge, color = AccentMint)
+        if (!done) androidx.compose.material3.Icon(DriverIcons.ChevronRight, contentDescription = null, tint = DriverPalette.text3, modifier = Modifier.size(18.dp))
     }
 }
 
-/** Tarjeta principal: la mejor zona ahora y el próximo pico, con el acceso a datos en vivo. */
+/** ¿Dónde conviene estar? La recomendación de zona, con selector "Estoy en" y respuesta Voy / Me quedo. */
 @Composable
-private fun NowCard(aiImportedAt: Long?, now: Long, onRadar: () -> Unit, onAi: () -> Unit) {
-    val forecast by DriverAiApp.graph.radar.forecast.collectAsState()
-    val top = forecast?.now()?.firstOrNull()
-    val peak = forecast?.upcomingPeaks()?.firstOrNull { it.slotStart > now }
-    val aiFresh = aiImportedAt != null && now - aiImportedAt < AiReport.STALE_AFTER_MS
-    Section("Dónde conviene estar ahora", Modifier.fillMaxWidth().testTag("home_radar")) {
-        if (top == null) {
-            SectionCaption("Calculando zonas…")
+private fun NowCard(cityId: String, shiftStart: Long?, now: Long, onRadar: () -> Unit) {
+    val brief = rememberShiftBrief(now)
+    val city = ar.driverai.bridge.intel.Cities.byId(cityId)
+    Column(Modifier.fillMaxWidth().testTag("home_radar")) {
+        if (brief == null) {
+            DecisionCard(verdict = "Calculando", tone = DecisionTone.NEUTRAL, reason = "Comparando zonas…", modifier = Modifier.testTag("radar_now"))
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(top.zoneName, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).testTag("home_top_zone"))
-                StatusPill(top.level.label.uppercase(), levelColor(top.level))
-            }
-            val reason = top.topReason
-            Text(
-                (reason?.label ?: "Patrón general") + if (reason?.origin == SignalOrigin.IA_EXTERNA) " · informe IA" else "",
-                style = MaterialTheme.typography.bodyMedium, color = TextMuted, modifier = Modifier.padding(top = 2.dp),
+            ShiftHeroCard(
+                brief,
+                modifier = Modifier.testTag("radar_now"),
+                header = { ShiftZonePicker(city, brief.currentZoneName) },
+                actions = {
+                    ShiftFeedbackRow(brief, shiftStart)
+                    TextButton(onClick = onRadar, modifier = Modifier.testTag("home_open_radar")) {
+                        Text("Ver mapa", style = MaterialTheme.typography.labelLarge)
+                        androidx.compose.material3.Icon(DriverIcons.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp).padding(start = 2.dp))
+                    }
+                },
             )
-            peak?.let {
-                Text(
-                    "Próximo pico ${formatHomeTime(it.slotStart)} · ${it.zoneName}" + (it.topReason?.label?.let { r -> " · $r" } ?: ""),
-                    style = MaterialTheme.typography.bodySmall, color = AccentMint, modifier = Modifier.padding(top = 6.dp).testTag("home_next_peak"),
-                )
-            }
-        }
-        Text(
-            when {
-                aiFresh -> "Datos en vivo: informe IA de las ${formatHomeTime(aiImportedAt!!)}."
-                aiImportedAt != null -> "El informe IA tiene más de 6 h. Actualizalo para hoy."
-                else -> "Sin datos en vivo de hoy: el radar usa patrones y fuentes públicas."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (aiFresh) TextMuted else Amber,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Button(onClick = onAi, modifier = Modifier.weight(1f).height(48.dp).testTag("home_ai")) { Text(if (aiFresh) "Actualizar IA" else "Actualizar con IA") }
-            OutlinedButton(onClick = onRadar, modifier = Modifier.weight(1f).height(48.dp).testTag("home_open_radar")) { Text("Ver radar") }
         }
     }
 }
 
-@Composable
-private fun ShiftCard(
-    shiftStart: Long?,
-    now: Long,
-    status: String,
-    reading: Boolean,
-    stats: ar.driverai.bridge.data.ShiftStats,
-    onStart: () -> Unit,
-    onEnd: () -> Unit,
-    onActivate: () -> Unit,
-    onOptions: () -> Unit,
-) {
-    val active = shiftStart != null
-    Section(if (active) "Turno en marcha" else "Turno") {
-        if (active) {
-            Text("Desde ${formatHomeTime(shiftStart!!)} · ${stats.trips} viajes aceptados", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "Tarifas ofrecidas: ${Fmt.ars(stats.grossFare)}${stats.grossPerHour?.let { " · ${Fmt.ars(it)}/h estimado" } ?: ""} · no son cobros.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextMuted,
-            )
-            Text("Cobros de viajes anotados: ${stats.paidTrips} · ${Fmt.ars(stats.actualIncome)}", style = MaterialTheme.typography.bodySmall, color = Green)
-            val previousDay = java.time.Instant.ofEpochMilli(shiftStart).atZone(java.time.ZoneId.systemDefault()).toLocalDate() <
-                java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-            if (previousDay) SectionCaption("Empezó un día anterior: las horas no descuentan pausas.")
-        }
-        Text(status, modifier = Modifier.padding(top = 4.dp).testTag("status"), style = MaterialTheme.typography.bodySmall, color = if (reading) Green else TextMuted)
-        if (!reading) {
-            Button(onClick = onActivate, modifier = Modifier.fillMaxWidth().height(50.dp).padding(top = 6.dp).testTag("home_activate_reading")) { Text("Activar lectura de ofertas") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-            if (!active) {
-                OutlinedButton(onClick = onStart, modifier = Modifier.weight(1f).height(48.dp).testTag("start_shift")) { Text("Iniciar turno") }
-            } else {
-                OutlinedButton(onClick = onEnd, modifier = Modifier.weight(1f).height(48.dp).testTag("end_shift")) { Text("Terminar turno") }
-            }
-            TextButton(onClick = onOptions, modifier = Modifier.testTag("home_reading_options")) { Text("Lectura") }
-        }
-    }
-}
-
+/** ¿Qué tal la última oferta? Misma gramática que la tarjeta flotante. */
 @Composable
 private fun LatestOfferCard(record: EvalRecord?, onEvaluate: () -> Unit) {
-    Section("Última oferta") {
-        if (record == null) {
-            SectionCaption("Cuando llegue una oferta vas a ver acá si conviene. También podés cargarla a mano.")
-        } else {
-            val evaluation = record.evaluation
-            val m = evaluation.metrics
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.weight(1f)) {
-                    StatusPill(evaluation.verdict.label, verdictColor(evaluation.verdict))
-                    Text(m.fare?.let(Fmt::ars) ?: "Falta tarifa", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 6.dp))
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(m.grossPerHour?.let { "${Fmt.ars(it)}/h" } ?: "— /h", style = MaterialTheme.typography.titleMedium, color = AccentMint)
-                    Text(m.grossPerKm?.let { "${Fmt.ars(it)}/km" } ?: "— /km", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                }
-            }
-            if (evaluation.headline.isNotBlank()) SectionCaption(evaluation.headline)
+    val settings by DriverAiApp.graph.settings.collectAsState()
+    if (record == null) {
+        Section("Última oferta") {
+            EmptyState("Cuando llegue una oferta, la ves acá", "Con el lector activo aparece sola. También podés cargarla a mano.")
+            SecondaryButton("Cargar oferta a mano", onEvaluate, Modifier.fillMaxWidth().testTag("home_open_evaluate"))
         }
-        OutlinedButton(onClick = onEvaluate, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("home_open_evaluate")) {
-            Text(if (record == null) "Evaluar una oferta a mano" else "Revisar o corregir")
-        }
+        return
     }
-}
-
-@Composable
-private fun TodayCard(incomeArs: Double, expensesArs: Double, dailyTargetArs: Double?, onWallet: () -> Unit) {
-    Section("Hoy") {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f)) {
-                Text("INGRESOS ANOTADOS", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                Text(Fmt.ars(incomeArs), style = MaterialTheme.typography.headlineSmall, color = Green, modifier = Modifier.testTag("home_daily_income"))
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("GASTOS", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                Text(Fmt.ars(expensesArs), style = MaterialTheme.typography.titleMedium, color = Amber)
-            }
-        }
-        dailyTargetArs?.let { target ->
-            val progress = (incomeArs / target).coerceIn(0.0, 1.0).toFloat()
-            Text("Meta ${Fmt.ars(target)} · ${(progress * 100).toInt()} %", style = MaterialTheme.typography.labelLarge, color = AccentMint, modifier = Modifier.padding(top = 6.dp))
-            LinearProgressIndicator(progress = progress, modifier = Modifier.fillMaxWidth().padding(top = 2.dp), color = AccentMint)
-        }
-        OutlinedButton(onClick = onWallet, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("home_wallet")) { Text("Anotar en billetera") }
-    }
+    val e = record.evaluation
+    DecisionCard(
+        verdict = e.verdict.label,
+        tone = toneOf(e.verdict),
+        trailing = { Text("Última oferta · ${formatHomeTime(record.at)}", style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2) },
+        number = OfferCopy.heroNumber(e),
+        numberSide = OfferCopy.fare(e),
+        reason = OfferCopy.decisiveLine(e, settings),
+        chips = { ProvenanceChip(Provenance.OBSERVADO, OfferCopy.sourceLabel(record.source.name, record.platform?.label)) },
+        actions = { SecondaryButton("Revisar o corregir", onEvaluate, Modifier.fillMaxWidth().testTag("home_open_evaluate")) },
+    )
 }
 
 @Composable
 fun MetricsSummary(m: ar.driverai.bridge.engine.Metrics) {
     fun d(v: Double?, f: (Double) -> String) = v?.let(f) ?: "—"
-    Text("Tarifa: ${d(m.fare, Fmt::ars)}")
-    Text("Km recogida: ${d(m.pickupKm) { Fmt.num(it) }} · Km con pasajero: ${d(m.tripKm) { Fmt.num(it) }} · Retorno vacío: ${d(m.returnKm) { Fmt.num(it) }}")
-    Text("Km totales: ${d(m.totalKm) { Fmt.num(it) }} · Min con pasajero: ${d(m.tripMin) { Fmt.num(it, 0) }} · Min totales: ${d(m.totalMin) { Fmt.num(it, 0) }}")
-    Text("Bruto/km: ${d(m.grossPerKm, Fmt::ars)} · Bruto/h: ${d(m.grossPerHour, Fmt::ars)}", fontWeight = FontWeight.Bold, modifier = Modifier.testTag("metrics_gross"))
-    if (m.variableCost != null) Text("Costo variable est.: ${Fmt.ars(m.variableCost)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
+    @Composable fun line(label: String, value: String, strong: Boolean = false, mod: Modifier = Modifier) {
+        Row(Modifier.fillMaxWidth().then(mod), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.weight(1f))
+            Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = DriverPalette.text, fontWeight = if (strong) FontWeight.ExtraBold else FontWeight.SemiBold)
+        }
+    }
+    line("Tarifa", d(m.fare, Fmt::ars))
+    line("Km recogida · con pasajero · retorno", "${d(m.pickupKm) { Fmt.num(it) }} · ${d(m.tripKm) { Fmt.num(it) }} · ${d(m.returnKm) { Fmt.num(it) }}")
+    line("Km totales · min totales", "${d(m.totalKm) { Fmt.num(it) }} km · ${d(m.totalMin) { Fmt.num(it, 0) }} min")
+    Text("Bruto/km: ${d(m.grossPerKm, Fmt::ars)} · Bruto/h: ${d(m.grossPerHour, Fmt::ars)}", style = MaterialTheme.typography.titleSmall, color = DriverPalette.text, fontWeight = FontWeight.ExtraBold, modifier = Modifier.testTag("metrics_gross"))
+    if (m.variableCost != null) SectionCaption("Costo variable est.: ${Fmt.ars(m.variableCost)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
 }
 

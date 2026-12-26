@@ -75,9 +75,9 @@ fun VehicleScreen() {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        ScreenTitle("Tu vehículo", "Kilómetros y service", "Carga manual del odómetro · sin ubicación en segundo plano")
+        ScreenTitle("", "Vehículo", "Carga manual del odómetro · sin ubicación en segundo plano")
 
-        MetricCard("Recorrido de hoy", todayEntry?.let { "${Fmt.num(it.drivenKm, 1)} km" } ?: "—", if (todayEntry == null) "Todavía no registrado" else "Inicio a fin · cargado por vos", Modifier.fillMaxWidth(), AccentMint)
+        MetricCard("Recorrido de hoy", todayEntry?.let { "${Fmt.num(it.drivenKm, 1)} km" } ?: "—", if (todayEntry == null) "Todavía no registrado" else "Inicio a fin · cargado por vos", Modifier.fillMaxWidth(), DriverPalette.text)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             MetricCard("Odómetro actual", currentKm?.let { "${Fmt.num(it, 0)} km" } ?: "—", if (currentKm == null) "Primera lectura" else "Última lectura", Modifier.weight(1f), AccentBlue)
             MetricCard("Recordatorios", records.count { it.completedAt == null }.toString(), "Service pendientes", Modifier.weight(1f), Amber)

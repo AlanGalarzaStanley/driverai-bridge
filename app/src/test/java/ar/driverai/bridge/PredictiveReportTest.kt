@@ -75,6 +75,29 @@ class PredictiveReportTest {
         assertEquals(listOf("ok"), r.signals.map { it.signal.id })
     }
 
+    @Test fun recintoFueraDelCatalogoSinZona_noSeVuelveSenalDeCiudad() {
+        // Regresión Campo Argentino de Polo: un evento real cuyo recinto la IA no puede mapear a una zona
+        // no debe desaparecer en silencio ni sumar puntos a todas las zonas como si fuera de toda la ciudad.
+        val polo = sig("polo", zoneIds = emptyList(), venue = "recinto_nuevo", title = "Final Abierto de Polo")
+        val r = PredictiveReportValidator.validate(report(listOf(polo)), now, zones, setOf("monumental"))
+        assertTrue(r.signals.isEmpty())
+        val q = r.quarantined.single()
+        assertEquals("Final Abierto de Polo", q.title)
+        assertTrue(q.reason.startsWith("Recinto fuera del catálogo"))
+        // Sin catálogo de recintos (llamadas antiguas), el mapper igual impide convertirla en señal de ciudad.
+        val legacy = PredictiveReportValidator.validate(report(listOf(polo)), now, zones)
+        assertEquals(1, legacy.signals.size)
+        assertTrue(PredictiveReportMapper.toDemandSignals(legacy, Cities.AMBA, now).isEmpty())
+        // Un recinto conocido sin zona explícita se resuelve por catálogo.
+        val known = sig("polo2", zoneIds = emptyList(), venue = "campo_polo", title = "Final Abierto de Polo")
+        val ok = PredictiveReportValidator.validate(report(listOf(known)), now, zones, Cities.AMBA.venues.map { it.id }.toSet())
+        assertEquals("palermo", PredictiveReportMapper.toDemandSignals(ok, Cities.AMBA, now).single().zoneId)
+        // Clima sin lugar sí es de toda la ciudad.
+        val clima = sig("clima", kind = SignalKind.CLIMA, zoneIds = emptyList(), venue = null, capacity = null, title = "Alerta por tormentas")
+        val c = validate(report(listOf(clima)))
+        assertEquals(listOf("clima"), c.signals.map { it.signal.id })
+    }
+
     @Test fun fuenteSinFechaDeVerificacion_bajaLaConfianza() {
         val sinFecha = src.copy(checkedAt = null)
         val r = validate(report(listOf(sig(sources = listOf(sinFecha)))))

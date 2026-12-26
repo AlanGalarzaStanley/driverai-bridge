@@ -133,7 +133,9 @@ class OfferTextParserTest {
         assertEquals(5.0, accessible.offer.pickupMin.value!!, 0.0)
         assertEquals(41.2, accessible.offer.tripKm.value!!, 1e-9)
         assertEquals(48.0, accessible.offer.tripMin.value!!, 0.0)
-        assertNull("no inferir el rating desde un número sin etiqueta textual", accessible.offer.passengerRating.value)
+        assertEquals("formato de tarjeta Uber «5,00 (51)» dentro de una solicitud", 5.0, accessible.offer.passengerRating.value!!, 1e-9)
+        assertEquals(0.85, accessible.offer.passengerRating.confidence, 1e-9)
+        assertEquals("el extra incluido se informa aparte y no cambia la tarifa", 430.0, accessible.offer.includedExtra.value!!, 1e-9)
         assertTrue("OCR y accesibilidad usan el mismo formato numérico", ocr.isLikelyOffer)
 
         val evaluation = OfferEvaluator.evaluate(
@@ -171,7 +173,8 @@ class OfferTextParserTest {
         assertEquals(6.2, accessibility.offer.tripKm.value!!, 1e-9)
         assertEquals(22.0, accessibility.offer.tripMin.value!!, 0.0)
         assertEquals("Uber Priority", accessibility.offer.product)
-        assertNull("un rating con estrella pero sin etiqueta no se clasifica", accessibility.offer.passengerRating.value)
+        assertEquals("formato de tarjeta Uber «4,92 (348)»", 4.92, accessibility.offer.passengerRating.value!!, 1e-9)
+        assertEquals("suma los dos «+X ARS incluido»", 1_434.0, accessibility.offer.includedExtra.value!!, 1e-9)
 
         val evaluation = OfferEvaluator.evaluate(accessibility.offer, DriverSettings())
         assertEquals(7.3, evaluation.metrics.totalKm!!, 1e-9)
@@ -288,5 +291,34 @@ class OfferTextParserTest {
         val didi = p("DiDi Express", "Nuevo pedido", "$ 7.200", "A 5 min (2,0 km)", "Viaje: 25 min (10,0 km)")
         assertTrue(didi.isLikelyOffer)
         assertEquals("DiDi Express", didi.offer.product)
+    }
+
+    @Test fun ratingFormatoUber_soloDentroDeUnaSolicitud() {
+        // En la pantalla principal la calificación visible es la del conductor: no se toma.
+        assertNull(p("Conectado", "4,95 (1200)", "Buscando viajes").offer.passengerRating.value)
+        // Sin tarifa tampoco.
+        assertNull(p("Solicitud nueva", "4,95 (120)").offer.passengerRating.value)
+        // Dos calificaciones distintas: ambigua, no se elige.
+        assertNull(p("UberX", "$ 8.540", "Solicitud nueva", "4,95 (120)", "4,80 (33)").offer.passengerRating.value)
+        // La etiqueta explícita manda sobre el formato «(N)».
+        assertEquals(4.7, p("UberX", "$ 8.540", "Solicitud nueva", "Calificación del pasajero 4,70", "4,95 (120)").offer.passengerRating.value!!, 1e-9)
+    }
+
+    @Test fun dinamicaVisibleEnElMapa_soloNumerosYSinOfertas() {
+        val map = OfferTextParser.readVisibleSurge(listOf("Conectado", "+$230", "+$ 5.800", "Buscando viajes"), DataSource.OCR)!!
+        assertEquals(5_800.0, map.maxArs!!, 1e-9)
+        assertEquals(2, map.labels)
+        val ars = OfferTextParser.readVisibleSurge(listOf("+5.800 ARS", "+ARS 900"), DataSource.ACCESSIBILITY)!!
+        assertEquals(5_800.0, ars.maxArs!!, 1e-9)
+        val mult = OfferTextParser.readVisibleSurge(listOf("Estás en línea", "1,4x", "x1.8"), DataSource.ACCESSIBILITY)!!
+        assertEquals(1.8, mult.maxMultiplier!!, 1e-9)
+        assertNull(mult.maxArs)
+        // Ganancias, tarjetas de solicitud y extras incluidos no son dinámica del mapa.
+        assertNull(OfferTextParser.readVisibleSurge(listOf("Ganancias", "+$5.800"), DataSource.ACCESSIBILITY))
+        assertNull(OfferTextParser.readVisibleSurge(listOf("UberX", "$ 8.540", "+$230", "Aceptar"), DataSource.ACCESSIBILITY))
+        assertNull(OfferTextParser.readVisibleSurge(listOf("+430,00 ARS incluido"), DataSource.ACCESSIBILITY))
+        // Sin «+» o fuera de rango no cuenta.
+        assertNull(OfferTextParser.readVisibleSurge(listOf("$5.800", "Conectado"), DataSource.ACCESSIBILITY))
+        assertNull(OfferTextParser.readVisibleSurge(listOf("+$20"), DataSource.ACCESSIBILITY))
     }
 }

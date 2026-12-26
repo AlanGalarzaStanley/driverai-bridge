@@ -56,11 +56,11 @@ import ar.driverai.bridge.copilot.CopilotContext
 import ar.driverai.bridge.copilot.CopilotEngine
 import ar.driverai.bridge.copilot.Intent as CopilotIntent
 import ar.driverai.bridge.data.ShiftCalculator
+import ar.driverai.bridge.data.MoneyTime
 import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.VehicleRecordsRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 private data class CopilotMessage(val fromDriver: Boolean, val text: String)
 
@@ -90,8 +90,12 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var clock by remember { mutableStateOf(System.currentTimeMillis()) }
-    val today = remember(clock) { LocalDate.now() }
-    val moneyToday = remember(moneyEntries, today) { MoneyLedgerRepository.summarize(moneyEntries, today) }
+    val today = remember(clock) { MoneyTime.today(clock) }
+    // Misma jornada que Inicio: un turno que cruza la medianoche sigue sumando desde el día en que empezó.
+    val workdayStart = MoneyTime.workdayStart(shiftStart, clock)
+    val moneyToday = remember(moneyEntries, workdayStart, today) {
+        MoneyLedgerRepository.summarizeRange(moneyEntries, workdayStart, today.plusDays(1))
+    }
     val odometerToday = remember(odometerEntries, today) { VehicleRecordsRepository.entryForDay(odometerEntries, today) }
 
     LaunchedEffect(Unit) { while (true) { clock = System.currentTimeMillis(); delay(30_000) } }
@@ -115,13 +119,14 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     g.strategic.refreshReporte()
                 }
                 val now = System.currentTimeMillis()
-                val shiftStats = ShiftCalculator.compute(history, shiftStart, now)
+                // Sin turno abierto no hay «turno»: antes se resumía todo el historial como si fuera el turno actual.
+                val shiftStats = shiftStart?.let { ShiftCalculator.compute(history, it, now) }
                 val copilotContext = CopilotContext(
                     latest?.evaluation, shiftStats, g.strategic.state.value, settings, now,
                     moneyToday = moneyToday,
                     odometerTodayKm = odometerToday?.drivenKm,
                     radar = g.radar.forecast.value,
-                    bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, java.time.ZoneId.systemDefault())
+                    bestHours = ar.driverai.bridge.insights.Insights.bestHours(history, MoneyTime.ZONE)
                         .mapNotNull { (h, b) -> b.avgGrossPerHour?.let { Triple(h, it, b.offers) } },
                 )
                 val local = CopilotEngine.answer(clean, copilotContext)
@@ -148,21 +153,20 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
 
     run {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("Inicio") }
-                Column(Modifier.weight(1f)) {
-                    Text("Copiloto", style = MaterialTheme.typography.titleLarge, color = AccentMint)
-                    Text("Contexto de tu jornada", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                }
-                TextButton(onClick = onOpenAi, modifier = Modifier.testTag("external_report")) { Text("Datos con IA") }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = onBack, modifier = Modifier.testTag("copilot_back")) { Text("‹ Ahora") }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                TextButton(onClick = onOpenAi, modifier = Modifier.testTag("external_report")) { Text("Sumar eventos") }
             }
+            Text("Preguntar", style = MaterialTheme.typography.headlineSmall, color = DriverPalette.text, modifier = Modifier.padding(start = 4.dp))
+            Text("Con los datos de tu turno", style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             Surface(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             ) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = AccentMint, fontWeight = FontWeight.SemiBold)
+                    Text(if (settings.remoteCopilotEnabled) "Copiloto con IA" else "Respuestas locales por reglas", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text2, fontWeight = FontWeight.SemiBold)
                     Text(if (settings.remoteCopilotEnabled) "Usa tus datos resumidos, sin capturas ni pasajeros. Si la IA no responde, contesta el local. Se apaga en Ajustes." else "Sin IA: responde con tus datos y reglas fijas. Si falta información, te lo dice.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
                 }
             }
@@ -173,7 +177,7 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                     listOf("¿Cómo va mi jornada hoy?", "¿Cómo va mi objetivo diario?", "¿Me conviene la última oferta?", "¿Por qué da ese resultado?", "¿Cuánto llevo por hora?", "¿Dónde me conviene esperar?", "¿Hay partidos o paros hoy?").forEach { suggestion ->
                         OutlinedButton(onClick = { ask(suggestion) }, modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) { Text(suggestion) }
                     }
-                    Text("Para sumar eventos, paros o vuelos de hoy, tocá «Datos con IA»: tu IA los busca y el radar se actualiza.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 12.dp))
+                    Text("Para sumar partidos, paros o vuelos de hoy, tocá «Sumar eventos»: tu IA los busca y el mapa se actualiza.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.padding(top = 12.dp))
                 }
             } else {
                 LazyColumn(

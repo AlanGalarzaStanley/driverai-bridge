@@ -1,12 +1,17 @@
 package ar.driverai.bridge.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,9 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
+import ar.driverai.bridge.data.MoneyLedgerRepository
+import ar.driverai.bridge.data.ShiftCalculator
+import ar.driverai.bridge.intel.AiReport
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.CityPack
 import ar.driverai.bridge.intel.CityZone
@@ -74,108 +86,81 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
     val city = Cities.byId(settings.cityId)
     var showAdd by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
-    var showPlan by remember { mutableStateOf(false) }
+    var clock by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); clock = System.currentTimeMillis() } }
 
     LaunchedEffect(Unit) { g.radar.refreshIfStale() }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = DriverSpace.screen, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ScreenTitle("RADAR", "Dónde y cuándo conviene estar", city.name)
-
+        ScreenTitle("", "Mapa", "¿Dónde puede haber más actividad? · ${city.name}")
 
         val f = forecast
         if (f == null) {
             Section("Calculando", Modifier.testTag("radar_loading")) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
         } else {
-            RadarMapCard(f, IntelRepository.allSignals(cache), city, settings.currentZone ?: settings.homeZone)
-            val now = f.now()
-            val top = now.firstOrNull()
-            Section("Ahora", Modifier.fillMaxWidth().testTag("radar_now")) {
-                if (top == null) {
-                    SectionCaption("Sin zonas en el catálogo.")
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(top.zoneName, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                        StatusPill("${top.level.label} · ${top.index}", levelColor(top.level))
-                    }
-                    top.topReason?.let { SectionCaption(it.label) }
-                    SectionCaption("${confidenceLabel(top.confidence)} · franja ${hhmm.format(Date(top.slotStart))}–${hhmm.format(Date(top.slotEnd))}")
-                }
-                f.warnings.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = DriverPalette.warning) }
-                val aiAt = cache.aiImportedAt
-                SectionCaption(
-                    if (aiAt != null) "Informe IA de las ${hhmm.format(Date(aiAt))} · ${cache.aiSignals.size} señales" else "Sin informe IA de hoy",
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                    Button(onClick = onOpenAi, modifier = Modifier.weight(1f).testTag("radar_ai")) { Text("Actualizar con IA") }
-                    OutlinedButton(onClick = { showAdd = true }, modifier = Modifier.weight(1f).testTag("radar_add_signal")) { Text("Cargar señal") }
+            val brief = rememberShiftBrief(clock)
+            val aiAt = cache.aiImportedAt
+            val aiFresh = AiReport.isFresh(aiAt, clock)
+            val allSignals = IntelRepository.allSignals(cache, now = clock)
+            val freshSignals = allSignals.filterNot { DemandRadar.isStale(it, clock) }
+            val staleSignalCount = allSignals.size - freshSignals.size
+
+            ShiftZonePicker(city, brief?.currentZoneName ?: settings.currentZone)
+
+            RadarMapCard(f, freshSignals, city, settings.currentZone ?: settings.homeZone)
+
+            if (brief != null && brief.bestNow.isNotEmpty()) {
+                Section("Mejores zonas ahora", Modifier.fillMaxWidth().testTag("radar_top")) {
+                    brief.bestNow.forEachIndexed { i, w -> ZoneRecommendationCard(i + 1, w) }
                 }
             }
+            f.warnings.forEach { Notice(it) }
 
-            TextButton(onClick = { showPlan = !showPlan }, modifier = Modifier.fillMaxWidth().testTag("radar_plan_toggle")) {
-                Text(if (showPlan) "Ocultar plan del día" else "Ver plan del día")
+            if (brief != null) ShiftTimeline(brief.moments, onOpenAi, aiFresh)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                SecondaryButton(if (aiFresh) "Actualizar eventos con IA" else "Sumar eventos con IA", onOpenAi, Modifier.fillMaxWidth().testTag("radar_ai"))
+                SecondaryButton("Anotar dinámica o evento", { showAdd = true }, Modifier.fillMaxWidth().testTag("radar_add_signal"))
             }
-            if (showPlan) PlanDelDiaSection(onOpenAi = onOpenAi)
-
-            if (details) {
-
-                Section("Top zonas en esta franja") {
-                    now.take(3).forEachIndexed { i, w -> ZoneRow(i + 1, w) }
-                }
-
-                Section("Próximas 6 horas") {
-                    SectionCaption("Mejor zona prevista por franja de ${f.slotMinutes} min")
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        f.bestPerSlot().forEach { w ->
-                            Column(Modifier.width(92.dp)) {
-                                Text(hhmm.format(Date(w.slotStart)), style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                                Text(w.zoneName, style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                                Text("${w.index}", style = MaterialTheme.typography.titleMedium, color = levelColor(w.level), fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-
-                val peaks = f.upcomingPeaks()
-                Section("Picos por eventos y señales") {
-                    if (peaks.isEmpty()) SectionCaption("No hay picos concretos detectados en las próximas horas.")
-                    peaks.take(6).forEach { w ->
-                        Text("${hhmm.format(Date(w.slotStart))} · ${w.zoneName} · ${w.level.label} (${w.index})", style = MaterialTheme.typography.bodyMedium)
-                        w.topReason?.let { SectionCaption(it.label) }
-                    }
-                }
-            }
+            Text(
+                "Actualizado ${hhmm.format(Date(f.generatedAt))}" + when {
+                    aiFresh -> " · eventos de las ${hhmm.format(Date(aiAt!!))}"
+                    else -> ""
+                },
+                style = MaterialTheme.typography.bodySmall, color = DriverPalette.text3,
+            )
         }
 
-        TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth().testTag("radar_details")) {
-            Text(if (details) "Ocultar detalles" else "Ver señales, fuentes y clima")
+        TextButton(onClick = { details = !details }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("radar_details")) {
+            Text(if (details) "Ocultar fuentes y clima" else "Fuentes y clima", style = MaterialTheme.typography.labelLarge)
         }
         if (details) {
-            val signals = IntelRepository.allSignals(cache)
-                .sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt })
-            Section("Señales en uso") {
-                if (signals.isEmpty()) SectionCaption("Todavía no hay señales. Actualizá con IA, actualizá fuentes o cargá un paro, partido, vuelo o crucero.")
-                signals.take(25).forEach { s ->
+            val allSignals = IntelRepository.allSignals(cache, now = clock)
+            val signals = allSignals.filterNot { DemandRadar.isStale(it, clock) }
+            val staleSignalCount = allSignals.size - signals.size
+            Section("Eventos vigentes") {
+                if (staleSignalCount > 0) SectionCaption("Se omitieron $staleSignalCount señal(es) vencida(s) o desactualizada(s); no se usan en el mapa ni en el cálculo.")
+                if (signals.isEmpty()) EmptyState("Todavía no hay eventos", "Sumalos con IA, actualizá las fuentes o anotá un paro, partido o vuelo.")
+                signals.sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt }).take(25).forEach { s ->
                     SignalRow(s, onDelete = when (s.origin) {
                         SignalOrigin.CONDUCTOR -> ({ g.radar.removeManual(s.id) })
                         SignalOrigin.IA_EXTERNA -> ({ g.radar.removeAi(s.id) })
                         else -> null
                     })
                 }
-                OutlinedButton(onClick = { g.radar.refresh() }, enabled = !refreshing, modifier = Modifier.testTag("radar_refresh")) {
-                    Text(if (refreshing) "Actualizando…" else "Actualizar fuentes públicas")
-                }
+                SecondaryButton(if (refreshing) "Actualizando…" else "Actualizar fuentes públicas", { g.radar.refresh() }, Modifier.fillMaxWidth().testTag("radar_refresh"), enabled = !refreshing)
             }
 
             Section("Estado de fuentes") {
-                if (cache.sources.isEmpty()) SectionCaption("Sin consultas todavía. Funciona igual con patrón general, feriados fijos y tu historial.")
+                if (cache.sources.isEmpty()) SectionCaption("Sin consultas todavía. Funciona igual con el patrón de cada hora, feriados y tu historial.")
                 cache.sources.forEach { st ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(if (st.ok) "OK" else "Sin datos", if (st.ok) DriverPalette.success else DriverPalette.warning)
+                        Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (st.ok) Modifier.background(DriverPalette.text) else Modifier.border(1.5.dp, DriverPalette.text3, androidx.compose.foundation.shape.CircleShape)))
                         Column(Modifier.weight(1f)) {
-                            Text(st.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(st.name + if (st.ok) "" else " · sin datos", style = MaterialTheme.typography.bodyMedium)
                             SectionCaption("${st.message} · ${hhmm.format(Date(st.checkedAt))}")
                         }
                     }
@@ -183,20 +168,54 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             }
 
             RadarWeatherCard()
-            ServerContextCard(System.currentTimeMillis())
 
-            Section("Cómo leer el radar") {
+            Section("Cómo leer el mapa") {
                 SectionCaption(
-                    "El índice 0–100 se calcula en tu teléfono y combina el patrón típico de cada zona por hora y tipo de día, señales concretas (partidos, shows, vuelos, cruceros, paros, lluvia, informe IA) " +
-                        "con su horario de salida estimado y tu propio historial de ofertas. No es demanda medida ni promesa de ganancia: es una guía explicable. Vos decidís.",
+                    "El índice 0–100 se calcula en tu teléfono. Combina el patrón de cada zona por hora y tipo de día, los eventos programados " +
+                        "(partidos, shows, vuelos, paros, lluvia) y tu historial de ofertas. Más claro y más grande = más movida comparada con las otras zonas.",
                 )
             }
         }
+        HonestyFooter()
     }
 
     if (showAdd) AddSignalDialog(city = city, onDismiss = { showAdd = false }) { sig ->
         g.radar.addManual(sig)
         showAdd = false
+    }
+}
+
+@Composable
+private fun ZoneRecommendationCard(rank: Int, w: ZoneWindow) {
+    var expanded by remember(w.zoneName, w.slotStart) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(DriverPalette.surfaceRaised, RoundedCornerShape(DriverRadius.control))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("$rank", style = MaterialTheme.typography.labelLarge, color = DriverPalette.text3)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(w.zoneName, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                Text(w.topReason?.label ?: "Suele moverse a esta hora", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2, maxLines = 2)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("${w.index}", style = MaterialTheme.typography.headlineSmall, color = levelColor(w.level), fontWeight = FontWeight.Bold)
+                Text(w.level.label, style = MaterialTheme.typography.labelSmall, color = DriverPalette.text2)
+            }
+        }
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.align(Alignment.End).testTag("radar_zone_expand_$rank"),
+        ) { Text(if (expanded) "Ocultar" else "¿Por qué?") }
+        if (expanded) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProvenanceChip(if (w.topReason?.sourceName != null) Provenance.PROGRAMADO else Provenance.HISTORICO)
+                ConfidenceChip(w.confidence)
+            }
+            SectionCaption("Franja ${hhmm.format(Date(w.slotStart))}–${hhmm.format(Date(w.slotEnd))}")
+        }
     }
 }
 
@@ -212,27 +231,17 @@ private fun ZoneRow(rank: Int, w: ZoneWindow) {
     }
 }
 
-@Composable
-private fun signalKindColor(kind: SignalKind): Color = when (kind) {
-    SignalKind.EVENTO_DEPORTIVO, SignalKind.EVENTO_SHOW -> DriverPalette.mint
-    SignalKind.VUELOS, SignalKind.CRUCERO -> DriverPalette.blue
-    SignalKind.PARO_TRANSPORTE -> DriverPalette.danger
-    SignalKind.CLIMA -> DriverPalette.blue
-    SignalKind.FERIADO -> DriverPalette.gold
-    SignalKind.OTRO -> DriverPalette.textMuted
-}
-
-private fun signalOriginColor(origin: SignalOrigin): Color = when (origin) {
-    SignalOrigin.API_PUBLICA -> DriverPalette.success
-    SignalOrigin.CONDUCTOR -> DriverPalette.blue
-    SignalOrigin.PATRON_GENERAL -> DriverPalette.textMuted
-    SignalOrigin.TU_HISTORIAL -> DriverPalette.mint
-    SignalOrigin.IA_EXTERNA -> DriverPalette.warning
+private fun signalProvenance(origin: SignalOrigin): Provenance = when (origin) {
+    SignalOrigin.API_PUBLICA -> Provenance.PROGRAMADO
+    SignalOrigin.IA_EXTERNA -> Provenance.ESTIMADO
+    SignalOrigin.CONDUCTOR -> Provenance.OBSERVADO
+    SignalOrigin.PATRON_GENERAL, SignalOrigin.TU_HISTORIAL -> Provenance.HISTORICO
 }
 
 @Composable
 private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
     val (from, to) = DemandRadar.impactWindow(s)
+    val uriHandler = LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth()
             .background(DriverPalette.surfaceRaised, RoundedCornerShape(14.dp))
@@ -240,32 +249,33 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusPill(s.kind.label, signalKindColor(s.kind))
-            StatusPill(s.origin.label, signalOriginColor(s.origin))
+            ProvenanceChip(signalProvenance(s.origin), if (s.origin == SignalOrigin.IA_EXTERNA) "IA sin verificar · ${s.kind.label}" else s.kind.label)
         }
-        Text("${Symbols.kind(s.kind)} ${s.title}", style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusPill(s.operationalPriorityLabel, when {
-                s.operationalPriority >= 0.62 -> DriverPalette.danger
-                s.operationalPriority >= 0.42 -> DriverPalette.warning
-                else -> DriverPalette.textMuted
-            })
-            SectionCaption("confianza ${(s.confidence * 100).toInt()}%")
+            Text(s.operationalPriorityLabel, style = MaterialTheme.typography.labelLarge, color = DriverPalette.text)
+            ConfidenceChip(s.confidence)
         }
         s.volumeDetails?.let { SectionCaption("Dato de la fuente: $it") }
-        s.capacity?.let { SectionCaption("Aforo del recinto: ${"%,d".format(Locale.forLanguageTag("es-AR"), it)} personas (capacidad, no asistencia confirmada)") }
+        ar.driverai.bridge.intel.RadarSheetText.capacityLines(s.capacity, s.reportedCapacity) {
+            "%,d".format(Locale.forLanguageTag("es-AR"), it)
+        }.forEach { SectionCaption(it) }
         SectionCaption("Consultado por DriverAI: ${dayHhmm.format(Date(s.fetchedAt))}")
         s.sourceUpdatedAt?.let { SectionCaption("Fuente actualizada: ${dayHhmm.format(Date(it))}") }
             ?: SectionCaption("La fuente no informa su hora de actualización.")
-        s.validUntil?.let { SectionCaption("Vigencia de esta señal: hasta ${dayHhmm.format(Date(it))}") }
-        SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        s.validUntil?.let { SectionCaption("Vigente hasta ${dayHhmm.format(Date(it))}") }
+        if (s.kind == SignalKind.VUELOS && s.flightMovement != ar.driverai.bridge.intel.FlightMovement.ARRIVAL) {
+            SectionCaption("${dayHhmm.format(Date(s.startAt))} · sin impacto puntuado: partida o dirección no confirmada")
+        } else {
+            SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatusPill(confidenceLabel(s.confidence), if (s.confidence >= 0.65) DriverPalette.success else DriverPalette.warning)
             Text(s.sourceName, style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.weight(1f), maxLines = 1)
+            s.sourceUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text("Abrir fuente") } }
             onDelete?.let { TextButton(onClick = it) { Text("Quitar") } }
         }
         if (s.origin == SignalOrigin.IA_EXTERNA) {
-            SectionCaption("Señal importada: verificá la fuente y el horario antes de decidir.")
+            SectionCaption("Sumado con IA: verificá la fuente y el horario antes de moverte.")
         }
     }
 }
@@ -279,8 +289,8 @@ private enum class Template(val label: String, val kind: SignalKind, val citywid
     VUELOS("Pico de vuelos", SignalKind.VUELOS, false, setOf(VenueKind.AEROPUERTO)),
     CRUCERO("Llega un crucero", SignalKind.CRUCERO, false, setOf(VenueKind.PUERTO)),
     LLUVIA("Lluvia fuerte", SignalKind.CLIMA, true, emptySet()),
-    OTRO("Otra", SignalKind.OTRO, true, emptySet()),
-    OBSERVACION_UBER("Heatmap Uber observado", SignalKind.OTRO, false, emptySet()),
+    OTRO("Otro", SignalKind.OTRO, true, emptySet()),
+    OBSERVACION_UBER("Dinámica que ves en la app", SignalKind.OTRO, false, emptySet()),
 }
 
 @Composable
@@ -297,17 +307,17 @@ private fun AddSignalDialog(city: CityPack, onDismiss: () -> Unit, onAdd: (Deman
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isHeatObservation) "Registrar mapa de Uber" else "Cargar señal") },
+        title = { Text(if (isHeatObservation) "Anotar dinámica" else "Anotar evento") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionCaption("Se guarda solo en tu teléfono. Las observaciones del mapa son manuales, no un feed oficial ni una garantía de viajes.")
+                SectionCaption("Se guarda solo en tu teléfono. Es lo que vos viste: no es un dato oficial de la app ni promete viajes.")
                 ChipRow(Template.entries.toList(), { it.label }, template) { template = it; venue = null; zone = null }
                 if (isHeatObservation) {
-                    Text("Zona que ves en Uber Driver", style = MaterialTheme.typography.labelLarge)
+                    Text("Zona", style = MaterialTheme.typography.labelLarge)
                     ChipRow(city.zones, { it.name }, zone) { zone = it }
                     Text("Intensidad que muestra el mapa", style = MaterialTheme.typography.labelLarge)
                     ChipRow(listOf("Normal", "Alta", "Surge"), { it }, observedHeat) { observedHeat = it }
-                    SectionCaption("Miralo en Uber Driver y registrá lo que ves ahora. La observación vence en 15 minutos.")
+                    SectionCaption("Anotá lo que ves ahora en el mapa de tu app. Vence en 15 minutos.")
                 } else if (!template.citywide) {
                     Text("Lugar", style = MaterialTheme.typography.labelLarge)
                     ChipRow(venues, { it.name }, venue) { venue = it }

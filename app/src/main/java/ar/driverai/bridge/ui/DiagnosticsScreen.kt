@@ -78,7 +78,7 @@ fun DiagnosticsScreen(activity: Activity) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        ScreenTitle("ESTADO DEL DISPOSITIVO", "Chequeo", "Permisos y módulos locales · Uber no verificado en un teléfono real")
+        ScreenTitle("", "Diagnóstico", "Permisos y lector de ofertas de este teléfono")
         refresh.let { }
         Section("Dispositivo y app") {
             Text("${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
@@ -172,7 +172,7 @@ fun DiagnosticsScreen(activity: Activity) {
                 Text("Tarifa: ${record.fare.displayText()}\nDistancia del viaje: ${record.tripKm.displayText()}\nDuración del viaje: ${record.tripMin.displayText()}\nCalificación del pasajero: ${record.passengerRating.displayText()}", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
                     val cm = activity.getSystemService(ClipboardManager::class.java)
-                    cm.setPrimaryClip(ClipData.newPlainText("DriverAI Chequeo", record.clipboardText()))
+                    cm.setPrimaryClip(ClipData.newPlainText("DriverAI Diagnóstico", record.clipboardText()))
                 }, modifier = Modifier.testTag("btn_copy_diagnostic")) { Text("Copiar registro reducido") }
                 if (record.snippets.isEmpty()) Text("No se encontraron fragmentos de tarifa, tiempo o distancia.", style = MaterialTheme.typography.bodySmall)
                 record.snippets.forEach { Text("· $it", style = MaterialTheme.typography.bodySmall) }

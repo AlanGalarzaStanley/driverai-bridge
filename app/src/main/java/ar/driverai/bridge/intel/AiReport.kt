@@ -65,7 +65,7 @@ Buscá y verificá con fuentes actuales:
 2. Recitales, shows, festivales, ferias y eventos masivos: recinto, capacidad/aforo, entradas agotadas si se confirma, asistencia estimada y horario de finalización/salida. Compará el impacto probable según escala real; no jerarquices solo por fama del lugar.
 3. Paros, medidas de fuerza o interrupciones de colectivos, subte o trenes: alcance y vigencia.
 4. Alertas meteorológicas oficiales (lluvia, tormenta, calor extremo), con zona y horario.
-5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja horaria las llegadas y partidas publicadas, separadas; indicá aeropuerto, ventana, cantidad y fuente. No inventes conteos ni confundas vuelos programados con vuelos operados.
+5. Vuelos en Aeroparque (AEP) y Ezeiza (EZE): contá por franja horaria las llegadas y partidas publicadas, separadas; indicá dirección, aeropuerto, ventana, cantidad y fuente. No inventes conteos ni confundas vuelos programados con vuelos operados. No presentes partidas como arribos ni afirmes demanda terrestre a partir del número de vuelos.
 6. Cruceros: cantidad de arribos y partidas por fecha/franja, terminal y pasajeros estimados solo si una fuente lo publica. No conviertas una cantidad de buques en pasajeros.
 7. Cortes de calles o manifestaciones grandes confirmadas, con impacto y vigencia.
 8. Señales combinadas que coincidan en zona/horario y puedan aumentar la congestión o la demanda potencial.
@@ -109,6 +109,7 @@ Respondé con un único bloque de código JSON con exactamente esta estructura, 
   "senales": [
     {
       "tipo": "partido | show | paro | clima | vuelos | crucero | corte | otro",
+      "direccion_vuelo": "arribo | partida | desconocido (solo para tipo vuelos; obligatorio)",
       "titulo": "texto corto, por ejemplo: River vs Boca",
       "lugar": "nombre del estadio o lugar, si aplica",
       "zona": "id de zona o ciudad",
@@ -197,7 +198,7 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             val end = time(o.str("fin") ?: o.str("endAt"), tz, now)
             val sourceUpdatedRaw = o.str("actualizado_fuente") ?: o.str("sourceUpdatedAt")
             val sourceUpdatedAt = time(sourceUpdatedRaw, tz, now)
-            val validUntilRaw = o.str("valido_hasta") ?: o.str("validUntil")
+            val validUntilRaw = o.str("valido_hasta") ?: o.str("vigencia_hasta") ?: o.str("validUntil")
             val validUntil = time(validUntilRaw, tz, now)
             val reason = when {
                 title.isBlank() -> "sin título"
@@ -237,7 +238,12 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
             val ticketStatus = when (o.str("entradas_agotadas")?.lowercase()) {
                 "true", "agotadas_confirmadas" -> "agotadas_confirmadas"
                 "false" -> "no_agotadas_confirmadas"
-                else -> null
+                // Formato del informe de PR #30: solo valores conocidos, nunca texto libre de la IA.
+                else -> when (o.str("estado_entradas")?.lowercase()) {
+                    "agotadas_confirmadas" -> "agotadas_confirmadas"
+                    "venta_activa" -> "venta_activa"
+                    else -> null
+                }
             }
             val id = "ia-" + Integer.toHexString("${kind!!.name}|${CityPack.fold(title)}|$start|${zone?.id}".hashCode())
             if (accepted.any { it.id == id }) return@forEach
@@ -270,6 +276,7 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
                     clean(o.str("nota_impacto")).take(100).ifBlank { null },
                     clean(o.str("flujo_probable")).take(100).ifBlank { null },
                 ).joinToString(" · ").take(160).ifBlank { null },
+                flightMovement = if (kind == SignalKind.VUELOS) flightMovementOf(o.str("direccion_vuelo") ?: o.str("flight_direction")) else FlightMovement.UNKNOWN,
             )
         }
         val list = accepted.filter { it.isValid }.sortedBy { it.startAt }.take(MAX_SIGNALS)
@@ -326,6 +333,12 @@ Si no encontrás nada confiable, devolvé "senales": [] y explicalo en "resumen"
         "pronostico", "forecast" -> SignalFactType.PRONOSTICO
         "historico", "patron historico" -> SignalFactType.HISTORICO
         else -> SignalFactType.NO_VERIFICADO
+    }
+
+    private fun flightMovementOf(raw: String?): FlightMovement = when (CityPack.fold(raw.orEmpty())) {
+        "arribo", "arribos", "llegada", "llegadas", "arrival", "arrivals" -> FlightMovement.ARRIVAL
+        "partida", "partidas", "salida", "salidas", "departure", "departures" -> FlightMovement.DEPARTURE
+        else -> FlightMovement.UNKNOWN
     }
 
     private fun resolveZone(city: CityPack, raw: String?): CityZone? {

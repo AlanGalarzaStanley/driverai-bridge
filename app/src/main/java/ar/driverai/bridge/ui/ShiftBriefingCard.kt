@@ -13,7 +13,7 @@ import java.util.Locale
 
 @Composable
 fun ShiftBriefingCard(snapshot: ShiftBriefingSnapshot?, now: Long, message: String?) {
-    Section("Briefing del turno") {
+    Section("Contexto del servidor") {
         message?.let { Text(it) }
         if (snapshot == null) {
             Text("Todavía no hay una consulta guardada. Al iniciar el turno podés consultar el contexto disponible.")
@@ -21,14 +21,14 @@ fun ShiftBriefingCard(snapshot: ShiftBriefingSnapshot?, now: Long, message: Stri
         }
 
         val old = now - snapshot.retrievedAt > MAX_DISPLAY_AGE_MS
-        StatusPill(if (old) "CONSULTA ANTERIOR" else "RESPUESTA RECIBIDA", if (old) Amber else AccentMint)
+        StatusPill(if (old) "Consulta anterior" else "Respuesta recibida", DriverPalette.text2)
         Text(
             "Respuesta recibida ${formatBriefingTime(snapshot.retrievedAt)}. La hora de actualización de las fuentes no está disponible.",
             color = TextMuted,
         )
         Text("Zona inicial · ${snapshot.selectedZone ?: "no elegida"}", style = MaterialTheme.typography.labelLarge)
         Text("Demanda estimada por el servicio", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-        Text(snapshot.demandLevel?.replace('_', ' ') ?: "No informada", style = MaterialTheme.typography.titleLarge, color = AccentMint)
+        Text(snapshot.demandLevel?.replace('_', ' ') ?: "No informada", style = MaterialTheme.typography.titleLarge, color = DriverPalette.text)
         Text("Zona sugerida ahora · ${snapshot.bestZoneNow ?: "no informada"}")
         Text("Zona sugerida en 2 h · ${snapshot.bestZoneIn2h ?: "no informada"}")
 
@@ -41,11 +41,11 @@ fun ShiftBriefingCard(snapshot: ShiftBriefingSnapshot?, now: Long, message: Stri
         Text(if (weather.isEmpty()) "Sin dato informado." else "${weather.joinToString(" · ")} · fuente y vigencia por variable desconocidas.")
         Text("Eventos · ${snapshot.eventsListed?.let { "$it listados, no verificados" } ?: "sin lista informada"}.", color = TextMuted)
 
-        if (old) Text("La consulta tiene más de 30 min; no la tomes como actual.", color = Amber)
+        if (old) Text("La consulta tiene más de 30 min; no la tomes como actual.", color = DriverPalette.text)
         Text(
             "El endpoint actual no identifica la fuente ni su vigencia por dato, y no entrega confianza por señal. Esto no es un índice calibrado ni una predicción de viajes o ganancias.",
             style = MaterialTheme.typography.bodySmall,
-            color = Color.LightGray,
+            color = DriverPalette.text2,
         )
     }
 }

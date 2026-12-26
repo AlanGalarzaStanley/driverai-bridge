@@ -21,6 +21,12 @@ object Backup {
     const val VERSION = 1
 
     /** Claves respaldadas y su validador. Deben coincidir con las de los repositorios. */
+    /** Validación de contenido (además del formato) que se aplica a copias externas. */
+    private val semanticChecks: Map<String, (String) -> Unit> = mapOf(
+        "history_v1" to { s -> checkHistory(AppJson.decodeFromString(ListSerializer(HistoryEntry.serializer()), s)) },
+        "money_entries_v1" to { s -> checkMoney(AppJson.decodeFromString(ListSerializer(MoneyEntry.serializer()), s)) },
+    )
+
     private val validators: Map<String, (String) -> Int> = linkedMapOf(
         "driver_settings_v1" to { s -> AppJson.decodeFromString(DriverSettings.serializer(), s); 1 },
         "history_v1" to { s -> AppJson.decodeFromString(ListSerializer(HistoryEntry.serializer()), s).size },
@@ -29,6 +35,35 @@ object Backup {
         "maintenance_records_v1" to { s -> AppJson.decodeFromString(ListSerializer(MaintenanceRecord.serializer()), s).size },
     )
     val KEYS: Set<String> get() = validators.keys
+
+    /** Datos que parsean como JSON pero no son dinero válido: la copia se rechaza entera, no se importa a medias. */
+    class InvalidData(message: String) : IllegalArgumentException(message)
+
+    /**
+     * Reglas de la billetera aplicadas también al importar: un archivo editado a mano (o de otra app) no puede
+     * meter importes negativos, NaN, absurdos, con más de 2 decimales, ids repetidos ni períodos inválidos.
+     */
+    internal fun checkMoney(entries: List<MoneyEntry>) {
+        if (entries.size > MoneyLedgerRepository.MAX_ENTRIES) throw InvalidData("la billetera tiene más de ${MoneyLedgerRepository.MAX_ENTRIES} movimientos")
+        val ids = HashSet<String>()
+        entries.forEachIndexed { i, e ->
+            val n = i + 1
+            if (e.id.isBlank() || !ids.add(e.id)) throw InvalidData("movimiento $n sin identificador único")
+            if (MoneyCents.ofValid(e.amountArs) == null) throw InvalidData("movimiento $n con importe inválido")
+            if ((e.periodStartDate != null || e.periodEndDate != null)) {
+                val start = e.periodStartDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                val end = e.periodEndDate?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                if (start == null || end == null || end.isBefore(start)) throw InvalidData("movimiento $n con período inválido")
+            }
+        }
+    }
+
+    internal fun checkHistory(entries: List<HistoryEntry>) {
+        entries.forEachIndexed { i, e ->
+            val income = e.actualIncomeArs
+            if (income != null && MoneyCents.ofValid(income) == null) throw InvalidData("viaje ${i + 1} con cobro inválido")
+        }
+    }
 
     @Serializable
     data class File(
@@ -44,7 +79,7 @@ object Backup {
         val history get() = counts["history_v1"] ?: 0
         val money get() = counts["money_entries_v1"] ?: 0
         val text: String
-            get() = "Historial: $history · Billetera: $money · Odómetro: ${counts["odometer_entries_v1"] ?: 0} · " +
+            get() = "Historial: $history · Plata: $money · Odómetro: ${counts["odometer_entries_v1"] ?: 0} · " +
                 "Mantenimiento: ${counts["maintenance_records_v1"] ?: 0}" + if ((counts["driver_settings_v1"] ?: 0) > 0) " · Ajustes" else ""
     }
 
@@ -77,7 +112,11 @@ object Backup {
         return strictJson.encodeToString(File.serializer(), f)
     }
 
-    fun decode(text: String): Decoded {
+    /**
+     * [checkContent] = false solo para la copia automática previa a importar (la hizo la propia app con los
+     * datos del teléfono): deshacer debe poder volver atrás aunque esos datos viejos no cumplan las reglas nuevas.
+     */
+    fun decode(text: String, checkContent: Boolean = true): Decoded {
         if (text.isBlank()) return Decoded.Error("El archivo está vacío.")
         if (text.length > 20_000_000) return Decoded.Error("El archivo es demasiado grande para ser una copia de Driver AI.")
         val f = runCatching { strictJson.decodeFromString(File.serializer(), text) }.getOrNull()
@@ -93,6 +132,12 @@ object Backup {
             val n = runCatching { validators.getValue(k)(v) }.getOrNull()
                 ?: return Decoded.Error("La copia tiene datos ilegibles en ${label(k)}.")
             counts[k] = n
+            if (checkContent) {
+                val invalid = semanticChecks[k]?.let { check -> runCatching { check(v) }.exceptionOrNull() }
+                if (invalid != null) {
+                    return Decoded.Error("La copia tiene datos inválidos en ${label(k)}: ${(invalid as? InvalidData)?.message ?: "contenido ilegible"}.")
+                }
+            }
         }
         return Decoded.Ok(f, Summary(counts))
     }
@@ -146,7 +191,7 @@ object Backup {
 
     suspend fun undoLastImport(store: DataStore<Preferences>): Boolean {
         val raw = store.data.first()[stringPreferencesKey(PRE_IMPORT_KEY)] ?: return false
-        val ok = decode(raw) as? Decoded.Ok ?: return false
+        val ok = decode(raw, checkContent = false) as? Decoded.Ok ?: return false
         store.edit { prefs ->
             apply(prefs, ok.file.entries)
             prefs.remove(stringPreferencesKey(PRE_IMPORT_KEY))

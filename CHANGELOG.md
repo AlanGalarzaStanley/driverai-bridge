@@ -1,5 +1,54 @@
 # Changelog
 
+## Candidata de integridad y procedencia (2026-12-18; CI verde)
+
+- Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
+- Radar: las señales de IA se identifican como estimaciones no verificadas y permiten abrir la URL HTTPS de origen; el mapa y detalle omiten señales vencidas/desactualizadas. Solo arribos aéreos explícitos puntúan por ahora; partidas o dirección desconocida no se convierten en demanda de llegadas.
+- Destino: la estimación de llegada requiere minutos de recogida y de viaje; no sustituye un dato ausente por cero.
+- Pruebas de regresión añadidas para períodos superpuestos, dirección de vuelos, tiempos de llegada incompletos e overflow. [CI 50405990550](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550): unit tests, lint, APK debug y 22 pruebas instrumentadas en emulador API 30 pasaron; contrato Supabase y Release se omitieron. [APK de candidata, artefacto 17275391300](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550/artifacts/17275391300), creado desde `4ff2f431992486d051ba2b19d39f2ad56c71e475`, SHA-256 `7a7e1ece3b66b9daa62691d417acce384f3b45f896e9106ee24db080f0d2c032`. Sin prueba en teléfono ni campo.
+
+## En desarrollo · Estética (2026-12-17)
+
+- Tipografía propia Manrope con cifras tabulares en toda la app, el mapa y la tarjeta flotante.
+- Íconos dibujados para DriverAI (pestañas, procedencia, Más) en lugar de símbolos genéricos.
+- Tarjetas con profundidad sutil: degradé, borde fino y un halo del color del veredicto; veredicto en píldora y número principal más grande.
+- Encabezado con la marca y un punto que late cuando el copiloto está leyendo; métricas del turno en una sola pieza.
+- Barra inferior nueva, ícono de la app nuevo (con versión monocromo para íconos temáticos).
+- Cargar oferta muestra el resultado con la misma tarjeta que Ahora; se corrigieron textos cortados en la ficha de evento, el selector de zona, el aviso de eventos y la tarjeta flotante.
+
+## En desarrollo · Lenguaje visual y comunicacional (2026-12-17)
+
+- Un solo lenguaje en toda la app (especificación en `docs/LENGUAJE_VISUAL.md`): cada tarjeta responde qué hacer, cuánto (un número), por qué (un motivo) y qué hago (un botón).
+- Pestañas renombradas por pregunta: **Ahora**, **Mapa**, **Plata** y **Más**. El turno se inicia y termina en la barra de estado de Ahora; la bitácora y el diagnóstico pasan a Más › Avanzado.
+- Colores con un significado cada uno: verde, ámbar y rojo solo para ofertas contra tus mínimos; violeta para la oportunidad de zona (mapa y ranking); celeste para acciones. Texto mínimo de 13 sp.
+- Procedencia con cuatro palabras fijas (Observado, Programado, Histórico, Estimado) y confianza alta/media/baja, sin porcentajes en la vista principal.
+- Tarjeta flotante: veredicto en bloque, tarifa, $/h y $/km (antes "BRUTO / HORA"), un motivo y "La acepté"; mensajes en el vocabulario nuevo ("por cobrar", "Historial").
+- Mapa: escala violeta, eventos como cuadrados claros, fichas cortas con el detalle detrás de "Ver fuente", estados sin rojo.
+- Glosario aplicado: "evento" en lugar de "señal", "cobrado" en lugar de "ingreso real", "mínimos" en lugar de "umbrales", "Diagnóstico" en lugar de "Chequeo", "Historial de ofertas" en lugar de "Registro".
+
+## En desarrollo · Dinámica, calificación y auditoría (2026-12-17)
+
+- La tarjeta lee la calificación del pasajero con el formato de Uber «4,92 (348)» (solo dentro de una solicitud) y muestra aparte el extra «+X ARS incluido» sin sumarlo a la tarifa.
+- El copiloto usa como señal observada las ofertas con extra incluido en tu zona y la dinámica visible en el mapa de la app («+$230», «1,4x»), solo el número, en memoria y por 12 min. No ubica la dinámica en el mapa y lo aclara.
+- Correcciones de la auditoría: zona "seca" falsa al llegar a una zona o durante un viaje, "Salí ya" con trabajo entrando, zona de casa usada como ubicación, avisos repetidos (enfriamiento de 20 min), pregunta a la IA remota saneada de teléfonos y direcciones, posible cierre al leer la bitácora, etiquetas $/h y cobrado más precisas. Detalle en `docs/AUDITORIA_2026-12-17.md`.
+
+## En desarrollo · Copiloto de turno (2026-12-17)
+
+- Radar y Plan del día se unifican en la pestaña **Turno**: una sola recomendación en tiempo real (QUEDATE, MOVETE, PREPARATE, o "sin señal fuerte") con hasta tres motivos, confianza y procedencia.
+- La recomendación se decide por eficiencia: compara la oportunidad relativa de los próximos 90 minutos en tu zona contra otras, descontando el viaje vacío y, si configuraste costo por km y $/h mínimo, el costo del traslado. Ante un pico concreto que se viene indica a qué hora salir.
+- Selector de zona actual sin GPS, franja de rendimiento del turno ($/h de ofertas aceptadas contra tu referencia, cobrado hoy contra la meta) y línea "Lo que viene" con eventos con fuente y huecos por patrón.
+- Pulso observado: el copiloto usa las ofertas que realmente llegan al teléfono en tu zona. Si está entrando trabajo, te dice que te quedes; si llevás 20 min o más sin ofertas, baja la vara para sugerirte una zona cercana.
+- Aprende de tu historial: en cada zona y franja horaria compara cuántas ofertas te convinieron contra tu promedio (mínimo 6 ofertas) y corrige el pronóstico de forma acotada.
+- Aviso durante el turno (notificación y voz si está activa) cuando conviene moverse o es hora de salir hacia un pico.
+- Respuesta Voy / Me quedo y Bitácora del piloto con resultados a 30 min y exportación CSV sin datos personales.
+- Inicio muestra la misma recomendación en versión compacta. El índice sigue siendo relativo: no es cantidad de viajes ni ganancia asegurada.
+
+## En desarrollo · PR #31 (2026-12-17)
+
+- La tarjeta flotante muestra veredicto, motivo y dos métricas económicas; la recogida se ve en la vista compacta cuando el conductor fijó un límite. Tras «La acepté» se puede **deshacer** en un toque; el doble toque no duplica ni da error.
+- Billetera: acumulados semanal y mensual, importación de resúmenes por captura con OCR local, revisión manual, deduplicación y conciliación: el resumen de una plataforma reemplaza en los totales a los cobros individuales de esa plataforma en su período.
+- Radar: un evento sin zona resoluble ya no suma puntos a todas las zonas; queda en cuarentena visible con su título.
+
 ## En desarrollo · Radar visual (2026-12-01)
 
 - El mapa interactivo de OpenStreetMap pasa a ser la vista principal del Radar, con círculos por zona coloreados según el índice relativo de oportunidad y franjas temporales seleccionables.

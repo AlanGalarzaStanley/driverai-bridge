@@ -67,3 +67,33 @@
 - Las coordenadas de barrios son aproximadas. Algunos recintos principales tienen un punto específico; las demás señales se sitúan en el centro aproximado de su zona.
 - El mapa depende de conexión a Internet, Leaflet desde CDN y teselas de OpenStreetMap. Si no carga la red, la aplicación mantiene el resto de la pantalla pero el mapa puede quedar vacío. Antes de escalar, validar las políticas y límites de teselas y evaluar un proveedor de mapas con condiciones apropiadas.
 - La selección temporal filtra señales por su ventana de impacto estimada. La exactitud de la predicción aún requiere validación con resultados reales de conductores.
+
+- (2026-12-17) Billetera: los resúmenes importados reemplazan cobros individuales de la misma plataforma en su período, pero los ingresos manuales sin plataforma no se concilian automáticamente; la app solo avisa. No hay filtro por plataforma ni por turno todavía.
+- (2026-12-17) Radar: eventos de recintos fuera del catálogo sin zona quedan en cuarentena visible y no suman a ninguna zona. La app no tiene adaptador propio de agendas de recintos/federaciones; depende del informe externo para descubrirlos.
+
+## Copiloto de turno (2026-12-17)
+
+- El traslado entre zonas se estima con la distancia entre centros de zona × 1,35 y velocidades medias supuestas (18 km/h hora pico laboral, 24 km/h resto, 32 km/h noche). No es tránsito en vivo ni navegación.
+- La ventaja "+N % de oportunidad" compara índices relativos ponderados por minutos productivos; no es ganancia en pesos ni cantidad de viajes. Umbrales (90 min de horizonte, +15 % neto, +8 puntos, confianza ≥ 0,45) son heurísticos y no están calibrados con datos reales de calle.
+- El costo del traslado solo entra si están configurados costo por km/combustible y $/h mínimo; sin eso se descuenta solo el tiempo vacío.
+- La zona actual la elige el conductor; no se usa GPS.
+- El pulso observado solo ve las ofertas que llegan a este teléfono y que el lector pudo leer; una lectura apagada parece una zona "seca". Pesos (+25 % caliente, −30 % seca, 20 min) son heurísticos.
+- El aprendizaje por zona depende de que el conductor mantenga actualizada la zona elegida; si no la cambia, las ofertas se atribuyen a la zona equivocada.
+- La bitácora mide ofertas que llegaron después de cada recomendación, no ingresos; no prueba causalidad (muestra chica, sin grupo de control).
+
+## Dinámica y calificación (2026-12-17)
+
+1. DriverAI no lee el mapa de calor de Uber, DiDi ni Cabify: es una imagen. Solo puede ver etiquetas de texto cortas («+$230», «1,4x») si el lector de pantalla u OCR las expone, y no sabe en qué punto del mapa está cada una. El formato es supuesto y no se validó con capturas reales.
+2. La dinámica visible se atribuye a la zona que elegiste (no GPS), vive solo en memoria y vence a los 12 min.
+3. La calificación del pasajero sin etiqueta se lee solo con el formato de Uber «4,92 (348)» dentro de una solicitud. DiDi y Cabify no están validados. La calificación no se guarda en el historial.
+4. «+X ARS incluido» puede ser dinámica, promoción o bono de inicio: la app no los distingue y no lo suma a la tarifa.
+
+## Candidata de integridad y procedencia (2026-12-18; CI verde, teléfono pendiente)
+
+- Billetera rechaza resúmenes importados de la misma plataforma que se superponen en fechas. Los resúmenes históricos solapados se excluyen del total para evitar sumarlos doble, pero pueden quedar ingresos no asignados hasta que el conductor elimine/corrija registros; ingresos manuales sin plataforma todavía no se concilian.
+- El OCR de billetera sigue siendo una propuesta para revisión: la casilla nueva es una confirmación del conductor de que el dinero ya fue recibido/liquidado, no una verificación bancaria ni una lectura automática del estado de Uber.
+- Las señales importadas por IA se muestran como estimadas/no verificadas aunque incluyan una URL. DriverAI no verifica automáticamente su contenido, y la apertura de fuente no garantiza que el sitio sea oficial.
+- El Radar descarta señales vencidas/desactualizadas de mapa y detalle. Para vuelos solo puntúan arribos con dirección explícita; las partidas y los vuelos sin dirección no tienen todavía modelo de flujo terrestre.
+- La previsión de zona de destino requiere tanto minutos de recogida como de viaje; si falta alguno, se omite en vez de asumir una llegada más temprana.
+- CI [run 50405990550](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550), sobre SHA `4ff2f431992486d051ba2b19d39f2ad56c71e475`: unit tests, lint, APK debug y 22 pruebas instrumentadas en emulador API 30 pasaron; el contrato Supabase se omitió. APK [artefacto 17275391300](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/50405990550/artifacts/17275391300), SHA-256 `7a7e1ece3b66b9daa62691d417acce384f3b45f896e9106ee24db080f0d2c032`.
+- El sandbox local carece de Android SDK, por lo que Gradle no pudo arrancar localmente. La CI validó el build; aun así, no se ha probado el APK en teléfono ni en campo.

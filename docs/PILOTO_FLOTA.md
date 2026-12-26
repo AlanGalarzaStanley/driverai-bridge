@@ -1,7 +1,7 @@
 # Piloto con flota — candidata `release/piloto-2026-12-06`
 
 ## Build candidata (2026-12-06)
-- **Descarga para conductores (sin cuenta de GitHub):** pre-release [`piloto-2026-12-06`](https://github.com/AlanGalarzaStanley/driverai-bridge/releases/tag/piloto-2026-12-06), archivo `driverai-piloto.apk`. Compartir el enlace solo con los conductores del piloto.
+- **Descarga para conductores (sin cuenta de GitHub):** pre-release vigente [`piloto-2026-12-20`](https://github.com/AlanGalarzaStanley/driverai-bridge/releases/tag/piloto-2026-12-20), archivo `DriverAI-piloto-2026-12-20-v299.apk` (SHA-256 `f844e31f…b0c0`; misma firma, se instala encima de la anterior). La anterior `piloto-2026-12-06` queda como respaldo. Compartir el enlace solo con los conductores del piloto.
 - **APK:** artefacto `driverai-debug-apk-<run>` de la última corrida verde de la [PR #17](https://github.com/AlanGalarzaStanley/driverai-bridge/pull/17). La descripción de la PR tiene el enlace, commit, número de corrida, tamaño y SHA-256 exactos (un documento no puede contener la huella del commit que lo incluye).
 - **Versión:** `0.2.0-piloto-<sha7>`; versionCode = número de corrida de CI. Firma estable del piloto (huella en [`SIGNING.md`](SIGNING.md)): las próximas versiones se instalan encima sin perder datos.
 - Cada APK trae `build-info.txt` con commit, corrida, versión, permisos y SHA-256; el job del emulador prueba ese mismo archivo (mismo SHA-256).

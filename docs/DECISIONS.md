@@ -78,7 +78,7 @@
 ### D-F5-04 · Seguridad de tablas existentes (pendiente)
 - **Hallazgo:** con la clave pública (anon) se pueden leer y escribir `conductores` (nombre, teléfono, PIN), `turnos`, `viajes_historicos` y otras tablas; y ejecutar `buscar_conductor_por_telefono`.
 - **Propuesta:** `supabase/migrations/20261206_driverai_cerrar_tablas_privadas.sql` (RLS sin políticas en tablas privadas, lectura pública en tablas de referencia, revocar ejecución anon). Verificado que todas las funciones `driverai-*` usan `service_role` y que la web publicada no consulta Supabase.
-- **Estado:** **no aplicada**; requiere autorización específica del propietario por tocar tablas en producción.
+- **Estado:** aplicada antes del 2026-12-20 (RLS activo, revocado EXECUTE anon). Pendiente detectado en la auditoría del 2026-12-20: `system_config` seguía abierta (ver D-F7-SEC-01).
 
 ### D-F5-05 · Escáner de secretos en dos niveles
 - **Problema:** la corrida 157 falló porque el escáner prohibía la palabra `service_role` en todo el repo, y la función `driverai-copiloto` (servidor) la necesita para leer la clave de Groq.
@@ -93,3 +93,92 @@
 - **Alternativas descartadas:** convertir la hora de consulta en “actualización de fuente”; tratar una fuente caída como cero eventos; conservar señales IA vencidas dentro del índice.
 - **Consecuencia:** el Radar puede mostrar menos señales cuando están viejas. Eso es preferible a crear falsa precisión; la UI debe explicar el motivo y mantener la hora de consulta separada de la actualización de fuente.
 - **Límite de datos en vivo:** el mapa de calor de Uber Driver se trata como observación manual del conductor hasta que exista un feed/API autorizado. No se presupone acceso privado ni se automatiza la app de transporte.
+
+## 2026-12-20 — Consolidación de demanda (PR #30, #23, #24)
+
+### D-F7-DEM-01 · Lógica del PR #30 ya presente en la base: no se duplica
+- **Hallazgo:** la base (`bf37d14`) ya tenía, con nombres propios, casi todo el PR #30: exclusión de señales vencidas (`DemandRadar.isStale`, más estricta que el PR porque además caduca por antigüedad según tipo), `deduplicateSignals` con el mismo criterio, `SignalFactType` ampliado (CONFIRMADO, ESTIMADO), metadatos de frescura y asistencia en `DemandSignal` y `AiReport`, prompt con procedencia y la línea de destino «oportunidad estimada … índice relativo».
+- **Decisión:** no se hizo cherry-pick de ningún commit del PR #30; se conservan los nombres y la UI actuales. Los tests del PR equivalen a `senalVencidaNoAportaAlRadar`, `senalesDuplicadasNoInflanElIndice`, `parse_preservaProcedenciaAforoAsistenciaYVigencia`, `parse_sinTimestampDeFuenteReduceConfianza` y `zonaDeDestino_combinaConElRadar`, que ya existían.
+
+### D-F7-DEM-02 · Capacidad del catálogo y aforo publicado, separados en las fichas
+- **Problema:** la ficha de evento mostraba `reportedCapacity ?: capacidad del catálogo` en una sola línea «Capacidad del lugar»: el conductor no podía saber si el número venía del catálogo de DriverAI o de la fuente. La lista de señales mostraba solo la del catálogo como «aforo».
+- **Decisión:** `RadarSheetText.capacityLines` (función pura con test) emite líneas separadas, o una sola si coinciden, siempre seguidas del aviso «no es asistencia confirmada ni cantidad de viajes». Se usa en el mapa y en la lista sin cambiar el diseño (mismas `SheetLine`/`SectionCaption`).
+
+### D-F7-DEM-03 · Alias del esquema del PR #30 en el informe IA
+- **Problema:** un informe generado con el prompt del PR #30 traía `vigencia_hasta` y `estado_entradas`; la base solo leía `valido_hasta` y `entradas_agotadas`, así que la vigencia se perdía y la confianza quedaba recortada sin motivo visible.
+- **Decisión:** aceptar `vigencia_hasta` como alias y `estado_entradas` solo con valores conocidos (`agotadas_confirmadas`, `venta_activa`); cualquier otro texto se descarta en lugar de guardarse como estado de entradas.
+
+### D-F7-DEM-04 · Test de duplicados en toda la ventana de impacto
+- **Decisión:** el test existente comparaba una sola franja. Ahora compara índice y confianza en cada franja de la ventana de impacto (equivalente a `30a9971` del PR #30) y verifica que se conserva la señal con mejor evidencia.
+
+### D-F7-DEM-05 · Limpieza de `DemandSignal.isValid`
+- **Decisión:** se quitaron cinco condiciones repetidas por una integración anterior. El resultado de la validación no cambia.
+
+### D-F7-DEM-06 · `docs/DEMANDA_PREDICTIVA_FUSION.md` reescrito contra el código
+- **Decisión:** se porta el documento pero acotado a las reglas implementadas, con tabla regla → código → test, y la tabla de nombres de campos actuales vs. alias del PR #30. El diseño amplio sigue en `DEMAND_INTELLIGENCE_FUSION.md`.
+- **Descartado:** «Economía visual universal» con ✓/✕/! (contradice `LENGUAJE_VISUAL.md`, que prohíbe emojis/símbolos sueltos) y «conservar todas las fuentes corroborantes» como hecho (el código conserva solo la mejor; queda como pendiente).
+
+### D-F7-DEM-07 · `VehicleWearTest` del PR #23
+- **Decisión:** se porta sin cambios (`data/VehicleWearTest.kt`): la API `WearItem`/`VehicleWear` no cambió. Se superpone en parte con `DemandSymbolsWearTest` (ítem más rápido, falta de precio, 0 km) pero agrega intervalo solo por tiempo, agregación mensual/anual exacta y reserva por km 0 cuando falta el precio. Se conserva por esa cobertura extra.
+
+### D-F7-DEM-08 · `docs/PRODUCT_DECISION_ENGINE.md` del PR #24, con estado real
+- **Decisión:** se porta con una sección «Estado en el código». Corrige lo que el texto podía dar a entender: `StrategicOfferAdvisor` existe como modelo puro con tests pero no está conectado a la tarjeta; los dos veredictos no existen en la UI; el máximo de recogida en `OfferEvaluator` es una falla, no una regla blanda; no hay planificación de GNC ni feedback de reposicionamiento por viaje.
+
+## 2026-12-20 — Auditoría de seguridad del backend (detalle en [AUDITORIA_SEGURIDAD.md](AUDITORIA_SEGURIDAD.md))
+
+### D-F7-SEC-01 · `system_config` solo para service_role
+- **Hallazgo:** una política `FOR ALL TO public USING (true)` dejaba leer y modificar las claves de Groq, Serper y Foursquare con la clave anon.
+- **Decisión:** sin políticas y sin grants para anon/authenticated. **Aplicada** el 2026-12-20. Las 3 claves se consideran expuestas: rotarlas es acción pendiente del propietario.
+
+### D-F7-SEC-02 · Funciones sin cliente quedan apagadas por defecto
+- **Decisión:** `driverai-proxy`, `driverai-ocr` y `driverai-registro` responden 410 salvo `DRIVERAI_PROXY_HABILITADO` / `DRIVERAI_OCR_HABILITADO` / `DRIVERAI_REGISTRO_HABILITADO` = `1`.
+- **Motivo:** la app no las usa, no tienen autenticación y exponían costo (proxy, OCR) o identidad de conductores (registro). Apagar es reversible; dejarlas abiertas no.
+
+### D-F7-SEC-03 · Límite de costo genérico y degradación sin LLM
+- **Decisión:** `driverai_uso` / `driverai_contar(funcion, cliente, limite_cliente, limite_total)` para toda función que llame a un LLM. Reporte y posición, al superar el límite, responden igual sin la parte del modelo (`llm: "limite"`, `tip: ""`) en vez de fallar.
+- **Límite conocido:** el id de cliente lo manda el teléfono; el tope total diario es el control real hasta que haya autenticación.
+
+### D-F7-SEC-04 · PIN con PBKDF2 y sin búsqueda por teléfono
+- **Decisión:** `driverai-registro` guarda el PIN como `pbkdf2$iter$sal$hash`, limita intentos por teléfono y por cliente, elimina `GET ?tel=` y no devuelve datos de una cuenta existente al registrarse con su teléfono.
+
+### D-F7-SEC-05 · Retención mínima
+- **Decisión:** contadores de uso 35 días, señales comunitarias vencidas 30 días, `raw_ocr` nunca más de 7 días (y el OCR endurecido ya no lo guarda). Función `driverai_retencion()` propuesta; programación con pg_cron a decidir.
+
+### D-F7-SEC-06 · Backend versionado en el repo
+- **Decisión:** el código de cada función `driverai-*` vive en `supabase/functions/`. Primero se guardó la copia literal de lo desplegado y después el endurecimiento, para que el diff muestre cada cambio. Lo que está en el repo y no está desplegado se marca "PROPUESTA".
+
+### D-F7-SEC-07 · Hora de Buenos Aires en el backend
+- **Hallazgo (20/12, verificado en producción):** `driverai-reporte`, `driverai-posicion` y `driverai-aeropuerto` usaban `new Date().getHours()` y `get_contexto_turno()` sin parámetros. El runtime y la base corren en UTC, así que todas las recomendaciones salían corridas 3 horas. A las 19:14 de Buenos Aires, aeropuerto respondía "hora 22, últimos vuelos" en lugar del pico vespertino.
+- **Decisión:** helper `ahoraBA()` con `Intl.DateTimeFormat` y la zona `America/Argentina/Buenos_Aires`. Se pasa `p_fecha`, `p_hora` y `p_dia` explícitos a `get_contexto_turno`. Desplegado y verificado: reporte v7, posicion v5 y aeropuerto v3 responden la hora local.
+- **También:** el prompt del consejo de posición generaba frases absurdas ("dejá el auto y tomá el colectivo"). Ahora aclara que es un conductor con auto propio y prohíbe inventar datos y hablar de transporte público.
+
+## 2026-12-20 — Auditoría financiera (ver `docs/AUDITORIA_FINANCIERA.md`)
+
+### D-F7-FIN-01 · Centavos en el dominio, Double en el almacenamiento
+- **Decisión:** toda suma, resta y comparación de dinero se hace en `Long` centavos (`MoneyCents`). El JSON guardado y el de las copias de seguridad siguen usando `amountArs: Double`.
+- **Por qué:** con el tope de 1e8 ARS (1e10 centavos, menos que 2^53), un Double con hasta dos decimales se recupera exacto con `round(x·100)`. Cambiar el esquema (agregar `amountCents` o pasar a una versión 2 de la copia) habría hecho que las versiones anteriores de la app rechacen copias nuevas, y habría dejado dos fuentes de verdad.
+- **Migración:** al leer, los importes válidos se normalizan a su valor canónico. Los inválidos se conservan sin cambios (no se borra nada), pero no se suman y se cuentan en `invalidAmountCount`.
+
+### D-F7-FIN-02 · La billetera nunca descarta movimientos
+- **Decisión:** se elimina `takeLast(MAX_ENTRIES)` y el tope pasa de 3000 a 10.000. Al llegar, el alta falla con un mensaje claro (`LEDGER_FULL`).
+- **Alternativa descartada:** seguir descartando los más viejos, porque cambia en silencio los totales de meses anteriores.
+
+### D-F7-FIN-03 · Idempotencia y corrección de cobros
+- **Decisión:** el diálogo de alta manual genera un `requestId` al abrirse, que se usa como id del movimiento. El cobro de un viaje ya era único por `tripHistoryId`. Al corregirlo se conserva la hora original. Borrar un movimiento manual se puede deshacer con `restore`, que es idempotente.
+
+### D-F7-FIN-04 · Zona horaria de la plata
+- **Decisión:** los cortes de día de la billetera, los informes y el CSV usan siempre `America/Argentina/Buenos_Aires` (`MoneyTime.ZONE`), no la zona del teléfono.
+- **Por qué:** el ledger es en ARS y la única ciudad soportada es AMBA, que ya usa esa zona en el Radar. Si se suman ciudades de otros países, la zona deberá salir del `CityPack` elegido.
+
+### D-F7-FIN-05 · Jornada que cruza medianoche
+- **Decisión:** si hay un turno abierto que empezó un día anterior y tiene 20 h o menos, «Cobrado» y la meta diaria suman desde el día de inicio del turno, con la etiqueta «Cobrado jornada». Si no, se usa el día calendario. En Plata, «hoy» sigue siendo el día calendario.
+
+### D-F7-FIN-06 · Copia de seguridad: integridad, no autenticidad
+- **Decisión:** además del checksum, la importación valida el contenido con las reglas de la billetera (importe, ids únicos, períodos) y rechaza la copia entera si algo falla. La copia automática previa a importar se restaura sin esa validación, para que deshacer siempre funcione.
+- **Límite:** el SHA-256 no lleva clave, así que quien edite el archivo puede recalcularlo. Un HMAC necesitaría un secreto compartido entre teléfonos (una contraseña del usuario). Queda fuera de este alcance.
+
+### D-F7-FIN-07 · Una sola regla de totales
+- **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
+
+### D-F7-FIN-08 · Doble confirmación y visualización con centavos
+- **Decisión:** se pide un segundo «Sí, guardar» cuando el cobro es 3 veces la tarifa ofrecida o más, o cuando un movimiento llega a $1.000.000. No se bloquea el guardado. Los importes reales se muestran con centavos cuando los hay (`$1.234,50`) para que cobrado − gastos = balance también en pantalla. Las estimaciones siguen en pesos enteros.

@@ -2,6 +2,7 @@ package ar.driverai.bridge.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.heightIn
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,14 +69,15 @@ private val mapDayClock = SimpleDateFormat("d/M HH:mm", esAR)
 
 /** Paleta única de niveles del Radar (mapa, leyenda, fichas y listas). */
 object RadarColors {
-    val muyAlta = Color(0xFFE53935)
-    val alta = Color(0xFFFB8C00)
-    val media = Color(0xFFFDD835)
-    val baja = Color(0xFF42A5F5)
-    val event = Color(0xFFE040FB)
-    val land = Color(0xFF1A252E)
-    val water = Color(0xFF0D3A52)
-    val coast = Color(0xFF4F8FB0)
+    // Escala de oportunidad: violeta, más claro = más movida. Nunca verde/ámbar/rojo (esos son de decisión).
+    val muyAlta = Color(0xFFE0D9FF)
+    val alta = Color(0xFFA99BFF)
+    val media = Color(0xFF8A82E8)
+    val baja = Color(0xFF737E98)
+    val event = Color(0xFFF2F5F3)
+    val land = Color(0xFF151C1A)
+    val water = Color(0xFF0E1A20)
+    val coast = Color(0xFF34423C)
     fun of(l: DemandLevel): Color = when (l) {
         DemandLevel.MUY_ALTA -> muyAlta
         DemandLevel.ALTA -> alta
@@ -112,8 +115,12 @@ internal fun RadarMapCard(
     var selected by remember(forecast.generatedAt, choiceKey) { mutableStateOf<RadarMapLayout.Hit?>(null) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val density = LocalDensity.current.density
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     val textPaint = remember(density) {
-        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, ar.driverai.bridge.R.font.manrope_bold) }.getOrNull()?.let { typeface = it }
+        }
     }
     val layout = remember(canvasSize, windows, activeSignals, selected, driverZoneId, density) {
         if (canvasSize.width == 0) null else RadarMapLayout.build(
@@ -130,16 +137,15 @@ internal fun RadarMapCard(
     val statuses = RadarMapStatus.messages(windows, activeSignals, layout?.unmapped?.size ?: 0, now)
 
     Section("Mapa de oportunidades", Modifier.testTag("radar_map_section")) {
-        SectionCaption("Dónde podría haber más pedidos. Driver AI recomienda; vos decidís.")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             choices.forEach { c ->
                 val sel = c.key == choice.key
                 val enabled = c.slotStart != null
                 // Chip propio con poco relleno: FilterChip recortaba "Después" en pantallas de 320 dp.
                 androidx.compose.material3.Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (sel) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.8f else 0.3f)),
+                    shape = RoundedCornerShape(DriverRadius.control),
+                    color = if (sel) DriverPalette.accent.copy(alpha = 0.14f) else DriverPalette.sheen,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (sel) DriverPalette.accent else DriverPalette.hairline.copy(alpha = if (enabled) 0.10f else 0.05f)),
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         .selectable(selected = sel, enabled = enabled, role = androidx.compose.ui.semantics.Role.Tab) { choiceKey = c.key }
                         .testTag("radar_time_${c.key}"),
@@ -156,11 +162,12 @@ internal fun RadarMapCard(
         }
         Canvas(
             modifier = Modifier.fillMaxWidth().height(300.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(DriverRadius.card))
                 .background(RadarColors.land)
+                .border(1.dp, DriverPalette.hairline, RoundedCornerShape(DriverRadius.card))
                 .onSizeChanged { canvasSize = it }
                 .testTag("radar_map_canvas")
-                .semantics { contentDescription = "Mapa esquemático del Radar con ${windows.size} zonas y ${activeSignals.size} señales" }
+                .semantics { contentDescription = "Mapa esquemático de oportunidades con ${windows.size} zonas y ${activeSignals.size} eventos" }
                 .pointerInput(Unit) {
                     detectTapGestures { tap ->
                         val l = currentLayout ?: return@detectTapGestures
@@ -177,7 +184,7 @@ internal fun RadarMapCard(
                     Text(
                         msg,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (msg == RadarMapStatus.SIN_DATOS || msg.contains("sin ubicación")) MaterialTheme.colorScheme.error else DriverPalette.warning,
+                        color = DriverPalette.text2,
                         modifier = Modifier.testTag("radar_status_text"),
                     )
                 }
@@ -190,11 +197,11 @@ internal fun RadarMapCard(
             DemandLevel.entries.reversed().forEach { lvl ->
                 LegendDot("${lvl.label} ${RadarSheetText.levelThreshold(lvl)}", RadarColors.of(lvl))
             }
-            LegendDiamond("Evento", filled = true)
-            LegendDiamond("Ubicación aprox.", filled = false)
+            LegendSquare("Evento", filled = true)
+            LegendSquare("Lugar aprox.", filled = false)
         }
         SectionCaption(
-            if (selected == null) "Tocá una zona o un rombo para ver el detalle. Índice relativo, no viajes garantizados."
+            if (selected == null) "Tocá una zona o un evento para ver el detalle. Índice relativo: compara zonas, no promete viajes."
             else "Tocá un lugar vacío del mapa para cerrar el detalle."
         )
         when (val s = selected) {
@@ -213,19 +220,19 @@ internal fun RadarMapCard(
 private fun BestZoneLine(best: ZoneWindow) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
-            Text("Mejor estimada ${mapClock.format(Date(best.slotStart))}: ${best.zoneName}", style = MaterialTheme.typography.titleSmall)
-            Text(best.topReason?.label ?: "Patrón horario general", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Text("Mejor a las ${mapClock.format(Date(best.slotStart))}: ${best.zoneName}", style = MaterialTheme.typography.titleSmall)
+            Text(best.topReason?.label ?: "Suele moverse a esta hora", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
         }
-        Text("${best.index}/100", style = MaterialTheme.typography.titleLarge, color = RadarColors.of(best.level))
+        Text("${best.index}", style = MaterialTheme.typography.titleLarge, color = RadarColors.of(best.level), fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
 private fun SheetBox(tag: String, title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface)
-            .padding(12.dp).testTag(tag),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        Modifier.fillMaxWidth().driverSurface(DriverRadius.card, top = DriverPalette.surfaceHighlight, bottom = DriverPalette.surfaceRaised)
+            .padding(horizontal = 16.dp, vertical = 12.dp).testTag(tag),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -237,26 +244,31 @@ private fun SheetBox(tag: String, title: String, onClose: () -> Unit, content: @
 
 @Composable
 private fun SheetLine(text: String, muted: Boolean = false) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = if (muted) TextMuted else MaterialTheme.colorScheme.onSurface)
+    Text(text, style = MaterialTheme.typography.bodySmall, color = if (muted) DriverPalette.text2 else DriverPalette.text)
 }
 
 @Composable
 private fun ZoneSheet(z: RadarMapLayout.ZoneMark, activeSignals: List<DemandSignal>, city: CityPack, onClose: () -> Unit) {
     val w = z.window
+    var more by remember(w.zoneId, w.slotStart) { mutableStateOf(false) }
     SheetBox("radar_zone_sheet", w.zoneName + if (z.isDriverZone) " · tu zona" else "", onClose) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusPill("${w.level.label} · ${w.index}/100", RadarColors.of(w.level))
-            Text("Franja ${mapClock.format(Date(w.slotStart))}–${mapClock.format(Date(w.slotEnd))}", style = MaterialTheme.typography.bodySmall)
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("${w.index}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = RadarColors.of(w.level))
+            Text("${w.level.label} · ${mapClock.format(Date(w.slotStart))}–${mapClock.format(Date(w.slotEnd))}", style = MaterialTheme.typography.bodyMedium)
+            ProvenanceChip(if (w.topReason?.sourceName != null) Provenance.PROGRAMADO else Provenance.HISTORICO)
         }
-        SheetLine(RadarSheetText.INDICE_AVISO, muted = true)
-        SheetLine("Motivo principal: ${w.topReason?.label ?: "patrón horario general"}")
-        w.topReason?.sourceName?.let { SheetLine("Fuente: $it", muted = true) }
-        SheetLine("Confianza ${confidenceLabel(w.confidence).removePrefix("confianza ")} (${(w.confidence * 100).toInt()}%)")
+        SheetLine("Por qué: ${w.topReason?.label ?: "suele moverse a esta hora"}")
         val zoneEvents = activeSignals.filter { s -> (s.zoneId ?: city.venue(s.venueId)?.zoneId) == w.zoneId }
-        if (zoneEvents.isEmpty()) SheetLine("Sin eventos cargados en esta zona para la franja.", muted = true)
-        else SheetLine("Eventos: " + zoneEvents.joinToString(" · ") { it.title })
-        if (z.pinned) SheetLine("Zona fuera del encuadre: se muestra en el borde, hacia ${z.arrow}.", muted = true)
-        Text(RadarSheetText.zoneRecommendation(w), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+        if (zoneEvents.isNotEmpty()) SheetLine("Eventos: " + zoneEvents.joinToString(" · ") { it.title })
+        Text(RadarSheetText.zoneRecommendation(w), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("radar_sheet_more")) { Text(if (more) "Ocultar fuente" else "Ver fuente") }
+        if (more) {
+            SheetLine(RadarSheetText.INDICE_AVISO, muted = true)
+            w.topReason?.sourceName?.let { SheetLine("Fuente: $it", muted = true) }
+            SheetLine("Confianza ${confidenceLabel(w.confidence).removePrefix("confianza ")}", muted = true)
+            if (z.pinned) SheetLine("Zona fuera del encuadre: se muestra en el borde, hacia ${z.arrow}.", muted = true)
+        }
     }
 }
 
@@ -265,46 +277,56 @@ private fun EventSheet(e: RadarMapLayout.EventMark, city: CityPack, onClose: () 
     val s = e.signal
     val venue = city.venue(s.venueId)
     val zone = city.zone(s.zoneId ?: venue?.zoneId)
+    val uriHandler = LocalUriHandler.current
+    var more by remember(s.id) { mutableStateOf(false) }
+    val nf = NumberFormat.getIntegerInstance(esAR)
     SheetBox("radar_event_sheet", s.title, onClose) {
+        val (end, endOrigin) = RadarSheetText.endInfo(s)
+        val (from, to) = DemandRadar.impactWindow(s)
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            ProvenanceChip(
+                when (s.origin) {
+                    SignalOrigin.CONDUCTOR -> Provenance.OBSERVADO
+                    SignalOrigin.IA_EXTERNA -> Provenance.ESTIMADO
+                    else -> Provenance.PROGRAMADO
+                },
+                if (s.origin == SignalOrigin.IA_EXTERNA) "IA sin verificar · ${s.kind.label}" else s.kind.label,
+            )
+            ConfidenceChip(s.confidence, Modifier.align(Alignment.CenterVertically))
+        }
         SheetLine(
             when {
-                venue != null && e.placement == RadarMapLayout.Placement.EXACTA -> "Lugar: ${venue.name}${zone?.let { " · ${it.name}" }.orEmpty()}"
-                zone != null -> "Ubicación aproximada: centro de ${zone.name}"
-                else -> "Ubicación aproximada"
-            }
+                venue != null && e.placement == RadarMapLayout.Placement.EXACTA -> "${venue.name}${zone?.let { " · ${it.name}" }.orEmpty()}"
+                zone != null -> "Lugar aproximado: centro de ${zone.name}"
+                else -> "Lugar aproximado"
+            } + " · ${mapClock.format(Date(s.startAt))}–${mapClock.format(Date(end))}"
         )
-        SheetLine("Tipo: ${s.kind.label}")
-        SheetLine("Inicio: ${mapDayClock.format(Date(s.startAt))}")
-        val (end, endOrigin) = RadarSheetText.endInfo(s)
-        SheetLine("Finalización: ${mapClock.format(Date(end))} ($endOrigin)")
-        val (from, to) = DemandRadar.impactWindow(s)
-        SheetLine("Impacto estimado en pedidos: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
-        (s.capacity ?: venue?.capacity)?.takeIf { it > 0 }?.let { cap ->
-            SheetLine("Capacidad de referencia del recinto: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        if (s.kind == ar.driverai.bridge.intel.SignalKind.VUELOS && s.flightMovement != ar.driverai.bridge.intel.FlightMovement.ARRIVAL) {
+            SheetLine("Sin impacto puntuado: partida o dirección del vuelo no confirmada.")
+        } else {
+            SheetLine("Salida de gente estimada: ${mapClock.format(Date(from))}–${mapClock.format(Date(to))}")
         }
-        s.reportedCapacity?.let { cap ->
-            SheetLine("Aforo publicado por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(cap)} personas")
+        Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+        RadarSheetText.capacityLines(s.capacity ?: venue?.capacity, s.reportedCapacity) { nf.format(it) }
+            .forEach { SheetLine(it, muted = true) }
+        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("radar_sheet_more")) { Text(if (more) "Ocultar fuente" else "Ver fuente") }
+        if (more) {
+            SheetLine("Inicio: ${mapDayClock.format(Date(s.startAt))} · fin ${mapClock.format(Date(end))} ($endOrigin)", muted = true)
+            s.reportedAttendance?.let { SheetLine("Asistencia reportada: ${nf.format(it)} personas", muted = true) }
+            s.expectedAttendance?.let { SheetLine("Asistencia estimada por la fuente: ${nf.format(it)} personas", muted = true) }
+            s.ticketStatus?.let { SheetLine("Entradas: ${it.replace('_', ' ')} (según la fuente)", muted = true) }
+            s.affectedModes.takeIf { it.isNotEmpty() }?.let { SheetLine("Modos afectados: ${it.joinToString(", ")}", muted = true) }
+            s.impactNote?.let { SheetLine("Contexto: $it", muted = true) }
+            s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it", muted = true) }
+            SheetLine("Dato declarado: ${s.factType.label} · ${s.origin.label}", muted = true)
+            if (s.origin == SignalOrigin.IA_EXTERNA) SheetLine("Sumado con IA: DriverAI no verificó la fuente automáticamente.", muted = true)
+            SheetLine("Fuente: ${s.sourceName} · consultada ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
+            s.sourceUrl?.let { url -> TextButton(onClick = { uriHandler.openUri(url) }) { Text("Abrir fuente") } }
+            s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
+                ?: SheetLine("La fuente no informa cuándo actualizó este dato.", muted = true)
+            s.validUntil?.let { SheetLine("Vigente hasta ${mapDayClock.format(Date(it))}", muted = true) }
         }
-        if ((s.capacity ?: venue?.capacity ?: 0) > 0 || s.reportedCapacity != null) {
-            SheetLine(RadarSheetText.CAPACIDAD_AVISO, muted = true)
-        }
-        s.reportedAttendance?.let { SheetLine("Asistencia reportada: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas") }
-        s.expectedAttendance?.let { SheetLine("Asistencia estimada por la fuente: ${NumberFormat.getIntegerInstance(esAR).format(it)} personas", muted = true) }
-        s.ticketStatus?.let { SheetLine("Entradas: ${it.replace('_', ' ')} (según la fuente)", muted = true) }
-        s.affectedModes.takeIf { it.isNotEmpty() }?.let { SheetLine("Modos afectados: ${it.joinToString(", ")}", muted = true) }
-        s.impactNote?.let { SheetLine("Contexto: $it", muted = true) }
-        s.volumeDetails?.takeIf { it.isNotBlank() }?.let { SheetLine("Dato de la fuente: $it") }
-        SheetLine("Dato declarado: ${s.factType.label} · ${s.origin.label}", muted = true)
-        if (s.origin == SignalOrigin.IA_EXTERNA) {
-            SheetLine("La fuente citada no fue verificada automáticamente por Driver AI.", muted = true)
-        }
-        SheetLine("Confianza ${confidenceLabel(s.confidence).removePrefix("confianza ")} (${(s.confidence * 100).toInt()}%)")
-        SheetLine("Fuente: ${s.sourceName}", muted = true)
-        SheetLine("Consultado por DriverAI: ${mapDayClock.format(Date(s.fetchedAt))}", muted = true)
-        s.sourceUpdatedAt?.let { SheetLine("Fuente actualizada: ${mapDayClock.format(Date(it))}", muted = true) }
-            ?: SheetLine("La fuente no informa cuándo actualizó este dato.", muted = true)
-        s.validUntil?.let { SheetLine("Vigencia de esta señal: hasta ${mapDayClock.format(Date(it))}", muted = true) }
-        Text(RadarSheetText.RECOMENDACION_EVENTO, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
         if (s.confidence < 0.45) SheetLine("Confianza baja: confirmá el horario antes de moverte.")
     }
 }
@@ -318,20 +340,26 @@ private fun LegendDot(label: String, color: Color) {
 }
 
 @Composable
-private fun LegendDiamond(label: String, filled: Boolean) {
+private fun LegendSquare(label: String, filled: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Canvas(Modifier.size(11.dp)) { drawDiamond(Offset(size.width / 2, size.height / 2), size.width / 2, filled, density) }
+        Canvas(Modifier.size(11.dp)) { drawEventMark(Offset(size.width / 2, size.height / 2), size.width / 2, filled, density) }
         Text(label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
     }
 }
 
-private fun DrawScope.drawDiamond(c: Offset, r: Float, filled: Boolean, dp: Float) {
-    val p = Path().apply {
-        moveTo(c.x, c.y - r); lineTo(c.x + r, c.y); lineTo(c.x, c.y + r); lineTo(c.x - r, c.y); close()
+/** Evento: cuadrado claro (lleno = lugar exacto; solo borde = lugar aproximado). Distinto de los círculos de zona. */
+private fun DrawScope.drawEventMark(c: Offset, r: Float, filled: Boolean, dp: Float) {
+    val side = r * 1.6f
+    val tl = Offset(c.x - side / 2, c.y - side / 2)
+    val sz = Size(side, side)
+    val corner = CornerRadius(2 * dp)
+    if (filled) {
+        drawRoundRect(RadarColors.event, topLeft = tl, size = sz, cornerRadius = corner)
+        drawRoundRect(RadarColors.land, topLeft = tl, size = sz, cornerRadius = corner, style = Stroke(width = 1.5f * dp))
+    } else {
+        drawRoundRect(RadarColors.land, topLeft = tl, size = sz, cornerRadius = corner)
+        drawRoundRect(RadarColors.event, topLeft = tl, size = sz, cornerRadius = corner, style = Stroke(width = 1.5f * dp))
     }
-    if (filled) drawPath(p, RadarColors.event)
-    else drawPath(p, RadarColors.land)
-    drawPath(p, if (filled) Color.White else RadarColors.event, style = Stroke(width = 1.5f * dp))
 }
 
 private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout.Hit?, paint: android.graphics.Paint, dp: Float) {
@@ -350,7 +378,7 @@ private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout
         val c = Offset(z.pos.x, z.pos.y)
         if (!z.pinned) drawCircle(color.copy(alpha = 0.28f), radius = z.haloRadius, center = c)
         drawCircle(color, radius = z.dotRadius, center = c)
-        if (z.isDriverZone) drawCircle(Color.White, radius = z.dotRadius + 5 * dp, center = c, style = Stroke(width = 2 * dp))
+        if (z.isDriverZone) drawCircle(DriverPalette.accent, radius = z.dotRadius + 5 * dp, center = c, style = Stroke(width = 2 * dp))
         if (selected is RadarMapLayout.Hit.Zone && selected.zoneId == z.window.zoneId) {
             drawCircle(Color.White, radius = z.dotRadius + 9 * dp, center = c, style = Stroke(width = 2.5f * dp))
         }
@@ -358,8 +386,8 @@ private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout
     // Eventos después de las zonas, como rombos.
     l.events.forEach { e ->
         val c = Offset(e.pos.x, e.pos.y)
-        if (e.pos.dist(e.anchor) > 2 * dp) drawLine(RadarColors.event.copy(alpha = 0.6f), Offset(e.anchor.x, e.anchor.y), c, strokeWidth = 1 * dp)
-        drawDiamond(c, e.size, filled = e.placement == RadarMapLayout.Placement.EXACTA, dp = dp)
+        if (e.pos.dist(e.anchor) > 2 * dp) drawLine(RadarColors.event.copy(alpha = 0.5f), Offset(e.anchor.x, e.anchor.y), c, strokeWidth = 1 * dp)
+        drawEventMark(c, e.size, filled = e.placement == RadarMapLayout.Placement.EXACTA, dp = dp)
         if (selected is RadarMapLayout.Hit.Event && selected.signalId == e.signal.id) {
             drawCircle(Color.White, radius = e.size + 6 * dp, center = c, style = Stroke(width = 2.5f * dp))
         }
@@ -370,7 +398,7 @@ private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout
             val cx = lab.rect.left + lab.rect.width / 2; val cy = lab.rect.top + lab.rect.height / 2
             drawLine(Color.White.copy(alpha = 0.55f), Offset(lab.anchor.x, lab.anchor.y), Offset(cx, cy), strokeWidth = 1 * dp)
         }
-        val bg = if (lab.kind == RadarMapLayout.LabelKind.SELECCIONADO) Color(0xF0FFFFFF) else Color(0xE6081319)
+        val bg = if (lab.kind == RadarMapLayout.LabelKind.SELECCIONADO) Color(0xF0FFFFFF) else Color(0xE60A0F0D)
         drawRoundRect(bg, topLeft = Offset(lab.rect.left, lab.rect.top), size = Size(lab.rect.width, lab.rect.height), cornerRadius = CornerRadius(6 * dp))
     }
     drawIntoCanvas { canvas ->
@@ -382,7 +410,7 @@ private fun DrawScope.drawMap(l: RadarMapLayout.Layout, selected: RadarMapLayout
             nc.drawText(lab.text, lab.rect.left + 5 * dp, lab.rect.bottom - 5 * dp, paint)
         }
         paint.textSize = 9 * dp
-        paint.color = android.graphics.Color.rgb(170, 200, 215)
+        paint.color = android.graphics.Color.rgb(142, 154, 148)
         val river = RadarMapLayout.riverLabelPos(l.frame)
         nc.drawText(RadarMapLayout.RIVER_LABEL, river.x, river.y, paint)
         val tag = l.fixedObstacles.first()

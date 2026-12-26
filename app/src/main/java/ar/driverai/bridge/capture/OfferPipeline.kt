@@ -53,7 +53,7 @@ data class DiagnosticSnapshot(
     val scanInfo: String = "",
 ) {
     fun clipboardText(): String = buildString {
-        appendLine("DriverAI · Chequeo de oferta")
+        appendLine("DriverAI · Diagnóstico de oferta")
         appendLine("Origen: ${if (source == DataSource.OCR) "OCR local" else "Accesibilidad"}")
         appendLine("Veredicto: $verdict")
         appendLine("Tarifa detectada: ${fare.displayText()}")
@@ -155,6 +155,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         )
         if (source == DataSource.OCR) ocrGate.onResult(parsed.isLikelyOffer)
         if (!parsed.isLikelyOffer) {
+            if (parsed.recognition == OfferTextParser.Recognition.NO_ES_OFERTA) noteVisibleSurge(fragments, source, resolvedPlatform, t0)
             val why = parsed.missing.joinToString("; ")
             recordDiagnostic(source, fragments, parsed.offer, if (why.isEmpty()) "NO ENTENDÍ LA OFERTA" else "NO ENTENDÍ LA OFERTA: $why")
             trace(if (parsed.recognition == OfferTextParser.Recognition.INCOMPLETA) "incompleta_sin_decision" else "ignorada")
@@ -188,6 +189,22 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         return true
     }
 
+    /**
+     * Dinámica visible en una pantalla que no es solicitud (mapa). Se guarda solo el número más alto, la app,
+     * la hora y la zona que eligió el conductor. No se guarda texto, captura ni posición en el mapa.
+     */
+    private fun noteVisibleSurge(fragments: List<String>, source: DataSource, platform: RidePlatform?, now: Long) {
+        val reading = OfferTextParser.readVisibleSurge(fragments, source) ?: return
+        if (reading.confidence < 0.6) return
+        val s = g.settings.value
+        val zoneId = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, now)
+        g.visibleSurge.value = ar.driverai.bridge.copilot.VisibleSurge(
+            at = now, platform = platform?.name, zoneId = zoneId,
+            maxArs = reading.maxArs, maxMultiplier = reading.maxMultiplier,
+            labels = reading.labels, confidence = reading.confidence,
+        )
+    }
+
     private val _lastRecognition = MutableStateFlow<OfferTextParser.Recognition?>(null)
     /** Último resultado del reconocimiento (sirve para pedir OCR cuando la oferta llegó incompleta). */
     val lastRecognition: StateFlow<OfferTextParser.Recognition?> = _lastRecognition.asStateFlow()
@@ -198,9 +215,9 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
     }
 
     private fun destinationFor(fragments: List<String>, eval: Evaluation, now: Long): DestinationOutlook? {
-        val minutes = (eval.metrics.pickupMin ?: 0.0) + (eval.metrics.tripMin ?: return null)
+        val arrivalAt = estimateDestinationArrivalAt(now, eval.metrics.pickupMin, eval.metrics.tripMin) ?: return null
         val city = Cities.byId(g.settings.value.cityId)
-        return ZoneMatcher.outlook(fragments, city, g.radar.forecast.value, now + (minutes * 60_000).toLong())
+        return ZoneMatcher.outlook(fragments, city, g.radar.forecast.value, arrivalAt)
     }
 
     fun evaluateManual(offer: OfferData, showOverlay: Boolean = false, platform: RidePlatform? = null): EvalRecord {
@@ -218,7 +235,9 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             // El overlay se muestra después de persistir para que “La tomé” nunca gane la carrera
             // contra DataStore y marque una entrada que todavía no existe.
             g.scope.launch {
-                g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId)
+                // Solo la zona elegida y vigente: etiquetar con la zona de casa contaminaría el pulso y el aprendizaje.
+                val origin = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, System.currentTimeMillis())
+                g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
             }
         } else if (showOverlay) {

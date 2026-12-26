@@ -20,17 +20,23 @@ object VehicleWear {
         WearItem("vtv", "VTV", null, null, 12),
     )
 
+    private fun validCost(cost: Double?): Boolean =
+        cost != null && cost.isFinite() && cost > 0.0 && cost <= MoneyAmountParser.MAX_AMOUNT_ARS
+
     /** Mensual de un ítem: lo que se consuma más rápido entre kilómetros y tiempo. */
     fun monthly(item: WearItem, kmPerMonth: Double): Double? {
-        val cost = item.costArs ?: return null
-        val byKm = item.everyKm?.takeIf { it > 0 }?.let { cost * kmPerMonth / it }
+        // Un costo negativo, NaN, infinito o absurdo no es un costo: se trata como no cargado.
+        val cost = item.costArs?.takeIf(::validCost) ?: return null
+        val km = kmPerMonth.takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+        val byKm = item.everyKm?.takeIf { it > 0 }?.let { cost * km / it }
         val byTime = item.everyMonths?.takeIf { it > 0 }?.let { cost / it }
         return listOfNotNull(byKm, byTime).maxOrNull()
     }
 
     fun estimate(items: List<WearItem>, kmPerMonth: Double): WearEstimate {
         val monthly = items.sumOf { monthly(it, kmPerMonth) ?: 0.0 }
-        val missing = items.filter { it.costArs == null }.map { it.label }
-        return WearEstimate(monthly, monthly * 12, if (kmPerMonth > 0) monthly / kmPerMonth else null, missing)
+        val missing = items.filter { !validCost(it.costArs) }.map { it.label }
+        val validKm = kmPerMonth.isFinite() && kmPerMonth > 0.0
+        return WearEstimate(monthly, monthly * 12, if (validKm) monthly / kmPerMonth else null, missing)
     }
 }

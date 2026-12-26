@@ -101,10 +101,12 @@ class DemandSymbolsWearTest {
     }
 
     // ---- Symbols ----
-    @Test fun simbolos_verdeOkRojoNoOk_yNuncaSoloColor() {
-        assertEquals("✔ CONVIENE", Symbols.verdictText("CONVIENE", "CONVIENE"))
-        assertEquals("✖", Symbols.verdict("NO_CONVIENE"))
-        assertEquals("!", Symbols.verdict("REVISAR"))
+    @Test fun simbolos_palabraSinEmojis_yNuncaSoloColor() {
+        assertEquals("CONVIENE", Symbols.verdictText("CONVIENE", "CONVIENE"))
+        assertEquals("NO CONVIENE", Symbols.verdict("NO_CONVIENE"))
+        assertEquals("REVISAR", Symbols.verdict("REVISAR"))
+        val emoji = Regex("[\\x{1F300}-\\x{1FAFF}\\x{2600}-\\x{27BF}]")
+        SignalKind.values().forEach { assertTrue(!emoji.containsMatchIn(Symbols.kind(it))) }
         assertEquals(4, DemandLevel.values().map { Symbols.level(it) }.toSet().size)
         assertEquals(SignalKind.values().size, SignalKind.values().map { Symbols.kind(it) }.toSet().size)
     }

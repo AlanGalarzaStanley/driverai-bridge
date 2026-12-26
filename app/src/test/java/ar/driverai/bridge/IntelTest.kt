@@ -13,6 +13,7 @@ import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.AiReport
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
+import ar.driverai.bridge.intel.FlightMovement
 import ar.driverai.bridge.intel.HolidaysClient
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.IntelCache
@@ -95,10 +96,22 @@ class IntelTest {
 
     @Test fun vuelosYCrucero_ventanasDeArribo() {
         val t = at(2026, 11, 25, 10)
-        val (vf, vt) = DemandRadar.impactWindow(signal(SignalKind.VUELOS, "ezeiza", t))
+        val (vf, vt) = DemandRadar.impactWindow(signal(SignalKind.VUELOS, "ezeiza", t).copy(flightMovement = FlightMovement.ARRIVAL))
         assertEquals(t + 25 * 60_000L, vf); assertEquals(t + 80 * 60_000L, vt)
         val (cf, ct) = DemandRadar.impactWindow(signal(SignalKind.CRUCERO, "retiro", t))
         assertEquals(t + 60 * 60_000L, cf); assertEquals(t + 300 * 60_000L, ct)
+    }
+
+    @Test fun vuelosSoloPuntuaArribosConDireccionTipada() {
+        val t = at(2026, 11, 25, 10)
+        val arrival = signal(SignalKind.VUELOS, "ezeiza", t, id = "arrival").copy(flightMovement = FlightMovement.ARRIVAL)
+        val departure = signal(SignalKind.VUELOS, "ezeiza", t, id = "departure").copy(flightMovement = FlightMovement.DEPARTURE)
+        val unknown = signal(SignalKind.VUELOS, "ezeiza", t, id = "unknown")
+        val f = DemandRadar.forecast(city, listOf(arrival, departure, unknown), t - 30 * 60_000L)
+        val ezeiza = f.at("ezeiza", t + 40 * 60_000L)!!
+        assertTrue(ezeiza.contributions.any { it.signalId == arrival.id })
+        assertFalse(ezeiza.contributions.any { it.signalId == departure.id })
+        assertFalse(ezeiza.contributions.any { it.signalId == unknown.id })
     }
 
     @Test fun paroDeColectivos_subeTodaLaCiudad() {
@@ -206,7 +219,20 @@ class IntelTest {
         val one = DemandRadar.forecast(city, listOf(official), now)
         val two = DemandRadar.forecast(city, listOf(official, duplicate), now)
         assertEquals(one.at("villa_crespo", now + 2 * H)!!.index, two.at("villa_crespo", now + 2 * H)!!.index)
+        // En toda la ventana de impacto: ni el índice ni la confianza suben por repetir la noticia.
+        val (from, to) = DemandRadar.impactWindow(official)
+        var t = from
+        while (t <= to) {
+            val a = one.at("villa_crespo", t)
+            val b = two.at("villa_crespo", t)
+            if (a != null && b != null) {
+                assertEquals("índice en ${t - now}", a.index, b.index)
+                assertEquals("confianza en ${t - now}", a.confidence, b.confidence, 1e-9)
+            }
+            t += 30 * 60_000L
+        }
         assertEquals(1, two.signalsUsed.count { it.venueId == "movistar_arena" })
+        assertEquals("official", two.signalsUsed.single { it.venueId == "movistar_arena" }.id)
         assertTrue(two.warnings.any { it.contains("duplicadas") })
     }
 

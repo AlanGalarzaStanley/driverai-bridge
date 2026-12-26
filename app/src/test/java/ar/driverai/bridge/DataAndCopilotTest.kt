@@ -17,6 +17,7 @@ import ar.driverai.bridge.data.MaintenanceRecord
 import ar.driverai.bridge.data.MoneyCategory
 import ar.driverai.bridge.data.MoneyAmountParser
 import ar.driverai.bridge.data.MoneyKind
+import ar.driverai.bridge.data.MoneyEntry
 import ar.driverai.bridge.data.MoneyLedgerRepository
 import ar.driverai.bridge.data.PendingTripEstimateSummary
 import ar.driverai.bridge.data.OdometerEntry
@@ -269,6 +270,102 @@ class DataAndCopilotTest {
         assertTrue(repo.entries.first().isEmpty())
     }
 
+    @Test fun billetera_resumenSemanalMensualEImportacionOCRNoDuplica() = runBlocking {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val monday = LocalDate.of(2026, 11, 16)
+        fun at(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val entries = listOf(
+            MoneyEntry("monday-income", at(monday), MoneyKind.INCOME, 1000.0, MoneyCategory.TRIP_INCOME),
+            MoneyEntry("wednesday-expense", at(monday.plusDays(2)), MoneyKind.EXPENSE, 200.0, MoneyCategory.FUEL),
+            MoneyEntry("saturday-income", at(monday.plusDays(5)), MoneyKind.INCOME, 500.0, MoneyCategory.TRIP_INCOME),
+        )
+        val week = MoneyLedgerRepository.summarizeRange(entries, monday, monday.plusDays(5), zone)
+        assertEquals(1000.0, week.incomeArs, 0.0)
+        assertEquals(200.0, week.expensesArs, 0.0)
+        assertEquals(800.0, week.cashBalanceArs, 0.0)
+        val month = MoneyLedgerRepository.summarizeRange(entries, LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), zone)
+        assertEquals(1500.0, month.incomeArs, 0.0)
+        assertEquals(200.0, month.expensesArs, 0.0)
+        assertEquals(1300.0, month.cashBalanceArs, 0.0)
+
+        val repo = MoneyLedgerRepository(store("ocr-import"))
+        val reportEnd = monday.plusDays(6)
+        assertTrue(repo.addImported(
+            20000.0, "Uber", "statement-fingerprint", at(reportEnd),
+            monday.toString(), reportEnd.toString(),
+        ))
+        assertFalse(repo.addImported(
+            20000.0, "Uber", "statement-fingerprint", at(reportEnd.plusDays(1)),
+            monday.toString(), reportEnd.toString(),
+        ))
+        val imported = repo.entries.first().single()
+        assertEquals("Uber", imported.sourceLabel)
+        assertEquals("statement-fingerprint", imported.sourceFingerprint)
+        assertEquals(monday.toString(), imported.periodStartDate)
+        assertEquals(reportEnd.toString(), imported.periodEndDate)
+        assertEquals(MoneyKind.INCOME, imported.kind)
+        assertEquals(20000.0, imported.amountArs, 0.0)
+        val importedWeek = MoneyLedgerRepository.summarizeRange(
+            listOf(imported), monday, reportEnd.plusDays(1), zone,
+        )
+        assertEquals(20000.0, importedWeek.incomeArs, 0.0)
+        val importedAsDay = MoneyLedgerRepository.summarize(listOf(imported), monday, zone)
+        assertEquals(0.0, importedAsDay.incomeArs, 0.0)
+        assertEquals(1, importedAsDay.unallocatedStatementCount)
+        val importedMonth = MoneyLedgerRepository.summarizeRange(
+            listOf(imported), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1), zone,
+        )
+        assertEquals(20000.0, importedMonth.incomeArs, 0.0)
+    }
+
+    @Test fun billetera_resumenesHistoricosSuperpuestosSeExcluyenParaNoInflarCobrado() {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val start = LocalDate.of(2026, 11, 1)
+        val entries = listOf(
+            MoneyEntry("uber-week", start.atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), MoneyKind.INCOME, 30_000.0, MoneyCategory.TRIP_INCOME, sourceLabel = "Uber", sourceFingerprint = "week", periodStartDate = start.toString(), periodEndDate = start.plusDays(6).toString()),
+            MoneyEntry("uber-month", start.plusDays(5).atTime(12, 0).atZone(zone).toInstant().toEpochMilli(), MoneyKind.INCOME, 90_000.0, MoneyCategory.TRIP_INCOME, sourceLabel = "Uber", sourceFingerprint = "month", periodStartDate = start.toString(), periodEndDate = start.plusDays(29).toString()),
+        )
+        val summary = MoneyLedgerRepository.summarizeRange(entries, start, start.plusDays(30), zone)
+        assertEquals(0.0, summary.incomeArs, 0.0)
+        assertEquals(2, summary.unallocatedStatementCount)
+        assertTrue(summary.entries.isEmpty())
+    }
+
+    @Test fun billetera_resumenImportadoReemplazaCobrosDeLaMismaPlataformaSinDuplicar() = runBlocking {
+        val zone = ZoneId.of("America/Argentina/Buenos_Aires")
+        val monday = LocalDate.of(2026, 11, 16)
+        val sunday = monday.plusDays(6)
+        fun at(day: LocalDate) = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val individual = listOf(
+            MoneyEntry("uber-mon", at(monday), MoneyKind.INCOME, 8000.0, MoneyCategory.TRIP_INCOME, tripHistoryId = "t1", sourceLabel = "Uber"),
+            MoneyEntry("didi-tue", at(monday.plusDays(1)), MoneyKind.INCOME, 5000.0, MoneyCategory.TRIP_INCOME, tripHistoryId = "t2", sourceLabel = "DiDi"),
+            MoneyEntry("manual-wed", at(monday.plusDays(2)), MoneyKind.INCOME, 1000.0, MoneyCategory.OTHER_INCOME),
+        )
+        val overlap = MoneyLedgerRepository.statementOverlap(individual, "uber", monday, sunday, zone)
+        assertEquals(1, overlap.samePlatformCount)
+        assertEquals(8000.0, overlap.samePlatformArs, 0.0)
+        assertEquals(1, overlap.unlabeledCount)
+        assertEquals(0, overlap.overlappingStatementCount)
+
+        val repo = MoneyLedgerRepository(store("ocr-reconcile"))
+        assertTrue(repo.addImported(30000.0, "Uber", "fp-1", at(sunday), monday.toString(), sunday.toString()))
+        // Otra captura del mismo resumen produce otro texto OCR: mismo período, plataforma e importe no se duplica.
+        assertFalse(repo.addImported(30000.0, "Uber", "fp-2", at(sunday), monday.toString(), sunday.toString()))
+        // Un segundo resumen de período parcialmente solapado (p. ej. semanal + mensual) también se bloquea.
+        assertFalse(repo.addImported(51000.0, "Uber", "fp-month", at(sunday), monday.plusDays(2).toString(), sunday.plusDays(14).toString()))
+        assertEquals(1, repo.entries.first().size)
+        val all = individual + repo.entries.first()
+        val week = MoneyLedgerRepository.summarizeRange(all, monday, sunday.plusDays(1), zone)
+        // El resumen de Uber (30000) reemplaza al cobro individual de Uber (8000); DiDi y el manual se suman.
+        assertEquals(36000.0, week.incomeArs, 0.0)
+        assertEquals(1, week.supersededByStatementCount)
+        // En la vista diaria el resumen semanal no se puede atribuir: el cobro individual sigue contando.
+        val mondayOnly = MoneyLedgerRepository.summarize(all, monday, zone)
+        assertEquals(8000.0, mondayOnly.incomeArs, 0.0)
+        assertEquals(1, mondayOnly.unallocatedStatementCount)
+        assertEquals(1, MoneyLedgerRepository.statementOverlap(all, "Uber", monday, sunday, zone).overlappingStatementCount)
+    }
+
     @Test fun odometro_validaMonotoniaYActualizaUnaLecturaPorDia() = runBlocking {
         val repo = VehicleRecordsRepository(store("vehicle"))
         fun entry(day: LocalDate, start: Double, end: Double) = OdometerEntry(day.toString(), start, end, 1L)
@@ -341,6 +438,13 @@ class DataAndCopilotTest {
         val objective = CopilotEngine.answer("¿Cómo va mi objetivo diario?", copilotContext)
         assertTrue(objective, objective.contains("Faltan"))
         assertTrue(objective, objective.contains("No es una predicción"))
+    }
+
+    @Test fun copiloto_sinTurnoAbiertoNoPresentaElHistorialComoTurno() {
+        // D-F7-FIN-07: la pantalla pasa shift = null cuando no hay turno; el resumen no inventa un «turno».
+        val copilotContext = ctx().copy(moneyToday = ar.driverai.bridge.data.MoneyDaySummary(0.0, 0.0, 0.0, emptyList()), shift = null)
+        val summary = CopilotEngine.answer("¿Cómo va mi jornada hoy?", copilotContext)
+        assertFalse(summary, summary.contains("En el turno"))
     }
 
     @Test fun informeExterno_contextualizaSinAfirmarBusquedaNiGps() {
