@@ -14,6 +14,8 @@ data class DestinationOutlook(
     val reason: String?,
     /** Confianza de que la zona detectada sea realmente el destino (no la recogida). */
     val matchConfidence: Double,
+    /** Factor de demanda ya convertido a minutos de espera y pesos por hora (ver el paquete predict). */
+    val factorLine: String? = null,
 ) {
     fun shortLine(formatTime: (Long) -> String): String = buildString {
         append("Destino $zoneName")
@@ -23,6 +25,7 @@ data class DestinationOutlook(
         } else append(": sin pronóstico para esa hora")
         if (confidence != null && confidence < 0.45) append(" · confianza baja")
         if (matchConfidence < 0.7) append(" (zona aproximada)")
+        factorLine?.let { append("\n").append(it) }
     }
 }
 
