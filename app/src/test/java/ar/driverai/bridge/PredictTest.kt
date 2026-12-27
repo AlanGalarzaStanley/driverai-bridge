@@ -117,6 +117,38 @@ class PredictTest {
         assertEquals("B", w[2].zoneId)
     }
 
+    @Test fun elIndiceDelRadarPasaDeLaOfertaALaVentana() {
+        val offers = listOf(OfferObs(t0, "A", false, 40), OfferObs(t0 + 10 * min, "A", true, 75), OfferObs(t0 + 20 * min, "A", false))
+        val w = Exposure.windows(offers, emptyList())
+        assertEquals(2, w.size)
+        assertEquals(75, w[0].radarIndex)
+        assertNull(w[1].radarIndex)
+    }
+
+    private fun offersConIndice(n: Int, slope: Double): List<OfferObs> {
+        val r = Random(21)
+        var t = t0
+        return (0 until n).map {
+            val idx = r.nextInt(101)
+            val ratePerHour = 9.0 * exp(slope * (idx - 50) / 50.0)
+            t += (-Math.log(1.0 - r.nextDouble()) / ratePerHour * 3_600_000.0).toLong() + 1_000L
+            OfferObs(t, "Z", r.nextDouble() < 0.5, idx)
+        }
+    }
+
+    @Test fun elAprendizajeCalibraElIndiceConLosPropiosDatos() {
+        val l = DemandLearning.build(offersConIndice(700, 0.9), emptyList())
+        assertTrue(l.calibration.learned)
+        assertTrue("pendiente=${l.calibration.slope}", l.calibration.slope > 0.65 && l.calibration.slope < 1.15)
+    }
+
+    @Test fun sinIndiceGuardadoLaCalibracionQuedaEnElPrior() {
+        val sinIndice = offersConIndice(700, 0.9).map { it.copy(radarIndex = null) }
+        val l = DemandLearning.build(sinIndice, emptyList())
+        assertFalse(l.calibration.learned)
+        assertEquals(IndexCalibrator.PRIOR_SLOPE, l.calibration.slope, 1e-12)
+    }
+
     @Test fun elAciertoNoSeDemuestraCuandoNoHayNadaQueAprender() {
         val demostrados = (1L..40L).count { Skill.evaluate(Backtest.walkForward(synthetic(it, 150, hetero = false))).proven }
         assertTrue("falsos positivos: $demostrados/40", demostrados <= 2)
