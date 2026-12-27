@@ -56,7 +56,7 @@ data class HistoryEntry(
     val grossPerKm: Double?,
     val grossPerHour: Double?,
     val source: DataSource,
-    /** Compatibilidad con la versión anterior: significaba que el conductor dijo "la tomé". */
+    /** Compatibilidad con la versión anterior: significó que el conductor dijo "la tomé". */
     val taken: Boolean = false,
     /** Identidad estable; queda antes de los campos nuevos para mantener constructores antiguos. */
     val id: String = "",
@@ -73,6 +73,8 @@ data class HistoryEntry(
     val originZoneId: String? = null,
     /** «+X ARS incluido» de la tarjeta (dinámica o promoción ya sumada a la tarifa). Solo el importe. */
     val includedExtraArs: Double? = null,
+    /** Índice relativo (0–100) que el radar daba para la zona de origen al llegar la oferta. Permite calibrar el índice contra lo observado. */
+    val radarIndex: Int? = null,
 )
 
 class HistoryRepository(private val store: DataStore<Preferences>) {
@@ -92,6 +94,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
         platform: ar.driverai.bridge.engine.RidePlatform? = null,
         destinationZoneId: String? = null,
         originZoneId: String? = null,
+        radarIndex: Int? = null,
     ) {
         val m = e.metrics
         val entry = HistoryEntry(
@@ -108,6 +111,7 @@ class HistoryRepository(private val store: DataStore<Preferences>) {
             destinationZoneId = destinationZoneId,
             originZoneId = originZoneId,
             includedExtraArs = e.offer.includedExtra.value?.takeIf { it.isFinite() && it > 0.0 },
+            radarIndex = radarIndex?.takeIf { it in 0..100 },
         )
         store.edit { p ->
             val combined = listOf(entry) + decode(p[key])
