@@ -13,6 +13,10 @@ import ar.driverai.bridge.engine.Verdict
 import ar.driverai.bridge.intel.Cities
 import ar.driverai.bridge.intel.DestinationOutlook
 import ar.driverai.bridge.intel.ZoneMatcher
+import ar.driverai.bridge.predict.DemandIntegration
+import ar.driverai.bridge.predict.DemandLearning
+import ar.driverai.bridge.predict.HistoryAdapter
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +39,8 @@ data class EvalRecord(
     val platform: RidePlatform? = null,
     /** Demanda prevista en la zona de destino al llegar; solo zona aproximada, nunca la dirección. */
     val destination: DestinationOutlook? = null,
+    /** Evaluación económica original, antes de que el factor de demanda pueda bajar un CONVIENE a REVISAR. Es lo que se guarda en el historial. */
+    val baseEvaluation: Evaluation? = null,
 )
 
 data class DiagnosticField(val value: String?, val confidencePercent: Int) {
@@ -182,10 +188,16 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         val eval = OfferEvaluator.evaluate(o, settings, now)
         recordDiagnostic(source, fragments, parsed.offer, eval.verdict.label)
         // El texto de direcciones se usa solo aquí, en memoria, para obtener una zona aproximada.
-        val destination = if (settings.showDestinationDemand) destinationFor(fragments, eval, now) else null
+        val destinationRaw = if (settings.showDestinationDemand) destinationFor(fragments, eval, now) else null
+        ensureLearning()
+        val demand = DemandIntegration.decorate(learning, eval, destinationRaw)
+        val destination = demand.destination
         val latencyMs = observedAt?.let { clock() - it }?.also(latency::add)
         trace("decision_${eval.verdict.name}", latencyMs)
-        publish(EvalRecord(eval, now, source, parsed.notes, platform = resolvedPlatform, destination = destination), showOverlay = true)
+        publish(
+            EvalRecord(demand.evaluation, now, source, parsed.notes, platform = resolvedPlatform, destination = destination, baseEvaluation = eval),
+            showOverlay = true,
+        )
         return true
     }
 
@@ -214,6 +226,20 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         g.overlay.scheduleHide(OFFER_GONE_HIDE_MS)
     }
 
+    /** Lo que el conductor aprendió de su propio historial; se recalcula cada vez que cambia. Nunca bloquea la tarjeta. */
+    @Volatile private var learning: DemandLearning? = null
+    private var learningJob: Job? = null
+
+    private fun ensureLearning() {
+        if (learningJob != null) return
+        learningJob = g.scope.launch {
+            g.historyRepo.entries.collect { entries ->
+                runCatching { DemandLearning.build(HistoryAdapter.offers(entries), HistoryAdapter.busy(entries)) }
+                    .onSuccess { learning = it }
+            }
+        }
+    }
+
     private fun destinationFor(fragments: List<String>, eval: Evaluation, now: Long): DestinationOutlook? {
         val arrivalAt = estimateDestinationArrivalAt(now, eval.metrics.pickupMin, eval.metrics.tripMin) ?: return null
         val city = Cities.byId(g.settings.value.cityId)
@@ -237,7 +263,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             g.scope.launch {
                 // Solo la zona elegida y vigente: etiquetar con la zona de casa contaminaría el pulso y el aprendizaje.
                 val origin = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, System.currentTimeMillis())
-                g.historyRepo.add(rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
+                g.historyRepo.add(rec.baseEvaluation ?: rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
             }
         } else if (showOverlay) {
