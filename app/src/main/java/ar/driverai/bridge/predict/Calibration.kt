@@ -94,7 +94,15 @@ object Skill {
 }
 
 /** Una ventana disponible ya asignada a una zona y franja, en orden cronológico. */
-data class IdleWindow(val at: Long, val zoneId: String, val slot: Int, val hours: Double, val goodOffers: Int)
+data class IdleWindow(
+    val at: Long,
+    val zoneId: String,
+    val slot: Int,
+    val hours: Double,
+    val goodOffers: Int,
+    /** Índice del radar vigente para la zona cuando llegó la oferta que cerró la ventana; null si no se guardó. */
+    val radarIndex: Int? = null,
+)
 
 object Backtest {
     /** Predice cada ventana solo con lo anterior (sin mirar el futuro) y la compara con la tasa global previa. */

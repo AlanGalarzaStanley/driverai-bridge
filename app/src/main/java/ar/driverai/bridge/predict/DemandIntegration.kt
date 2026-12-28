@@ -40,7 +40,7 @@ object HistoryAdapter {
     /** Una oferta es «buena» si convenía o si el conductor la tomó. Solo lecturas automáticas, no cargas a mano. */
     fun offers(entries: List<HistoryEntry>): List<OfferObs> =
         entries.filter { it.source != DataSource.MANUAL }
-            .map { OfferObs(it.at, it.originZoneId, it.verdict.equals("CONVIENE", ignoreCase = true) || it.tripStatus in BUSY) }
+            .map { OfferObs(it.at, it.originZoneId, it.verdict.equals("CONVIENE", ignoreCase = true) || it.tripStatus in BUSY, it.radarIndex) }
 
     fun busy(entries: List<HistoryEntry>): List<BusySpan> =
         entries.filter { it.tripStatus in BUSY }.map {

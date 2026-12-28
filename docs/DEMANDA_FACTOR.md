@@ -1,4 +1,4 @@
-# Factor de demanda en la tarjeta (2026-12-26)
+# Factor de demanda en la tarjeta (2026-12-26, actualizado 2026-12-27)
 
 Objetivo: que la demanda del destino deje de ser una línea suelta y pase a ser un número en la misma unidad que el resto de la tarjeta (pesos por hora), con rango, con confianza y con una regla explícita de cuándo puede pesar en el veredicto.
 
@@ -35,29 +35,37 @@ En modo activo la regla es deliberadamente conservadora: puede **bajar** un CONV
 
 El historial guarda siempre el veredicto económico original (`EvalRecord.baseEvaluation`), para que el factor no contamine su propio aprendizaje.
 
+## Calibración del índice del radar (conectada el 2026-12-27)
+
+El índice del radar es relativo (0–100), no una tasa. Para convertirlo en minutos, cada oferta nueva guarda en el historial el índice que el radar daba para tu zona de origen en ese momento (`HistoryEntry.radarIndex`, opcional: los registros viejos no lo tienen). `IndexCalibrator` ajusta una regresión de Poisson con exposición, `log λ = a + pendiente · (índice − 50)/50`, con ridge hacia un prior de 0,5. Hasta juntar 20 ventanas y 8 horas con índice guardado se usa ese prior, que es un supuesto y no una medición.
+
+Simulaciones (40 conductores simulados, relación verdadera 0,9): con 150 ofertas la pendiente aprendida promedia 0,75; con 300, 0,79; con 700, 0,81. Se queda algo por debajo de la verdadera por el prior y por los huecos censurados. Si no hay relación real entre índice y ofertas (pendiente 0), aprende ~0,04 (máximo 0,21): no inventa un efecto que no existe.
+
+Caveat: el radar incluye un patrón personal calculado con tu propio historial de ganancias por hora, así que el índice no es totalmente independiente de lo que se intenta predecir. Con la ganancia por hora, no con la cantidad de ofertas, la fuga debería ser chica, pero no está medida.
+
 ## Qué se validó y qué no
 
 Validado con **simulaciones** (no con datos reales de la calle):
 
 - Sin diferencias reales entre zonas/horas, el freno se activó en 0–0,5 % de 200 simulaciones (n = 60, 150, 400 ventanas).
 - Con diferencias reales entre zonas, el freno se activó en ~33 % con 60 ventanas, ~77 % con 150 y 100 % con 400.
-- El calibrador del índice del radar recupera la pendiente verdadera (error medio 0,08 con 400 ventanas) y, con pocos datos, se queda en el prior en vez de inventar.
 - Se corrigió un defecto del primer diseño (una zona caliente salía con más espera que una muerta por evidencia demasiado escasa por celda) pasando a la jerarquía de tres niveles.
+- Se corrigió un sesgo de la exposición: los huecos de 45 a 90 min ya no se descartan sino que cuentan 45 min de espera sin oferta (dato censurado); los de más de 90 min se descartan.
 
 No validado: que el modelo acierte en tu calle real. Por eso el modo activo exige demostrarlo con tu historial antes de pesar.
 
 ## Sesgos y límites conocidos
 
 - Las esperas que terminaron sin oferta (te fuiste) no quedan registradas: la tasa tiende a ser algo optimista.
+- Un hueco largo censurado puede incluir un descanso tuyo (entre 45 y 90 min), lo que sesga la tasa algo hacia abajo.
 - La zona de cada oferta es la que elegiste a mano (no GPS); si no la actualizás, la evidencia se atribuye mal.
 - «Buena» = CONVIENE o tomada: depende de tus mínimos configurados; si los cambiás, el historial viejo se interpreta con los mínimos viejos.
 - Hace falta un mínimo de 3 horas disponibles registradas; sin eso no hay factor.
-- El multiplicador del radar usa hoy un prior declarado (pendiente 0,5), no uno aprendido.
+- Hasta que se junten ofertas con índice guardado, el multiplicador del radar usa el prior declarado (pendiente 0,5).
 
 ## Pendiente (en orden)
 
-1. **Guardar el índice del radar al momento de cada oferta** (campo opcional nuevo en `HistoryEntry`) para que `IndexCalibrator` aprenda la pendiente real con tus datos. El calibrador ya está implementado y probado; falta alimentarlo.
-2. **Conectar `EvidenceTrust`** (confianza por tipo de fuente, aciertos y fallos como Beta) a `AiReport`/radar: hoy está implementado y probado, pero no conectado.
-3. **Zona automática**: al completar un viaje aceptado, pasar la zona actual a la zona de destino.
-4. **Marcador de acierto visible** en Diagnóstico: ventanas evaluadas, z y si el modo activo está habilitado.
-5. Revisar el umbral de bajada (−25 %) y el tope de espera con datos reales de la calle.
+1. **Conectar `EvidenceTrust`** (confianza por tipo de fuente, aciertos y fallos como Beta) a `AiReport`/radar: está implementado y probado, pero no conectado.
+2. **Zona automática**: al completar un viaje aceptado, pasar la zona actual a la zona de destino.
+3. **Marcador de acierto visible** en Diagnóstico: ventanas evaluadas, z, pendiente aprendida y si el modo activo está habilitado.
+4. Revisar el umbral de bajada (−25 %) y el tope de espera con datos reales de la calle.

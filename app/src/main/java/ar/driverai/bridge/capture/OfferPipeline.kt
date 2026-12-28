@@ -263,7 +263,8 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
             g.scope.launch {
                 // Solo la zona elegida y vigente: etiquetar con la zona de casa contaminaría el pulso y el aprendizaje.
                 val origin = ar.driverai.bridge.copilot.ShiftBriefSource.currentZoneId(s, System.currentTimeMillis())
-                g.historyRepo.add(rec.baseEvaluation ?: rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin)
+                val radarIndex = origin?.let { z -> g.radar.forecast.value?.at(z, rec.at)?.index }
+                g.historyRepo.add(rec.baseEvaluation ?: rec.evaluation, rec.at, rec.source, rec.historyId, rec.platform, rec.destination?.zoneId, origin, radarIndex)
                 if (showOverlay) g.overlay.showEvaluation(rec, s.overlayCompact)
             }
         } else if (showOverlay) {
