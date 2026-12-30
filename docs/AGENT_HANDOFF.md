@@ -1,3 +1,13 @@
+# Handoff — Ranking de eventos del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-ranking-impacto-2e2d`, desde `main`. Frente: radar de demanda. `main` no se tocó.
+- **Qué cambió:** `EventImpactRank` ordena eventos vigentes por salida, escala, cercanía y confianza. El listado del Radar usa ese orden y muestra fin estimado y consejo de espera aproximado.
+- **PR #30:** no se integra; `main` ya contiene y supera frescura, deduplicación y procedencia. Ver el reporte de la PR.
+- **Validación:** unitarias locales de ranking; CI de la PR pendiente al abrir.
+- **No validado:** teléfono real, esquinas de espera en calle.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.
