@@ -1,3 +1,13 @@
+# Handoff — Parser Cabify en beta (2026-12-30)
+
+- **Rama:** `cursor/cabify-offer-parser-f49f`, apilada sobre `cursor/didi-offer-parser-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `CabifyOfferParser` y fixtures sintéticas **NO VALIDADAS**. Overlay no se tocó.
+- **Validación:** `CabifyOfferParserTest`. CI: **a completar**.
+- **No validado:** ofertas reales de Cabify Driver.
+- **Siguiente:** parser inDrive. Muestras: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`.
+
+---
+
 # Handoff — Parser DiDi en beta (2026-12-30)
 
 - **Rama:** `cursor/didi-offer-parser-f49f`, apilada sobre `cursor/platform-parser-abstraction-f49f`. No integrar sin el dueño.

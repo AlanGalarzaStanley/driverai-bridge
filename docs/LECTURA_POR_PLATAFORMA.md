@@ -10,7 +10,7 @@ DriverAI **solo lee**. El servicio de accesibilidad no declara `canPerformGestur
 1. `DriverAccessibilityService` escucha solo los paquetes de `RidePlatform.READABLE`. En Ajustes cada app se puede apagar. En runtime, `packageNames` se recalcula con esas mismas apps (y el simulador en debug).
 2. El XML `accessibility_service_config.xml` declara los mismos paquetes. El aviso destacado (`DISCLOSURE_ACCESSIBILITY`) y `a11y_description` nombran Uber Driver, DiDi Conductor, Cabify Driver, inDrive y Bolt Driver.
 3. `OfferPipeline` resuelve la app por paquete (accesibilidad) o por texto (OCR) y pide el parseo a `OfferParsers`.
-4. DiDi usa `DidiOfferParser` (beta, fixtures **NO VALIDADAS**). Cabify, inDrive y Bolt siguen en el parser genérico hasta sus PRs.
+4. DiDi usa `DidiOfferParser` y Cabify `CabifyOfferParser` (beta, fixtures **NO VALIDADAS**). inDrive y Bolt siguen en el parser genérico hasta sus PRs.
 5. La tarjeta flotante ya indica la app (`Leída de Uber · vos decidís en la app`). Ahora muestra la misma procedencia.
 
 ## Paquetes verificados en Google Play (2026-12-30)
