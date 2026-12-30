@@ -4,9 +4,8 @@ package ar.driverai.bridge.engine
  * Un parser de ofertas por app de conductor. La lectura sigue siendo solo texto visible:
  * ningún parser toca, acepta ni rechaza viajes.
  *
- * En esta entrega todos delegan en [OfferTextParser] para no cambiar el comportamiento.
- * Las reglas propias de DiDi, Cabify e inDrive se agregan en parsers posteriores, siempre
- * con `verified = false` hasta tener muestras reales.
+ * Uber delega en [OfferTextParser]. DiDi, Cabify e inDrive tienen parsers beta
+ * con reglas sintéticas, siempre con `verified = false` hasta tener muestras reales.
  */
 interface OfferParser {
     val platform: RidePlatform?
@@ -36,6 +35,7 @@ object OfferParsers {
         RidePlatform.UBER -> UberOfferParser
         RidePlatform.DIDI -> DidiOfferParser
         RidePlatform.CABIFY -> CabifyOfferParser
+        RidePlatform.INDRIVE -> IndriveOfferParser
         else -> GenericOfferParser
     }
 

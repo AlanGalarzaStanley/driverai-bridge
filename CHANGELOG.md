@@ -1,5 +1,10 @@
 # Changelog
 
+## Lectura inDrive en beta (2026-12-30)
+
+- Parser propio `IndriveOfferParser`: toma el precio propuesto por el pasajero, anota contraofertas visibles y no las toca. Una lista con varios pedidos queda en Revisar.
+- Fixtures sintéticas **NO VALIDADAS**. inDrive sigue apagable y en beta.
+
 ## Lectura Cabify en beta (2026-12-30)
 
 - Parser propio `CabifyOfferParser`: reconoce «Aceptar Viaje», punto de recogida y medio de pago. Una reserva sin datos de viaje queda en Revisar.
