@@ -7,6 +7,15 @@
 
 ---
 
+# Handoff — Fase 0: higiene de CI del emulador (2026-12-30)
+
+- **Rama:** `cursor/ci-emulador-reintento-0bfd`. No toca `main` hasta revisión.
+- **Qué cambió:** reintento único de las pruebas instrumentadas; espera de arranque del emulador; el test de vehículo espera el guardado y busca «Pendiente» en el árbol semántico sin fusionar. Diagnóstico en `docs/CI_EMULADOR_INTERMITENTE_2026-12-27.md`.
+- **Validación:** CI de la PR (compilación, unitarias, contrato y emulador). El reintento no se puede forzar en local sin emulador.
+- **No validado:** teléfono real. El timeout de arranque no se tocó: en los fallos 306/307 el emulador ya había arrancado.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.
