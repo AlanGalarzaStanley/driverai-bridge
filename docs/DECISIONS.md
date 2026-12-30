@@ -192,6 +192,11 @@
 ### D-F7-FIN-07 · Una sola regla de totales
 - **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
 
+### D-F8-RAD-02 · Vuelos y cruceros sin feed inventado
+- **Decisión:** no scrapear AA2000 ni AGP. El radar cita esas fuentes, acepta conteos solo si vienen publicados y deja el feed automático detrás de configuración apagada.
+- **Por qué:** no hay API pública con licencia clara; un hueco no es cero vuelos ni cero pasajeros.
+- **Tarea del propietario:** obtener licencia/clave si se quiere un feed automático. No cargar la clave en el repositorio.
+
 ### D-F8-RAD-01 · Ranking de eventos por impacto, no por existencia
 - **Decisión:** el listado del Radar ordena con `EventImpactRank` (fin/salida, escala de aforo o asistencia publicada, cercanía a la zona elegida, confianza). El aforo sigue sin presentarse como asistencia. El consejo de espera es una regla aproximada por tipo de sede.
 - **Por qué:** el blueprint de producto (fase 4) pide ranking por impacto; `operationalPriority` no miraba hora de fin ni cercanía.

@@ -52,6 +52,8 @@ El listado de eventos vigentes se ordena con `EventImpactRank`: hora de fin/sali
 
 Todavía no hay feeds gratuitos y con licencia clara de vuelos, cruceros ni paros para Argentina. Por eso esas señales se cargan a mano con plantillas rápidas, y no se simulan datos.
 
+`FlightCruiseIntel` cita las fuentes oficiales (Aeropuertos Argentina, ANAC histórico, agenda AGP), lee conteos solo si el texto los publica y trata la ausencia como «no disponible», nunca como cero. El feed automático queda apagado hasta que el propietario cargue una clave o licencia; esa clave no va al repo.
+
 ## Destino de la oferta
 
 Con el texto visible de la oferta, `ZoneMatcher` reconoce barrios del catálogo:

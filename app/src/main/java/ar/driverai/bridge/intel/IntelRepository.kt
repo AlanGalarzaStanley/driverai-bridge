@@ -92,6 +92,14 @@ class IntelRepository(
                 statuses += SourceStatus("Fixtures de fútbol (TheSportsDB)", false, "Desactivado: cargá tu clave en Ajustes para usarlo en esta versión", now)
             }
 
+            val flightFeed = FlightCruiseIntel.FeedConfig()
+            statuses += SourceStatus(
+                "Vuelos AEP/EZE y cruceros",
+                false,
+                flightFeed.unavailableReason() + " Fuentes: Aeropuertos Argentina, ANAC (histórico) y AGP. Sin dato no se muestra cero.",
+                now,
+            )
+
             val year = Instant.ofEpochMilli(now).atZone(ZoneId.of(city.timeZone)).year
             var holidays = prev.holidays
             var holidayNames = prev.holidayNames
