@@ -472,6 +472,8 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("odo_start").performTextReplacement("1000")
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
+        // El guardado es asíncrono: esperar el mensaje evita un falso rojo en el emulador.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Guardado en este teléfono.").assertExists()
         compose.onNodeWithTag("maintenance_add").performScrollTo().performClick()
         compose.onNodeWithTag("maintenance_title").performTextReplacement("VTV")
