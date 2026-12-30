@@ -232,6 +232,11 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
         )
 
         PrimaryButton("Preguntar", { onNavigate("copiloto") }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("home_open_copilot"))
+        SecondaryButton(
+            "Preguntar por voz",
+            { activity.startActivity(android.content.Intent(activity, ar.driverai.bridge.voice.VoiceAskActivity::class.java)) },
+            Modifier.fillMaxWidth().padding(top = 6.dp).testTag("home_voice_ask"),
+        )
         HonestyFooter()
     }
 

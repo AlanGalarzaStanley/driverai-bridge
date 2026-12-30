@@ -52,6 +52,13 @@
             android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
 
+        <activity
+            android:name=".voice.VoiceAskActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="" />
+
         <service
             android:name=".capture.DriverAccessibilityService"
             android:exported="false"
