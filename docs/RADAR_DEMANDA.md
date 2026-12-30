@@ -35,7 +35,9 @@ La **confianza** se calcula aparte: es el promedio de la confianza de cada aport
 
 Los niveles son: baja (menos de 35), media (35 a 59), alta (60 a 79) y muy alta (80 o más).
 
-Código: `intel/DemandRadar.kt`, `intel/DemandSignals.kt`, `intel/CityCatalog.kt` y `intel/RadarController.kt`.
+Código: `intel/DemandRadar.kt`, `intel/DemandSignals.kt`, `intel/CityCatalog.kt`, `intel/EventImpactRank.kt` y `intel/RadarController.kt`.
+
+El listado de eventos vigentes se ordena con `EventImpactRank`: hora de fin/salida, aforo o asistencia publicada (sin convertir aforo en asistencia), cercanía a la zona elegida y confianza. El consejo de espera es aproximado por tipo de sede; no es una esquina relevada en calle.
 
 ## Fuentes
 

@@ -192,5 +192,10 @@
 ### D-F7-FIN-07 · Una sola regla de totales
 - **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
 
+### D-F8-RAD-01 · Ranking de eventos por impacto, no por existencia
+- **Decisión:** el listado del Radar ordena con `EventImpactRank` (fin/salida, escala de aforo o asistencia publicada, cercanía a la zona elegida, confianza). El aforo sigue sin presentarse como asistencia. El consejo de espera es una regla aproximada por tipo de sede.
+- **Por qué:** el blueprint de producto (fase 4) pide ranking por impacto; `operationalPriority` no miraba hora de fin ni cercanía.
+- **Límite:** las esquinas de espera no están relevadas en calle. Queda **a verificar** con el conductor.
+
 ### D-F7-FIN-08 · Doble confirmación y visualización con centavos
 - **Decisión:** se pide un segundo «Sí, guardar» cuando el cobro es 3 veces la tarifa ofrecida o más, o cuando un movimiento llega a $1.000.000. No se bloquea el guardado. Los importes reales se muestran con centavos cuando los hay (`$1.234,50`) para que cobrado − gastos = balance también en pantalla. Las estimaciones siguen en pesos enteros.

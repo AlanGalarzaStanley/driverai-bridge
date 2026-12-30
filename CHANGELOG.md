@@ -1,5 +1,9 @@
 # Changelog
 
+## En desarrollo · Ranking de eventos del Radar (2026-12-30)
+
+- El listado de eventos vigentes se ordena por impacto probable: hora de salida, aforo o asistencia publicada, cercanía a tu zona y confianza. El aforo no se presenta como asistencia. El consejo de espera es aproximado por tipo de sede.
+
 ## Voz: elegir la mejor voz en español argentino (2026-12-30)
 
 - El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.
