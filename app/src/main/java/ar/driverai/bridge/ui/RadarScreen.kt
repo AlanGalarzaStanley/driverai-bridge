@@ -53,6 +53,8 @@ import ar.driverai.bridge.intel.CityZone
 import ar.driverai.bridge.intel.DemandLevel
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
+import ar.driverai.bridge.intel.EventImpactRank
+import ar.driverai.bridge.intel.FlightCruiseIntel
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
@@ -144,10 +146,10 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
             Section("Eventos vigentes") {
                 if (staleSignalCount > 0) SectionCaption("Se omitieron $staleSignalCount señal(es) vencida(s) o desactualizada(s); no se usan en el mapa ni en el cálculo.")
                 if (signals.isEmpty()) EmptyState("Todavía no hay eventos", "Sumalos con IA, actualizá las fuentes o anotá un paro, partido o vuelo.")
-                signals.sortedWith(compareByDescending<DemandSignal> { it.operationalPriority }.thenBy { it.startAt }).take(25).forEach { s ->
-                    SignalRow(s, onDelete = when (s.origin) {
-                        SignalOrigin.CONDUCTOR -> ({ g.radar.removeManual(s.id) })
-                        SignalOrigin.IA_EXTERNA -> ({ g.radar.removeAi(s.id) })
+                EventImpactRank.rank(signals, city, clock, settings.currentZone ?: settings.homeZone).take(25).forEach { ranked ->
+                    SignalRow(ranked, onDelete = when (ranked.signal.origin) {
+                        SignalOrigin.CONDUCTOR -> ({ g.radar.removeManual(ranked.signal.id) })
+                        SignalOrigin.IA_EXTERNA -> ({ g.radar.removeAi(ranked.signal.id) })
                         else -> null
                     })
                 }
@@ -156,6 +158,9 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
 
             Section("Estado de fuentes") {
                 if (cache.sources.isEmpty()) SectionCaption("Sin consultas todavía. Funciona igual con el patrón de cada hora, feriados y tu historial.")
+                FlightCruiseIntel.officialSources().forEach { (name, url) ->
+                    SectionCaption("$name · $url")
+                }
                 cache.sources.forEach { st ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (st.ok) Modifier.background(DriverPalette.text) else Modifier.border(1.5.dp, DriverPalette.text3, androidx.compose.foundation.shape.CircleShape)))
@@ -239,8 +244,9 @@ private fun signalProvenance(origin: SignalOrigin): Provenance = when (origin) {
 }
 
 @Composable
-private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
-    val (from, to) = DemandRadar.impactWindow(s)
+private fun SignalRow(ranked: EventImpactRank.Ranked, onDelete: (() -> Unit)?) {
+    val s = ranked.signal
+    val (from, to) = ranked.impactFrom to ranked.impactTo
     val uriHandler = LocalUriHandler.current
     Column(
         Modifier.fillMaxWidth()
@@ -253,9 +259,13 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
         }
         Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(s.operationalPriorityLabel, style = MaterialTheme.typography.labelLarge, color = DriverPalette.text)
+            Text(ranked.label, style = MaterialTheme.typography.labelLarge, color = DriverPalette.text)
             ConfidenceChip(s.confidence)
         }
+        SectionCaption(ranked.reason)
+        SectionCaption("Fin estimado ${hhmm.format(Date(ranked.endsAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+        ranked.waitHint?.let { SectionCaption(it) }
+        FlightCruiseIntel.displayLine(s)?.let { SectionCaption(it) }
         s.volumeDetails?.let { SectionCaption("Dato de la fuente: $it") }
         ar.driverai.bridge.intel.RadarSheetText.capacityLines(s.capacity, s.reportedCapacity) {
             "%,d".format(Locale.forLanguageTag("es-AR"), it)
@@ -267,7 +277,7 @@ private fun SignalRow(s: DemandSignal, onDelete: (() -> Unit)?) {
         if (s.kind == SignalKind.VUELOS && s.flightMovement != ar.driverai.bridge.intel.FlightMovement.ARRIVAL) {
             SectionCaption("${dayHhmm.format(Date(s.startAt))} · sin impacto puntuado: partida o dirección no confirmada")
         } else {
-            SectionCaption("${dayHhmm.format(Date(s.startAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
+            SectionCaption("Inicio ${dayHhmm.format(Date(s.startAt))}")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(s.sourceName, style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.weight(1f), maxLines = 1)
