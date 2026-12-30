@@ -44,6 +44,18 @@
 - La tarifa va en su propia línea (ya no se corta a `$…`). La tarjeta no supera ~48 % del alto de pantalla, para no tapar «Aceptar».
 - La paleta de marca no cambia en esta entrega.
 
+## En desarrollo · Alertas de radar con caducidad (2026-12-30)
+
+- Los avisos de pico caducan, respetan un presupuesto anti-spam y no suenan de madrugada, en silencio ni con una oferta en pantalla. El texto dice qué hacer, dónde esperar, la fuente y cuándo vence.
+
+## En desarrollo · Vuelos y cruceros con fuentes citadas (2026-12-30)
+
+- El Radar cita Aeropuertos Argentina, ANAC y AGP. Los conteos de llegadas, partidas y pasajeros solo aparecen si la fuente los publica; si faltan, se muestra «no disponible». El feed automático queda apagado hasta que haya clave o licencia.
+
+## En desarrollo · Ranking de eventos del Radar (2026-12-30)
+
+- El listado de eventos vigentes se ordena por impacto probable: hora de salida, aforo o asistencia publicada, cercanía a tu zona y confianza. El aforo no se presenta como asistencia. El consejo de espera es aproximado por tipo de sede.
+
 ## Voz: elegir la mejor voz en español argentino (2026-12-30)
 
 - El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.
