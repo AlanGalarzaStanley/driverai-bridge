@@ -2,7 +2,7 @@
 
 - **Rama:** `cursor/neto-costos-estimados-176c`, base `cursor/neto-motor-calculo-176c`. Depende de #51 y de la PR del motor. No integrar sin el dueño.
 - **Qué cambió:** primera instalación carga estimados editables (nafta 10 l/100 km a $2.200; GNC 10 m³/100 km a $850; desgaste = 2× combustible/km). Ajustes: selector nafta/GNC, campos visibles, aviso de que no son precios oficiales. Ajustes viejos sin costos no se rellenan solos.
-- **Tests:** `EstimatedOperatingCostsTest`; decode de ajustes vacíos vs JSON viejo. CI: **a completar**.
+- **Tests:** `EstimatedOperatingCostsTest`; decode de ajustes vacíos vs JSON viejo. CI [run 52698470732](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52698470732): unitarias, lint y APK verdes; el emulador falló en `vehiculo_guardaKilometrosYRecordatorio` (el test no esperaba el guardado asíncrono). Se agregó espera; CI nueva **a completar**.
 - **No validado:** precios reales del chofer, teléfono.
 - **Siguiente:** mostrar el neto en tarjeta y evaluación.
 
