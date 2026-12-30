@@ -56,7 +56,7 @@ object CopilotEngine {
     fun fold(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
     fun intentOf(query: String): Intent {
-        val q = fold(query)
+        val q = fold(VoiceGrammar.expand(query))
         return when {
             q.contains("objetivo") || q.contains("meta diaria") -> Intent.OBJETIVO
             q.contains("resumen") || q.contains("jornada") || q.contains("mi dia") || q.contains("como voy") || q.contains("hoy") && q.contains("como va") -> Intent.RESUMEN_JORNADA
@@ -72,7 +72,7 @@ object CopilotEngine {
         }
     }
 
-    fun answer(query: String, ctx: CopilotContext): String = when (intentOf(query)) {
+    fun answer(query: String, ctx: CopilotContext): String = VoiceGrammar.mutationRefusal(query) ?: when (intentOf(query)) {
         Intent.RESUMEN_JORNADA -> resumenJornada(ctx)
         Intent.OBJETIVO -> objetivo(ctx)
         Intent.CONVIENE -> ctx.lastEvaluation?.let { e ->

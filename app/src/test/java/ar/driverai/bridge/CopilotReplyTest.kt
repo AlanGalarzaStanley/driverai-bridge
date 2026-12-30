@@ -9,7 +9,7 @@ import org.junit.Test
 
 class CopilotReplyTest {
     @Test fun loHabladoEsSiempreLaRespuestaLocal() {
-        assertEquals("Conviene. 800 pesos por kilómetro.", CopilotReply.spoken("Conviene. 800 pesos por kilómetro."))
+        assertEquals("Conviene.", CopilotReply.spoken("Conviene. 800 pesos por kilómetro."))
     }
 
     @Test fun siLaIaLlegaATiempoMejoraLaPantalla() {

@@ -6,6 +6,17 @@
 - El manifest declara visibilidad (`<queries>`) de DiDi, Cabify, inDrive y Bolt, alineada con el servicio de accesibilidad.
 - Guía para capturar muestras reales: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`. DiDi, Cabify e inDrive siguen en beta.
 
+## Voz: gramática corta y nada se guarda sin confirmación (2026-12-30)
+
+- Entiende «¿conviene?», «¿dónde me paro?» y «¿cuánto llevo?».
+- «La tomé» y «cobré 5400» no guardan nada: piden confirmar en la tarjeta o en Plata.
+- Lo que se habla es una sola idea corta.
+
+## Onboarding: preguntar si decir el veredicto en voz alta (2026-12-30)
+
+- El veredicto hablado sigue apagado por defecto. En Ahora se pregunta una vez si el conductor quiere oírlo.
+- Recién después de esa respuesta, o desde Ajustes, se puede encender. No se activa solo.
+
 ## Voz: preguntar sin abrir Preguntar (2026-12-30)
 
 - En Ahora hay «Preguntar por voz»: dicta, responde por reglas y habla, sin pasar por el chat.
