@@ -60,6 +60,7 @@ class DriverAiApp : Application() {
             nm.createNotificationChannel(NotificationChannel(CH_CAPTURE, "Lectura de pantalla", NotificationManager.IMPORTANCE_LOW))
             nm.createNotificationChannel(NotificationChannel(CH_RESULT, "Resultado de ofertas", NotificationManager.IMPORTANCE_DEFAULT))
             nm.createNotificationChannel(NotificationChannel(CH_RADAR, "Avisos de picos del radar", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CH_SHIFT, "Turno activo", NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -67,6 +68,7 @@ class DriverAiApp : Application() {
         const val CH_CAPTURE = "capture"
         const val CH_RESULT = "result"
         const val CH_RADAR = "radar"
+        const val CH_SHIFT = "shift"
         lateinit var instance: DriverAiApp
             private set
         val graph: AppGraph get() = instance.graph
@@ -121,6 +123,12 @@ class AppGraph(val app: DriverAiApp) {
         scope.launch {
             val report = runCatching { DataIntegrity.run(app.driverStore) }.getOrNull()
             if (report != null && report.damagedKeys.isNotEmpty()) notifyDamagedData(report.damagedKeys.size)
+        }
+        // Notificación fija del turno: un toque abre el dictado, sin pasar por Preguntar.
+        scope.launch {
+            historyRepo.shiftStart.collect { start ->
+                if (start != null) notifyVoiceAsk() else cancelVoiceAsk()
+            }
         }
         // Aviso de picos: se calcula en el teléfono con el pronóstico local; no envía nada a ningún servidor.
         scope.launch {
@@ -192,6 +200,31 @@ class AppGraph(val app: DriverAiApp) {
         val shiftStart: Long?,
         val surge: ar.driverai.bridge.copilot.VisibleSurge?,
     )
+
+    private fun notifyVoiceAsk() {
+        val nm = NotificationManagerCompat.from(app)
+        if (!nm.areNotificationsEnabled()) return
+        val ask = PendingIntent.getActivity(
+            app, ar.driverai.bridge.voice.VoiceAskNotice.NOTIFICATION_ID,
+            Intent(app, ar.driverai.bridge.voice.VoiceAskActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(app, DriverAiApp.CH_SHIFT)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle(ar.driverai.bridge.voice.VoiceAskNotice.TITLE)
+            .setContentText(ar.driverai.bridge.voice.VoiceAskNotice.TEXT)
+            .setContentIntent(ask)
+            .addAction(0, ar.driverai.bridge.voice.VoiceAskNotice.ACTION_LABEL, ask)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(ar.driverai.bridge.voice.VoiceAskNotice.NOTIFICATION_ID, n) }
+    }
+
+    private fun cancelVoiceAsk() {
+        runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(ar.driverai.bridge.voice.VoiceAskNotice.NOTIFICATION_ID) }
+    }
 
     private fun notifyPeak(text: String) {
         val nm = NotificationManagerCompat.from(app)
