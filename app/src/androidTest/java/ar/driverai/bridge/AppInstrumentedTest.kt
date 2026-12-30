@@ -443,14 +443,22 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
         // El guardado es asíncrono: esperar el mensaje evita un falso rojo en el emulador.
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Guardado en este teléfono.").assertExists()
         compose.onNodeWithTag("maintenance_add").performScrollTo().performClick()
         compose.onNodeWithTag("maintenance_title").performTextReplacement("VTV")
         compose.onNodeWithTag("maintenance_due_km").performTextReplacement("1500")
         compose.onNodeWithTag("maintenance_save").performClick()
-        compose.onNodeWithText("VTV").assertExists()
-        compose.onNodeWithText("Pendiente").assertExists()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("VTV", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("VTV", useUnmergedTree = true).assertExists()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Pendiente", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Pendiente", useUnmergedTree = true).assertExists()
     }
 
     @Test fun deduplicacion_mismaOfertaNoSeRepite() {
