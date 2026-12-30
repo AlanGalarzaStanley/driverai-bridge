@@ -3,7 +3,7 @@
 - **Rama:** `cursor/vehiclewear-costo-km-176c`, base `cursor/veredicto-neto-176c`. No integrar sin el dueño. No tocar colores.
 - **Verificado:** Vehículo no mostraba `VehicleWear`. Se agregó la carga de costos y km/mes.
 - **Qué cambió:** con reserva real, el evaluador usa ese $/km de desgaste. Sin datos, sigue Ajustes. Combustible aparte.
-- **Tests:** `VehicleWearCostTest`. CI: **a completar**.
+- **Tests:** `VehicleWearCostTest`. CI: [run 52731575624](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52731575624) verde (unitarias, lint, APK, emulador, contrato).
 - **No validado:** teléfono, costos reales de taller.
 - **Siguiente:** si #68 entra en `main`, retarget y rebase. El otro agente hace el tren de merges.
 
@@ -13,7 +13,7 @@
 
 - **Rama:** `cursor/veredicto-neto-176c`, base `cursor/neto-tarjeta-evaluacion-176c` (#68). Depende de #51 y #65→#66→#68. No integrar sin el dueño. No tocar colores (#55).
 - **Qué cambió:** con costos, el veredicto y el motivo comparan neto. Los mínimos siguen cargándose como bruto; se deriva un mínimo neto (bruto − costo/km) para no cambiar el resultado en silencio. Sin costos, todo sigue en bruto. El motivo dice «neto» o «bruto».
-- **Tests:** `NetVerdictTest`. CI: **a completar**.
+- **Tests:** `NetVerdictTest`. CI: [run 52731215945](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52731215945) verde (unitarias, lint, APK, emulador, contrato).
 - **No validado:** teléfono real, noche, Uber.
 - **Siguiente:** conectar `VehicleWear` al costo por km cuando haya datos reales del vehículo. #68 aún no está en `main`.
 
