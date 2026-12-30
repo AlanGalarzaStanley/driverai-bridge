@@ -1,5 +1,11 @@
 # Changelog
 
+## Copiloto: respuesta local al toque si la IA tarda (2026-12-30)
+
+- Al preguntar, DriverAI muestra y dice la respuesta local de inmediato. La IA remota tiene 4 segundos; si no llega, queda la local.
+- El cliente ya no espera hasta 18 segundos antes de caer a reglas.
+- El contrato en vivo del servidor sigue pudiendo esperar un poco más; el camino del conductor no.
+
 ## Voz: elegir la mejor voz en español argentino (2026-12-30)
 
 - El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.

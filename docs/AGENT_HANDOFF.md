@@ -1,9 +1,9 @@
-# Handoff — Voz: elegir es-AR (2026-12-30)
+# Handoff — Copiloto local primero (2026-12-30)
 
-- **Rama:** `cursor/voz-elegir-es-ar-d5ec`, encima de `cursor/voz-tts-foco-audio-d5ec`.
-- **Qué cambió:** `VoicePicker` elige la mejor voz es-AR/es-419 instalada; Diagnóstico muestra idioma y nombre.
-- **No validado:** voces reales del teléfono del conductor.
-- **Siguiente:** respuesta local rápida si la IA tarda, dictado offline, disparo de voz sin abrir Preguntar.
+- **Rama:** `cursor/voz-respuesta-local-rapida-d5ec`, encima de `cursor/voz-elegir-es-ar-d5ec`.
+- **Qué cambió:** la pregunta habla y muestra la respuesta local al toque; la IA tiene 4 s.
+- **No validado:** mala señal real en la calle.
+- **Siguiente:** dictado offline, disparo de voz sin abrir Preguntar.
 
 ---
 
