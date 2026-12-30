@@ -13,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 /** Contrato del copiloto con IA. Las respuestas son de un servidor de prueba, no de un modelo real. */
 class RemoteCopilotTest {
@@ -74,5 +75,15 @@ class RemoteCopilotTest {
 
     @Test fun comoVoyHoy_esResumenDeJornada() {
         assertEquals(ar.driverai.bridge.copilot.Intent.RESUMEN_JORNADA, ar.driverai.bridge.copilot.CopilotEngine.intentOf("¿Cómo voy hoy?"))
+    }
+
+    @Test fun siLaIaTarda_caeANoDisponibleAntesDe18s() = runBlocking {
+        server.enqueue(MockResponse().setBody(valid).setBodyDelay(6, TimeUnit.SECONDS))
+        val started = System.currentTimeMillis()
+        val r = client.askWithin(CopilotRemoteRequest(pregunta = "x"), budgetMs = 800)
+        val elapsed = System.currentTimeMillis() - started
+        assertTrue(r is RemoteCopilotResult.Unavailable)
+        assertTrue("tardó $elapsed ms", elapsed < 3_000)
+        assertEquals("La IA tardó demasiado", (r as RemoteCopilotResult.Unavailable).reason)
     }
 }
