@@ -60,10 +60,10 @@ fun QuickSetupDialog(onDismiss: () -> Unit) {
         title = { Text("Tus mínimos") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Con estos datos DriverAI te dice si una oferta te conviene. Usá tus valores reales; podés cambiarlos cuando quieras.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-                OutlinedTextField(price, { price = it; perKmEdited = null }, label = { Text("Precio del combustible por litro o m³") }, singleLine = true,
+                Text("Con estos datos DriverAI te dice si una oferta te conviene. Si ves números ya cargados, son estimados: cambialos por los de tu auto.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+                OutlinedTextField(price, { price = it; perKmEdited = null }, label = { Text("Precio del combustible por ${s.fuelKind.unit} (estimado editable)") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("qs_price"))
-                OutlinedTextField(consumption, { consumption = it; perKmEdited = null }, label = { Text("Consumo cada 100 km (litros o m³)") }, singleLine = true,
+                OutlinedTextField(consumption, { consumption = it; perKmEdited = null }, label = { Text("Consumo cada 100 km (${if (s.fuelKind == ar.driverai.bridge.engine.FuelKind.GNC) "m³" else "litros"})") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag("qs_consumption"))
                 suggestion?.let {
                     Text("Combustible: ${Fmt.ars(it.fuelCostPerKm)} por km. Mínimo sugerido: ${Fmt.ars(it.minGrossPerKm)}/km (3× el combustible, para cubrir desgaste y service).",

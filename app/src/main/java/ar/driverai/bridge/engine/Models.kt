@@ -6,6 +6,13 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class DataSource { ACCESSIBILITY, OCR, MANUAL, DEFAULT_SETTING }
 
+/** Combustible del auto. El consumo se guarda siempre cada 100 km (litros o m³). */
+@Serializable
+enum class FuelKind(val label: String, val unit: String, val consumptionLabel: String, val priceLabel: String) {
+    NAFTA("Nafta", "litro", "Consumo (litros cada 100 km)", "Precio nafta (\$/litro)"),
+    GNC("GNC", "m³", "Consumo (m³ cada 100 km)", "Precio GNC (\$/m³)"),
+}
+
 /**
  * Un valor leído con su nivel de confianza (0.0 a 1.0).
  * value == null significa "no se pudo leer"; nunca se rellena con valores inventados.
@@ -56,8 +63,9 @@ enum class UncertaintyTolerance(val minConfidence: Double, val label: String) {
 }
 
 /**
- * Umbrales configurados por el conductor. Todos los importes son opcionales:
- * la app no trae tarifas ni costos "inventados"; si el conductor no los carga, no se usan.
+ * Umbrales configurados por el conductor. Los mínimos de tarifa siguen vacíos hasta que los carga.
+ * Consumo, precio de combustible y desgaste pueden venir como **estimados editables** (ver
+ * [EstimatedOperatingCosts]); no son precios oficiales.
  */
 @Serializable
 data class DriverSettings(
@@ -68,6 +76,9 @@ data class DriverSettings(
     val fuelLitersPer100Km: Double? = null,
     val fuelPricePerLiter: Double? = null,
     val fuelPriceUpdatedAt: Long? = null,
+    val fuelKind: FuelKind = FuelKind.NAFTA,
+    /** True si consumo, precio y/o desgaste son los estimados iniciales, no valores que el chofer confirmó. */
+    val operatingCostsAreEstimates: Boolean = false,
     val defaultPickupKm: Double? = null,
     val defaultPickupMin: Double? = null,
     /** Fracción del viaje que se estima volver vacío (0.0 = no se cuenta retorno, 1.0 = vuelta completa). */
@@ -126,11 +137,15 @@ data class DriverSettings(
     val hasEconomicThreshold: Boolean
         get() = minFare != null || minGrossPerKm != null || minGrossPerHour != null || minMarginPct != null
 
+    /** Costo de combustible por km, si consumo y precio están configurados. */
+    val fuelCostPerKm: Double?
+        get() = if (fuelLitersPer100Km != null && fuelPricePerLiter != null)
+            fuelLitersPer100Km * fuelPricePerLiter / 100.0 else null
+
     /** Costo variable por km combinando costo propio + combustible, si están configurados. */
     val effectiveCostPerKm: Double?
         get() {
-            val fuel = if (fuelLitersPer100Km != null && fuelPricePerLiter != null)
-                fuelLitersPer100Km * fuelPricePerLiter / 100.0 else null
+            val fuel = fuelCostPerKm
             return when {
                 costPerKm == null && fuel == null -> null
                 else -> (costPerKm ?: 0.0) + (fuel ?: 0.0)
@@ -161,6 +176,14 @@ data class Metrics(
     val estimatedProfitBeforeFixed: Double?,
     val marginPct: Double?,
     val pickupAssumed: Boolean,
+    /** Combustible estimado del recorrido (incluye recogida y retorno vacío). */
+    val fuelCost: Double? = null,
+    /** Desgaste y mantenimiento estimados del recorrido (costo propio por km). */
+    val wearCost: Double? = null,
+    /** Neto estimado por km: (tarifa − combustible − desgaste) / km totales. */
+    val netPerKm: Double? = null,
+    /** Neto estimado por hora: (tarifa − combustible − desgaste) / horas totales. */
+    val netPerHour: Double? = null,
 )
 
 data class Evaluation(

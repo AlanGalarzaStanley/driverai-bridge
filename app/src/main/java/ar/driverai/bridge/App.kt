@@ -91,7 +91,18 @@ class AppGraph(val app: DriverAiApp) {
     val strategic = StrategicRepository(api)
     val weather = LocalWeatherRepository()
     val shiftBriefing = ShiftBriefingRepository(app.driverStore)
-    val settings: StateFlow<DriverSettings> = settingsRepo.settings.stateIn(scope, SharingStarted.Eagerly, DriverSettings())
+    val settings: StateFlow<DriverSettings> = settingsRepo.settings.stateIn(
+        scope, SharingStarted.Eagerly, ar.driverai.bridge.engine.EstimatedOperatingCosts.freshDefaults(),
+    )
+    val wearProfile = vehicleRepo.wearProfile.stateIn(scope, SharingStarted.Eagerly, ar.driverai.bridge.data.WearProfile())
+    val odometerEntries = vehicleRepo.odometerEntries.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    /** Si hay costos reales de desgaste en Vehículo, reemplazan el costo por km estimado de Ajustes. El combustible no se toca. */
+    fun settingsForEvaluation(): DriverSettings {
+        val s = settings.value
+        val wear = ar.driverai.bridge.data.VehicleWear.realPerKm(wearProfile.value, odometerEntries.value) ?: return s
+        return s.copy(costPerKm = wear, operatingCostsAreEstimates = false)
+    }
     val tts: TtsManager by lazy { TtsManager(app) }
     val intelRepo = IntelRepository(app.driverStore)
     /** Fixtures deportivos: clave de prueba solo en build privada; en release requiere clave propia. */

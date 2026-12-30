@@ -111,6 +111,38 @@ class AppInstrumentedTest {
         assertEquals(DataSource.MANUAL, DriverAiApp.graph.pipeline.last.value!!.source)
     }
 
+    @Test fun evaluacionYTarjeta_muestranNetoSiHayCostos() {
+        runBlocking {
+            DriverAiApp.graph.settingsRepo.update {
+                it.copy(
+                    minGrossPerKm = 500.0,
+                    costPerKm = 100.0,
+                    fuelLitersPer100Km = 8.0,
+                    fuelPricePerLiter = 1500.0,
+                    fuelPriceUpdatedAt = System.currentTimeMillis(),
+                    operatingCostsAreEstimates = false,
+                )
+            }
+        }
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("in_fare").performTextReplacement("8000")
+        compose.onNodeWithTag("in_pkm").performTextReplacement("2")
+        compose.onNodeWithTag("in_pmin").performTextReplacement("5")
+        compose.onNodeWithTag("in_tkm").performTextReplacement("8")
+        compose.onNodeWithTag("in_tmin").performTextReplacement("20")
+        compose.onNodeWithTag("btn_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("metrics_net").performScrollTo().assertTextContains("$580", substring = true)
+        compose.onNodeWithTag("metrics_net").assertTextContains("$13.920", substring = true)
+        val rec = DriverAiApp.graph.pipeline.last.value!!
+        DriverAiApp.graph.overlay.showEvaluation(rec, compact = true)
+        assertTrue("tarjeta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
+        val summary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
+        assertTrue("héroe neto en la tarjeta", summary.contains("neto"))
+        assertTrue("neto por hora", summary.contains("$13.920/h neto"))
+        shot("tarjeta-neto")
+        DriverAiApp.graph.overlay.hideAll()
+    }
+
     @Test fun ajustes_guardan() {
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
@@ -249,12 +281,18 @@ class AppInstrumentedTest {
         expand.click()
         assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("Hasta pasajero")), 3000))
         shot("simulador-tarjeta")
+        // Volver a compacta: en el emulador bajo la tarjeta ampliada puede tapar «Siguiente escenario».
+        device.findObject(By.desc("Cambiar modo compacto"))?.click()
+        device.wait(Until.gone(By.textContains("Hasta pasajero")), 3000)
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
-        // Sin oferta en pantalla → la tarjeta se oculta sola
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // escenario 1
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // 2
-        device.findObject(By.text("Siguiente escenario"))?.click()                    // 3: sin oferta
+        // El botón del simulador queda debajo de la tarjeta en el emulador bajo: se pasa al
+        // escenario sin oferta por intent, igual que al abrir el simulador al inicio del test.
+        ctx.startActivity(
+            Intent(ctx, SimulatorActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra(SimulatorActivity.EXTRA_SCENARIO, 3),
+        )
         assertTrue("tarjeta oculta al desaparecer la oferta", waitFor(20_000) { !DriverAiApp.graph.overlay.isCardVisible })
         // El simulador sigue en primer plano: DriverAI no tocó nada
         assertNotNull(device.findObject(By.text("SIMULADOR DriverAI — no es Uber")))
@@ -436,6 +474,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("odo_start").performTextReplacement("1000")
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
+        // El guardado es asíncrono: esperar el mensaje evita un falso rojo en el emulador.
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty()
         }

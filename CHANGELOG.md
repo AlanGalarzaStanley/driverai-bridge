@@ -6,6 +6,50 @@
 - El manifest declara visibilidad (`<queries>`) de DiDi, Cabify, inDrive y Bolt, alineada con el servicio de accesibilidad.
 - Guía para capturar muestras reales: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`. DiDi, Cabify e inDrive siguen en beta.
 
+## Desgaste real del vehículo en el evaluador (2026-12-30)
+
+- Verificado: la pantalla Vehículo **no** calculaba `VehicleWear`. Ahora permite cargar costos de la reserva y km/mes (o estimarlos con el odómetro).
+- Si hay al menos un costo real y km mensuales, el evaluador usa ese $/km de desgaste en lugar del estimado 2× combustible. El combustible no se duplica.
+- Sin datos reales, sigue el costo por km de Ajustes.
+- Depende de #51, #65→#66→#68 y de la PR del veredicto neto.
+
+## Veredicto sobre ganancia neta (2026-12-30)
+
+- Si hay costos cargados, CONVIENE / NO CONVIENE / REVISAR y el motivo de la tarjeta comparan el **neto** $/km y $/h.
+- Los mínimos del chofer siguen cargándose como bruto. Con costos, se derivan a neto (mínimo bruto − costo por km) para no cambiar en silencio el resultado de quien ya los tenía.
+- Sin costos, el veredicto y el motivo siguen en bruto, como hasta ahora.
+- Ajustes explica la diferencia. Depende de #51 y de #65→#66→#68.
+
+## Tarjeta y evaluación: neto estimado a la vista (2026-12-30)
+
+- El número héroe de la tarjeta, Ahora y Cargar oferta pasa a ser el neto $/h (o $/km) cuando hay costos de combustible y/o desgaste.
+- Sin costos, se sigue mostrando el bruto y el aviso de que no descuenta nafta ni desgaste.
+- El detalle de la evaluación muestra neto, combustible y desgaste. La jerarquía de la tarjeta (veredicto grande, mínimo 14 sp, alto ~48 %) no cambia. No se tocó la paleta.
+- Depende de #51, del motor de neto y de los estimados editables.
+
+## Costos estimados de nafta, GNC y desgaste (2026-12-30)
+
+- Primera instalación: consumo, precio de combustible y desgaste vienen precargados como **estimados editables**, no como precios oficiales.
+- Nafta: 10 l/100 km y $2.200/litro. GNC: 10 m³/100 km y $850/m³. Desgaste estimado: el doble del combustible por km (misma regla que los mínimos rápidos).
+- Ajustes permite elegir nafta o GNC y cambiar todos los números. Ajustes ya guardados sin costos no se rellenan solos.
+- Depende de la PR #51 y de la PR del motor de neto.
+
+## Motor: neto estimado por km y por hora (2026-12-30)
+
+- El evaluador calcula ganancia neta estimada por km y por hora: tarifa menos combustible y desgaste, sobre km y minutos totales (recogida + viaje + retorno vacío).
+- El desglose separa costo de combustible y costo de desgaste. Sin costos configurados no hay neto: sigue el aviso de ingreso bruto.
+- Esta entrega es solo el cálculo. La tarjeta y la pantalla de evaluación todavía muestran el bruto; el neto visible va en una entrega siguiente.
+- Depende de la PR #51 (legibilidad nocturna de la tarjeta). No integra a `main`.
+
+## Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- El veredicto (CONVIENE / REVISAR / NO CONVIENE) pasa a 22–24 sp y el número clave ($/h o $/km) a 28–32 sp, para leerlo de un vistazo manejando.
+- El texto secundario de la tarjeta no baja de 14 sp; las etiquetas usan el gris claro de lectura, no el de pie de página.
+- Botones de cerrar y ampliar: 48 dp; «La acepté» y «Deshacer»: 52 dp.
+- La tarjeta de una oferta ya no se oculta a los 25 s: sigue visible mientras la oferta puede estar en pantalla y se oculta 8 s después de que desaparece. El tope de 60 s queda de respaldo (sobre todo para lectura por captura). Los mensajes siguen a 25 s.
+- La tarifa va en su propia línea (ya no se corta a `$…`). La tarjeta no supera ~48 % del alto de pantalla, para no tapar «Aceptar».
+- La paleta de marca no cambia en esta entrega.
+
 ## Voz: gramática corta y nada se guarda sin confirmación (2026-12-30)
 
 - Entiende «¿conviene?», «¿dónde me paro?» y «¿cuánto llevo?».

@@ -1,7 +1,17 @@
 package ar.driverai.bridge.data
 
+import kotlinx.serialization.Serializable
+
 /** Un ítem de desgaste o gasto periódico. El costo lo carga el conductor; nunca se inventa un precio. */
+@Serializable
 data class WearItem(val id: String, val label: String, val costArs: Double?, val everyKm: Int?, val everyMonths: Int?)
+
+@Serializable
+data class WearProfile(
+    val items: List<WearItem> = VehicleWear.referenceItems,
+    /** Km mensuales cargados a mano. Si falta, se intenta estimar con el odómetro. */
+    val kmPerMonth: Double? = null,
+)
 
 data class WearEstimate(val monthlyArs: Double, val annualArs: Double, val perKmArs: Double?, val missingCosts: List<String>)
 
@@ -38,5 +48,24 @@ object VehicleWear {
         val missing = items.filter { !validCost(it.costArs) }.map { it.label }
         val validKm = kmPerMonth.isFinite() && kmPerMonth > 0.0
         return WearEstimate(monthly, monthly * 12, if (validKm) monthly / kmPerMonth else null, missing)
+    }
+
+    /** Hay dato real si el conductor cargó al menos un costo y hay km mensuales para pasar a $/km. */
+    fun realPerKm(profile: WearProfile, odometer: List<OdometerEntry>, today: java.time.LocalDate = java.time.LocalDate.now()): Double? {
+        val km = profile.kmPerMonth?.takeIf { it.isFinite() && it > 0.0 }
+            ?: kmPerMonthFromOdometer(odometer, today)
+            ?: return null
+        val estimate = estimate(profile.items, km)
+        if (estimate.missingCosts.size == profile.items.size) return null
+        return estimate.perKmArs?.takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    fun kmPerMonthFromOdometer(entries: List<OdometerEntry>, today: java.time.LocalDate = java.time.LocalDate.now()): Double? {
+        val from = today.minusDays(29).toString()
+        val recent = entries.filter { it.localDate >= from && it.localDate <= today.toString() }
+        if (recent.isEmpty()) return null
+        val km = recent.sumOf { it.drivenKm }
+        if (!km.isFinite() || km <= 0.0) return null
+        return km / recent.size * 30.0
     }
 }

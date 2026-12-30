@@ -185,7 +185,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         lastSignature = resolvedPlatform?.name; lastSignatureAt = now; lastOffer = o
         offersDetected++
         _status.value = PipelineStatus.CALCULANDO
-        val settings = g.settings.value
+        val settings = g.settingsForEvaluation()
         val eval = OfferEvaluator.evaluate(o, settings, now)
         recordDiagnostic(source, fragments, parsed.offer, eval.verdict.label)
         // El texto de direcciones se usa solo aquí, en memoria, para obtener una zona aproximada.
@@ -249,7 +249,7 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
 
     fun evaluateManual(offer: OfferData, showOverlay: Boolean = false, platform: RidePlatform? = null): EvalRecord {
         val now = clock()
-        val rec = EvalRecord(OfferEvaluator.evaluate(offer, g.settings.value, now), now, DataSource.MANUAL, emptyList(), platform = platform)
+        val rec = EvalRecord(OfferEvaluator.evaluate(offer, g.settingsForEvaluation(), now), now, DataSource.MANUAL, emptyList(), platform = platform)
         publish(rec, showOverlay)
         return rec
     }

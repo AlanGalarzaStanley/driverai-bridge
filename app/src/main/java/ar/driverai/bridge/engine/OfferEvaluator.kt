@@ -131,13 +131,21 @@ object OfferEvaluator {
         if (costSettingsInvalid) reasons += Reason(ReasonKind.AVISO, "Hay un costo configurado inválido; corregilo en Ajustes.")
         if (costSettingsInvalid) invalid = true
         val costKm = if (costSettingsInvalid) null else s.effectiveCostPerKm
+        val fuelKm = if (costSettingsInvalid) null else s.fuelCostPerKm
+        val wearKm = if (costSettingsInvalid) null else s.costPerKm
         val variableCost = finiteDerived("costo variable", if (costKm != null && totalKm != null) costKm * totalKm else null)
+        val fuelCost = finiteDerived("costo de combustible", if (fuelKm != null && totalKm != null) fuelKm * totalKm else null)
+        val wearCost = finiteDerived("costo de desgaste", if (wearKm != null && totalKm != null) wearKm * totalKm else null)
         val profit = finiteDerived("ganancia estimada", if (fare != null && variableCost != null) fare - variableCost else null)
         val margin = finiteDerived("margen", if (profit != null && fare != null && fare > 0) profit / fare * 100.0 else null)
+        // Neto sobre el mismo recorrido que el bruto: recogida + viaje + retorno vacío.
+        val netPerKm = finiteDerived("neto por km", if (profit != null && totalKm != null && totalKm > 0) profit / totalKm else null)
+        val netPerHour = finiteDerived("neto por hora", if (profit != null && totalMin != null && totalMin > 0) profit / (totalMin / 60.0) else null)
 
         val metrics = Metrics(
             fare, pickupKm, tripKm, returnKm, totalKm, pickupMin, tripMin, returnMin, totalMin,
             grossPerKm, grossPerHour, variableCost, profit, margin, pickupAssumed,
+            fuelCost, wearCost, netPerKm, netPerHour,
         )
 
         var anyFail = false
@@ -156,8 +164,21 @@ object OfferEvaluator {
         }
 
         check("Tarifa", fare, s.minFare, Fmt::ars, "falta la tarifa")
-        check("Bruto por km", grossPerKm, s.minGrossPerKm, { Fmt.ars(it) + "/km" }, "faltan tarifa o km")
-        check("Bruto por hora", grossPerHour, s.minGrossPerHour, { Fmt.ars(it) + "/h" }, "faltan tarifa o minutos")
+        if (NetThresholds.usesNet(s)) {
+            check("Neto por km", netPerKm, NetThresholds.minNetPerKm(s), { Fmt.ars(it) + "/km neto" }, "faltan tarifa, km o costos")
+            if (s.minGrossPerHour != null) {
+                val minNetHour = NetThresholds.minNetPerHour(s, totalKm, totalMin)
+                if (minNetHour == null) {
+                    anyUnknown = true
+                    reasons += Reason(ReasonKind.AVISO, "Neto por hora: no se puede calcular (faltan tarifa, minutos o costos).")
+                } else {
+                    check("Neto por hora", netPerHour, minNetHour, { Fmt.ars(it) + "/h neto" }, "faltan tarifa, minutos o costos")
+                }
+            }
+        } else {
+            check("Bruto por km", grossPerKm, s.minGrossPerKm, { Fmt.ars(it) + "/km bruto" }, "faltan tarifa o km")
+            check("Bruto por hora", grossPerHour, s.minGrossPerHour, { Fmt.ars(it) + "/h bruto" }, "faltan tarifa o minutos")
+        }
         if (s.minMarginPct != null && costKm == null) {
             anyUnknown = true
             reasons += Reason(ReasonKind.AVISO, "Margen: configurá costo por km o combustible para calcularlo.")
@@ -216,7 +237,12 @@ object OfferEvaluator {
         if (costKm == null) {
             reasons += Reason(ReasonKind.INFO, "Ingreso BRUTO: no descuenta combustible, desgaste ni comisiones no incluidas.")
         } else if (profit != null) {
-            reasons += Reason(ReasonKind.INFO, "Ganancia estimada antes de costos fijos e impuestos: ${Fmt.ars(profit)}.")
+            val netBits = listOfNotNull(
+                netPerKm?.let { "${Fmt.ars(it)}/km" },
+                netPerHour?.let { "${Fmt.ars(it)}/h" },
+            ).joinToString(" · ")
+            val netSuffix = if (netBits.isNotEmpty()) " Neto estimado: $netBits." else ""
+            reasons += Reason(ReasonKind.INFO, "Ganancia estimada antes de costos fijos e impuestos: ${Fmt.ars(profit)}.$netSuffix")
         }
 
         val verdict = when {

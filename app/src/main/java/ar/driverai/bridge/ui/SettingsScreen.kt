@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import ar.driverai.bridge.DriverAiApp
 import ar.driverai.bridge.copilot.Zones
 import ar.driverai.bridge.engine.DriverSettings
+import ar.driverai.bridge.engine.EstimatedOperatingCosts
+import ar.driverai.bridge.engine.FuelKind
 import ar.driverai.bridge.engine.RidePlatform
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.UncertaintyTolerance
@@ -59,6 +61,8 @@ fun SettingsScreen() {
     var costKm by remember { mutableStateOf("") }
     var fuelL by remember { mutableStateOf("") }
     var fuelP by remember { mutableStateOf("") }
+    var fuelKind by remember { mutableStateOf(FuelKind.NAFTA) }
+    var costsAreEstimates by remember { mutableStateOf(false) }
     var defPkm by remember { mutableStateOf("") }
     var defPmin by remember { mutableStateOf("") }
     var ret by remember { mutableStateOf("0") }
@@ -81,7 +85,8 @@ fun SettingsScreen() {
         if (!loaded) {
             val s = g.settingsRepo.current()
             minFare = f(s.minFare); minKm = f(s.minGrossPerKm); minHour = f(s.minGrossPerHour); costKm = f(s.costPerKm)
-            fuelL = f(s.fuelLitersPer100Km); fuelP = f(s.fuelPricePerLiter); defPkm = f(s.defaultPickupKm); defPmin = f(s.defaultPickupMin)
+            fuelL = f(s.fuelLitersPer100Km); fuelP = f(s.fuelPricePerLiter); fuelKind = s.fuelKind; costsAreEstimates = s.operatingCostsAreEstimates
+            defPkm = f(s.defaultPickupKm); defPmin = f(s.defaultPickupMin)
             ret = Fmt.num(s.emptyReturnFraction * 100, 0); margin = f(s.minMarginPct); minPassengerRating = f(s.minPassengerRating); dailyTarget = f(s.dailyTargetArs); tol = s.tolerance
             maxPkm = f(s.maxPickupKm); maxPmin = f(s.maxPickupMin); sportsKey = s.sportsApiKey.orEmpty()
             fleetName = s.fleetName.orEmpty(); fleetDriver = s.fleetDriverAlias.orEmpty(); fleetVehicle = s.fleetVehicleAlias.orEmpty()
@@ -95,12 +100,59 @@ fun SettingsScreen() {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp)) {
         ScreenTitle("", "Mis mínimos", "Con esto DriverAI decide Conviene, Revisar o No conviene")
-        Text("Dejá vacío lo que no quieras usar. DriverAI no trae tarifas ni costos precargados.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+        Text("Dejá vacío un mínimo si no querés usarlo. Los costos del auto vienen como estimados: no son precios oficiales.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
         Section("Tus mínimos") {
             num("Tarifa mínima (\$)", minFare, "set_minfare") { minFare = it }
             num("Mínimo \$ por km", minKm, "set_minkm") { minKm = it }
             num("Mínimo \$ por hora", minHour, "set_minhour") { minHour = it }
+            Text(
+                "Estos mínimos se cargan como bruto (tarifa por km u hora). Si cargaste costos del auto, el veredicto compara el neto contra un mínimo neto derivado: tu mínimo bruto menos el costo por km. Sin costos, todo sigue en bruto.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMuted,
+                modifier = Modifier.testTag("set_mins_bruto_neto_note"),
+            )
+            val costNow = saved.effectiveCostPerKm
+            val grossKm = parseUserNumber(minKm)
+            if (costNow != null && grossKm != null) {
+                Text("Con tus costos actuales, ese mínimo bruto equivale a ${Fmt.ars(grossKm - costNow)}/km neto.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
             OutlinedButton(onClick = { quick = true }, modifier = Modifier.fillMaxWidth().testTag("set_quick")) { Text("Calcular con mi costo de combustible") }
+        }
+        Section("Costos del auto") {
+            Text("Elegí nafta o GNC. Consumo, precio y desgaste son estimados editables para calcular el neto; cambialos por los de tu auto y tu surtidor.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FuelKind.entries.forEach { kind ->
+                    FilterChip(
+                        selected = fuelKind == kind,
+                        onClick = {
+                            fuelKind = kind
+                            if (costsAreEstimates) {
+                                fuelL = f(EstimatedOperatingCosts.consumptionPer100Km(kind))
+                                fuelP = f(EstimatedOperatingCosts.pricePerUnit(kind))
+                                costKm = f(EstimatedOperatingCosts.wearCostPerKm(kind))
+                            }
+                        },
+                        label = { Text(kind.label) },
+                        modifier = Modifier.testTag("set_fuel_${kind.name.lowercase()}"),
+                    )
+                }
+            }
+            num(fuelKind.consumptionLabel, fuelL, "set_fuell") { fuelL = it; costsAreEstimates = false }
+            num(fuelKind.priceLabel, fuelP, "set_fuelp") { fuelP = it; costsAreEstimates = false }
+            num("Desgaste y mantenimiento (\$/km)", costKm, "set_costkm") { costKm = it; costsAreEstimates = false }
+            if (costsAreEstimates) {
+                Text("Estos números son estimados iniciales, no un precio oficial. Ajustalos cuando cargues nafta o GNC.", style = MaterialTheme.typography.bodySmall, color = TextMuted, modifier = Modifier.testTag("set_costs_estimate_note"))
+            }
+            saved.fuelPriceUpdatedAt?.let { Text("Precio cargado el ${DateFormat.getDateInstance().format(Date(it))}", style = MaterialTheme.typography.bodySmall) }
+            OutlinedButton(
+                onClick = {
+                    fuelL = f(EstimatedOperatingCosts.consumptionPer100Km(fuelKind))
+                    fuelP = f(EstimatedOperatingCosts.pricePerUnit(fuelKind))
+                    costKm = f(EstimatedOperatingCosts.wearCostPerKm(fuelKind))
+                    costsAreEstimates = true
+                },
+                modifier = Modifier.fillMaxWidth().testTag("set_costs_reset_estimate"),
+            ) { Text("Volver a los estimados") }
         }
         Section("Recogida") {
             num("Máximo km hasta el pasajero", maxPkm, "set_max_pickup_km") { maxPkm = it }
@@ -153,12 +205,6 @@ fun SettingsScreen() {
             Section("Preferencias del pasajero") {
                 num("Calificación mínima (1–5)", minPassengerRating, "set_min_passenger_rating") { minPassengerRating = it }
                 Text("Se compara solo si DriverAI lee una calificación explícita del pasajero. Si falta o es ambigua, el resultado será REVISAR; no se completa por inferencia.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
-            }
-            Section("Costos variables") {
-                num("Costo propio por km (\$: desgaste, mantenimiento)", costKm, "set_costkm") { costKm = it }
-                num("Consumo (litros cada 100 km)", fuelL, "set_fuell") { fuelL = it }
-                num("Precio combustible (\$/litro)", fuelP, "set_fuelp") { fuelP = it }
-                saved.fuelPriceUpdatedAt?.let { Text("Precio cargado el ${DateFormat.getDateInstance().format(Date(it))}", style = MaterialTheme.typography.bodySmall) }
             }
             Section("Supuestos") {
                 num("Km a recogida si no se lee", defPkm, "set_defpkm") { defPkm = it }
@@ -214,6 +260,7 @@ fun SettingsScreen() {
             val upd: (DriverSettings) -> DriverSettings = { s -> s.copy(
                 minFare = p("Tarifa mínima", minFare), minGrossPerKm = p("Mínimo por km", minKm), minGrossPerHour = p("Mínimo por hora", minHour),
                 costPerKm = p("Costo por km", costKm), fuelLitersPer100Km = p("Consumo", fuelL, 100.0), fuelPricePerLiter = newFuelP,
+                fuelKind = fuelKind, operatingCostsAreEstimates = costsAreEstimates,
                 fuelPriceUpdatedAt = if (newFuelP == null) null else if (newFuelP != s.fuelPricePerLiter || s.fuelPriceUpdatedAt == null) System.currentTimeMillis() else s.fuelPriceUpdatedAt,
                 defaultPickupKm = p("Km recogida", defPkm), defaultPickupMin = p("Min recogida", defPmin),
                 emptyReturnFraction = retPct / 100.0, minMarginPct = p("Margen", margin, 100.0), tolerance = tol,
