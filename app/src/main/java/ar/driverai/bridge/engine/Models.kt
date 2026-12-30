@@ -126,11 +126,15 @@ data class DriverSettings(
     val hasEconomicThreshold: Boolean
         get() = minFare != null || minGrossPerKm != null || minGrossPerHour != null || minMarginPct != null
 
+    /** Costo de combustible por km, si consumo y precio están configurados. */
+    val fuelCostPerKm: Double?
+        get() = if (fuelLitersPer100Km != null && fuelPricePerLiter != null)
+            fuelLitersPer100Km * fuelPricePerLiter / 100.0 else null
+
     /** Costo variable por km combinando costo propio + combustible, si están configurados. */
     val effectiveCostPerKm: Double?
         get() {
-            val fuel = if (fuelLitersPer100Km != null && fuelPricePerLiter != null)
-                fuelLitersPer100Km * fuelPricePerLiter / 100.0 else null
+            val fuel = fuelCostPerKm
             return when {
                 costPerKm == null && fuel == null -> null
                 else -> (costPerKm ?: 0.0) + (fuel ?: 0.0)
@@ -161,6 +165,14 @@ data class Metrics(
     val estimatedProfitBeforeFixed: Double?,
     val marginPct: Double?,
     val pickupAssumed: Boolean,
+    /** Combustible estimado del recorrido (incluye recogida y retorno vacío). */
+    val fuelCost: Double? = null,
+    /** Desgaste y mantenimiento estimados del recorrido (costo propio por km). */
+    val wearCost: Double? = null,
+    /** Neto estimado por km: (tarifa − combustible − desgaste) / km totales. */
+    val netPerKm: Double? = null,
+    /** Neto estimado por hora: (tarifa − combustible − desgaste) / horas totales. */
+    val netPerHour: Double? = null,
 )
 
 data class Evaluation(

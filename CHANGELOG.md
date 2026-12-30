@@ -1,5 +1,12 @@
 # Changelog
 
+## Motor: neto estimado por km y por hora (2026-12-30)
+
+- El evaluador calcula ganancia neta estimada por km y por hora: tarifa menos combustible y desgaste, sobre km y minutos totales (recogida + viaje + retorno vacío).
+- El desglose separa costo de combustible y costo de desgaste. Sin costos configurados no hay neto: sigue el aviso de ingreso bruto.
+- Esta entrega es solo el cálculo. La tarjeta y la pantalla de evaluación todavía muestran el bruto; el neto visible va en una entrega siguiente.
+- Depende de la PR #51 (legibilidad nocturna de la tarjeta). No integra a `main`.
+
 ## Tarjeta flotante: legibilidad nocturna (2026-12-30)
 
 - El veredicto (CONVIENE / REVISAR / NO CONVIENE) pasa a 22–24 sp y el número clave ($/h o $/km) a 28–32 sp, para leerlo de un vistazo manejando.

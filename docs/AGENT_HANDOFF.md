@@ -1,8 +1,19 @@
+# Handoff — Motor: neto estimado por km y por hora (2026-12-30)
+
+- **Rama:** `cursor/neto-motor-calculo-176c`, base `cursor/tarjeta-legibilidad-nocturna-9b81` (PR #51). Depende de #51. No integrar sin el dueño. No tocar `main`.
+- **Qué cambió:** `OfferEvaluator` calcula `netPerKm` y `netPerHour` (tarifa − combustible − desgaste, sobre km/min totales con recogida). Desglose `fuelCost` / `wearCost`. Tests en `NetEarningsTest`. La tarjeta y Evaluar **siguen mostrando bruto**.
+- **Ya existía:** `effectiveCostPerKm`, `variableCost`, `estimatedProfitBeforeFixed`. Combustible y costo por km en Ajustes, vacíos por defecto. `VehicleWear` no está cableado al evaluador ni a la pantalla Vehículo.
+- **Tests:** unitarias del neto (nafta, GNC con las mismas unidades, desgaste, recogida, retorno vacío). CI de esta PR: **a completar**.
+- **No validado:** UI del neto, precios reales del chofer, teléfono.
+- **Siguiente:** estimados editables de nafta/GNC; después mostrar el neto en tarjeta y evaluación, respetando jerarquía de #51.
+
+---
+
 # Handoff — Tarjeta flotante: legibilidad nocturna (2026-12-30)
 
 - **Rama:** `cursor/tarjeta-legibilidad-nocturna-9b81`, base `main`. No integrar sin el dueño.
 - **Qué cambió:** `overlay/OverlayCardStyle.kt` (tamaños, contraste, política de ocultado) y `overlay/OverlayManager.kt` (veredicto y número héroe grandes, mínimo 14 sp, toques 48/52 dp). La evaluación ya no usa el auto-ocultado de 25 s; el lector sigue ocultando 8 s después de que desaparece la oferta (`OfferPipeline.OFFER_GONE_HIDE_MS`). Paleta de `Theme.kt` intacta.
-- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: **a completar**.
+- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: [run 52668011816](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52668011816) verde (unitarias, lint, APK, emulador, contrato).
 - **No validado:** teléfono real, noche, Uber real (incluye la pantalla nueva de ofertas), OCR sin accesibilidad.
 - **Siguiente:** el dueño valida en el auto; la paleta de marca va en una PR aparte, marcada como propuesta.
 
