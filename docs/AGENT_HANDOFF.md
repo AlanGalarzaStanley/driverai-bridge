@@ -1,3 +1,12 @@
+# Handoff — Voz: foco de audio (2026-12-30)
+
+- **Rama:** `cursor/voz-tts-foco-audio-d5ec`. Frente de voz; no toca `overlay/` ni `Theme.kt`.
+- **Qué cambió:** `TtsManager` pide foco transitorio con atenuación, atributos de navegación y no habla en llamada. Tests de `VoiceAudioPolicy`.
+- **No validado:** teléfono real, música, GPS ni llamada. CI de esta rama: ver la PR.
+- **Siguiente en este frente:** elegir voz es-AR, respuesta local rápida, dictado offline, disparo sin abrir Preguntar.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.
