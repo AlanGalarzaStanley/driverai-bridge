@@ -1,5 +1,10 @@
 # Changelog
 
+## Onboarding: preguntar si decir el veredicto en voz alta (2026-12-30)
+
+- El veredicto hablado sigue apagado por defecto. En Ahora se pregunta una vez si el conductor quiere oírlo.
+- Recién después de esa respuesta, o desde Ajustes, se puede encender. No se activa solo.
+
 ## Voz: preguntar sin abrir Preguntar (2026-12-30)
 
 - En Ahora hay «Preguntar por voz»: dicta, responde por reglas y habla, sin pasar por el chat.
