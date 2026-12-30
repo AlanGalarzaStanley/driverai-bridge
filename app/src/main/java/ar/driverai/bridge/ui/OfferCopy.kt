@@ -78,4 +78,10 @@ object OfferCopy {
         val how = when (sourceName) { "ACCESSIBILITY" -> "leída"; "OCR" -> "leída por captura"; else -> "a mano" }
         return listOfNotNull(platformLabel, how).joinToString(" · ")
     }
+
+    /** Etiqueta de app para chips: agrega «beta» si esa plataforma todavía no está verificada. */
+    fun platformChip(platform: ar.driverai.bridge.engine.RidePlatform?): String? {
+        if (platform == null) return null
+        return if (platform.verified) platform.label else "${platform.label} · beta"
+    }
 }

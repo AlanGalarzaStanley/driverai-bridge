@@ -1,3 +1,13 @@
+# Handoff — Parser DiDi en beta (2026-12-30)
+
+- **Rama:** `cursor/didi-offer-parser-f49f`, apilada sobre `cursor/platform-parser-abstraction-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `DidiOfferParser` y fixtures sintéticas **NO VALIDADAS**. Negociación con varios importes → incompleta. Chip «DiDi · beta» en Ahora. Overlay no se tocó (la tarjeta ya dice «Leída de DiDi»).
+- **Validación:** `DidiOfferParserTest`. CI: **a completar**.
+- **No validado:** ninguna oferta real de DiDi Conductor.
+- **Siguiente:** parser Cabify. El dueño junta dumps/capturas con `docs/CAPTURAR_MUESTRAS_OFERTAS.md`.
+
+---
+
 # Handoff — Abstracción de parsers por plataforma (2026-12-30)
 
 - **Rama:** `cursor/platform-parser-abstraction-f49f`, base `main`. No integrar sin el dueño.

@@ -1,6 +1,7 @@
 package ar.driverai.bridge
 
 import ar.driverai.bridge.engine.DataSource
+import ar.driverai.bridge.engine.DidiOfferParser
 import ar.driverai.bridge.engine.GenericOfferParser
 import ar.driverai.bridge.engine.OfferParsers
 import ar.driverai.bridge.engine.OfferTextParser
@@ -28,7 +29,7 @@ class OfferParserRoutingTest {
     }
 
     @Test fun otrasAppsYDesconocida_siguenEnParserGenerico() {
-        assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.DIDI))
+        assertSame(DidiOfferParser, OfferParsers.forPlatform(RidePlatform.DIDI))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.CABIFY))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.INDRIVE))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.BOLT))
@@ -65,6 +66,7 @@ class OfferParserRoutingTest {
         assertEquals(directo.recognition, viaRegistro.recognition)
         assertEquals(directo.offer.fare.value, viaRegistro.offer.fare.value)
         assertEquals(directo.offer.tripKm.value, viaRegistro.offer.tripKm.value)
+        assertTrue(viaRegistro.notes.any { it.contains("NO VALIDADAS") })
     }
 
     @Test fun plataformasNoUber_siguenSinVerificar() {

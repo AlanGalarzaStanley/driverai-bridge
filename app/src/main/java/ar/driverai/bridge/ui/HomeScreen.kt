@@ -509,7 +509,7 @@ private fun LatestOfferCard(record: EvalRecord?, onEvaluate: () -> Unit) {
         number = OfferCopy.heroNumber(e),
         numberSide = OfferCopy.fare(e),
         reason = OfferCopy.decisiveLine(e, settings),
-        chips = { ProvenanceChip(Provenance.OBSERVADO, OfferCopy.sourceLabel(record.source.name, record.platform?.label)) },
+        chips = { ProvenanceChip(Provenance.OBSERVADO, OfferCopy.sourceLabel(record.source.name, OfferCopy.platformChip(record.platform))) },
         actions = { SecondaryButton("Revisar o corregir", onEvaluate, Modifier.fillMaxWidth().testTag("home_open_evaluate")) },
     )
 }
