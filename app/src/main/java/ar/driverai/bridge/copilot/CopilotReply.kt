@@ -8,7 +8,7 @@ object CopilotReply {
     /** Presupuesto para esperar a la IA en una consulta. Pasado eso, queda la respuesta local. */
     const val REMOTE_BUDGET_MS = 4_000L
 
-    fun spoken(local: String): String = local
+    fun spoken(local: String): String = VoiceGrammar.speakable(local)
 
     fun onScreen(local: String, remote: RemoteCopilotResult?, remoteEnabled: Boolean): String {
         if (!remoteEnabled || remote == null) return local
