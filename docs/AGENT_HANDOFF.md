@@ -1,3 +1,23 @@
+# Handoff — Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- **Rama:** `cursor/tarjeta-legibilidad-nocturna-9b81`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `overlay/OverlayCardStyle.kt` (tamaños, contraste, política de ocultado) y `overlay/OverlayManager.kt` (veredicto y número héroe grandes, mínimo 14 sp, toques 48/52 dp). La evaluación ya no usa el auto-ocultado de 25 s; el lector sigue ocultando 8 s después de que desaparece la oferta (`OfferPipeline.OFFER_GONE_HIDE_MS`). Paleta de `Theme.kt` intacta.
+- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: **a completar**.
+- **No validado:** teléfono real, noche, Uber real (incluye la pantalla nueva de ofertas), OCR sin accesibilidad.
+- **Siguiente:** el dueño valida en el auto; la paleta de marca va en una PR aparte, marcada como propuesta.
+
+---
+
+# Handoff — Preguntar por voz sin abrir el chat (2026-12-30)
+
+- **Rama:** `cursor/voz-preguntar-sin-abrir-d5ec`, encima de `cursor/voz-dictado-offline-d5ec`.
+- **Qué cambió:** botón en Ahora, notificación del turno y `VoiceAskActivity`. No toca `overlay/`.
+- **No validado:** dictado y respuesta hablada en el auto.
+- **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
+
+
+---
+
 # Handoff — Gramática corta de voz (2026-12-30)
 
 - **Rama:** `cursor/voz-gramatica-corta-d5ec`, encima de `cursor/voz-onboarding-veredicto-d5ec`. Frente de voz completo en PRs apiladas; no toca `overlay/` ni `Theme.kt`.
