@@ -1,0 +1,46 @@
+package ar.driverai.bridge.overlay
+
+/**
+ * Tamaños y contraste de la tarjeta flotante para leerla de noche, de un vistazo.
+ * Los valores de texto están en sp (respetan la escala de fuente del sistema).
+ */
+object OverlayCardStyle {
+    const val MIN_TEXT_SP = 14f
+    const val LABEL_SP = 14f
+    const val BODY_SP = 16f
+    const val DECISIVE_SP = 17f
+    const val DETAIL_SP = 14f
+    const val FARE_SP = 18f
+    const val FARE_COMPACT_SP = 17f
+    const val VERDICT_SP = 24f
+    const val VERDICT_COMPACT_SP = 22f
+    const val HERO_SP = 32f
+    const val HERO_COMPACT_SP = 28f
+    const val METRIC_VALUE_SP = 22f
+    const val BUTTON_SP = 16f
+    const val TOUCH_DP = 48
+    const val ACTION_DP = 52
+    const val CARD_MIN_WIDTH_DP = 300
+    const val BODY_MAX_WIDTH_DP = 320
+
+    const val TEXT = 0xFFF2F5F3.toInt()
+    const val TEXT2 = 0xFFB4C0BA.toInt()
+    const val ON_VERDICT = 0xFF06131F.toInt()
+    const val CARD_TOP = 0xF71A2420.toInt()
+    const val CARD_BOTTOM = 0xF70A0F0D.toInt()
+    const val TILE = 0xFF161E1B.toInt()
+}
+
+/**
+ * Cuánto permanece visible la tarjeta.
+ * Una evaluación no se corta a los 25 s: la oferta de Uber puede seguir en pantalla
+ * y el lector ya oculta la tarjeta 8 s después de que desaparece. El tope largo es
+ * respaldo para lecturas por captura, que no avisan ese momento.
+ */
+object OverlayHidePolicy {
+    const val MESSAGE_MS = 25_000L
+    const val EVALUATION_BACKUP_MS = 60_000L
+
+    fun hideDelayMs(isOfferEvaluation: Boolean): Long =
+        if (isOfferEvaluation) EVALUATION_BACKUP_MS else MESSAGE_MS
+}

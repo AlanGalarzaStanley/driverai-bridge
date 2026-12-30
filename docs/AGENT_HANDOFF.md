@@ -1,3 +1,13 @@
+# Handoff — Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- **Rama:** `cursor/tarjeta-legibilidad-nocturna-9b81`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `overlay/OverlayCardStyle.kt` (tamaños, contraste, política de ocultado) y `overlay/OverlayManager.kt` (veredicto y número héroe grandes, mínimo 14 sp, toques 48/52 dp). La evaluación ya no usa el auto-ocultado de 25 s; el lector sigue ocultando 8 s después de que desaparece la oferta (`OfferPipeline.OFFER_GONE_HIDE_MS`). Paleta de `Theme.kt` intacta.
+- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: **a completar**.
+- **No validado:** teléfono real, noche, Uber real (incluye la pantalla nueva de ofertas), OCR sin accesibilidad.
+- **Siguiente:** el dueño valida en el auto; la paleta de marca va en una PR aparte, marcada como propuesta.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.

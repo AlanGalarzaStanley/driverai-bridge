@@ -1,5 +1,13 @@
 # Changelog
 
+## Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- El veredicto (CONVIENE / REVISAR / NO CONVIENE) pasa a 22–24 sp y el número clave ($/h o $/km) a 28–32 sp, para leerlo de un vistazo manejando.
+- El texto secundario de la tarjeta no baja de 14 sp; las etiquetas usan el gris claro de lectura, no el de pie de página.
+- Botones de cerrar y ampliar: 48 dp; «La acepté» y «Deshacer»: 52 dp.
+- La tarjeta de una oferta ya no se oculta a los 25 s: sigue visible mientras la oferta puede estar en pantalla y se oculta 8 s después de que desaparece. El tope de 60 s queda de respaldo (sobre todo para lectura por captura). Los mensajes siguen a 25 s.
+- La paleta de marca no cambia en esta entrega.
+
 ## Candidata de integridad y procedencia (2026-12-18; CI verde)
 
 - Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
