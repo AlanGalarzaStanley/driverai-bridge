@@ -249,12 +249,22 @@ class AppInstrumentedTest {
         expand.click()
         assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("Hasta pasajero")), 3000))
         shot("simulador-tarjeta")
+        // Volver a compacta: en el emulador bajo la tarjeta ampliada puede tapar «Siguiente escenario».
+        device.findObject(By.desc("Cambiar modo compacto"))?.click()
+        device.wait(Until.gone(By.textContains("Hasta pasajero")), 3000)
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
         // Sin oferta en pantalla → la tarjeta se oculta sola
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // escenario 1
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // 2
-        device.findObject(By.text("Siguiente escenario"))?.click()                    // 3: sin oferta
+        fun nextScenario() {
+            val next = device.wait(Until.findObject(By.textContains("iguiente escenario")), 4000)
+                ?: device.wait(Until.findObject(By.textContains("IGUIENTE ESCENARIO")), 2000)
+            assertNotNull("botón Siguiente escenario", next)
+            next!!.click()
+        }
+        nextScenario(); Thread.sleep(800) // escenario 1
+        nextScenario(); Thread.sleep(800) // 2
+        nextScenario()                    // 3: sin oferta
+        assertNotNull("el simulador llegó a sin oferta", device.wait(Until.findObject(By.textContains("Buscando viajes")), 4000))
         assertTrue("tarjeta oculta al desaparecer la oferta", waitFor(20_000) { !DriverAiApp.graph.overlay.isCardVisible })
         // El simulador sigue en primer plano: DriverAI no tocó nada
         assertNotNull(device.findObject(By.text("SIMULADOR DriverAI — no es Uber")))
