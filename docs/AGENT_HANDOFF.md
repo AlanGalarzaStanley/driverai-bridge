@@ -3,7 +3,7 @@
 - **Rama:** `cursor/propuesta-paleta-marca-9b81`, PR #55, base `main`. No mergear desde el agente.
 - **Qué cambió:** asfalto `#0E1210`, blanco roto `#F3F6F1`, acento `#F0B429`. REVISAR sigue `#FFC266` y en la tarjeta flotante pasa a borde + tinte, para no confundirse con el botón relleno «La acepté».
 - **Tests:** `BrandPaletteContrastTest`. Capturas del emulador: tarjeta CONVIENE / NO CONVIENE / REVISAR y Ahora.
-- **CI:** a completar tras el ajuste para que «NO CONVIENE» no se corte en pantallas de 320 dp. El contrato en vivo puede fallar en `copilotoReal_cumpleContrato`.
+- **CI:** [run 52801234411](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52801234411) en `e2a615d`: build y emulador verdes (24 tests). El contrato en vivo falló en `copilotoReal_cumpleContrato`.
 - **No validado:** teléfono real de noche; ícono de launcher.
 
 ---
