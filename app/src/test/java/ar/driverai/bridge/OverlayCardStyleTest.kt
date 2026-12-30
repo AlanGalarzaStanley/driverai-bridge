@@ -27,6 +27,8 @@ class OverlayCardStyleTest {
     @Test fun toques_cumplenMinimoDe48dpYAccionDe52dp() {
         assertTrue(OverlayCardStyle.TOUCH_DP >= 48)
         assertTrue(OverlayCardStyle.ACTION_DP >= 52)
+        assertTrue(OverlayCardStyle.CARD_MAX_HEIGHT_FRACTION <= 0.50f)
+        assertTrue(OverlayCardStyle.CARD_MAX_HEIGHT_FRACTION >= 0.40f)
     }
 
     @Test fun ocultado_evaluacionNoSeCortaALos25sPeroElMensajeSi() {

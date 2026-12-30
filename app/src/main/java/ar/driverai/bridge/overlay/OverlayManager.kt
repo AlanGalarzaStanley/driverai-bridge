@@ -19,6 +19,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -209,7 +210,8 @@ class OverlayManager(private val app: Context) {
         if (wc == null) { notifyFallback(title, fallbackBody, hideAfter); return }
         val (ctx, type) = wc
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val root = LinearLayout(ctx).apply {
+        val maxCardPx = (ctx.resources.displayMetrics.heightPixels * OverlayCardStyle.CARD_MAX_HEIGHT_FRACTION).toInt()
+        val root = HeightCapLayout(ctx, maxCardPx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(14), dp(14))
             background = GradientDrawable(
@@ -221,24 +223,15 @@ class OverlayManager(private val app: Context) {
         }
         val header = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         if (verdictWord != null) {
-            // Veredicto grande, bloque relleno: se lee por forma y palabra, no solo por color.
-            val titleRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; contentDescription = title }
-            titleRow.addView(TextView(ctx).apply {
+            header.addView(TextView(ctx).apply {
                 text = verdictWord
+                contentDescription = title
                 setTextColor(OverlayCardStyle.ON_VERDICT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.VERDICT_COMPACT_SP else OverlayCardStyle.VERDICT_SP)
                 typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(12), dp(6), dp(12), dp(6)); letterSpacing = 0.04f
                 background = GradientDrawable().apply { setColor(color); cornerRadius = dp(50).toFloat() }
-            })
-            titleRow.addView(TextView(ctx).apply {
-                text = fareText ?: ""
-                setTextColor(OverlayCardStyle.TEXT)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.FARE_COMPACT_SP else OverlayCardStyle.FARE_SP)
-                typeface = font(R.font.manrope_extrabold); maxLines = 1
-                setPadding(dp(10), 0, 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            header.addView(titleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         } else {
             header.addView(TextView(ctx).apply {
                 text = title; setTextColor(color)
@@ -248,7 +241,7 @@ class OverlayManager(private val app: Context) {
         }
         fun smallBtn(label: String, desc: String, onClick: () -> Unit) = Button(ctx).apply {
             text = label; contentDescription = desc
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.BUTTON_SP)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             minWidth = dp(OverlayCardStyle.TOUCH_DP); minimumWidth = dp(OverlayCardStyle.TOUCH_DP)
             minHeight = dp(OverlayCardStyle.TOUCH_DP); minimumHeight = dp(OverlayCardStyle.TOUCH_DP)
             setPadding(dp(4), 0, dp(4), 0); isAllCaps = false; typeface = font(R.font.manrope_bold)
@@ -260,8 +253,21 @@ class OverlayManager(private val app: Context) {
         })
         header.addView(smallBtn("×", "Cerrar tarjeta") { hideCard() })
         root.addView(header)
+        val bodyCol = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        if (!fareText.isNullOrBlank()) {
+            bodyCol.addView(TextView(ctx).apply {
+                text = fareText
+                setTextColor(OverlayCardStyle.TEXT)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.FARE_COMPACT_SP else OverlayCardStyle.FARE_SP)
+                typeface = font(R.font.manrope_bold)
+                fontFeatureSettings = "tnum"
+                maxLines = 1
+                setPadding(0, dp(6), 0, 0)
+                contentDescription = "Tarifa $fareText"
+            })
+        }
         if (heroText != null) {
-            root.addView(TextView(ctx).apply {
+            bodyCol.addView(TextView(ctx).apply {
                 text = heroText
                 setTextColor(OverlayCardStyle.TEXT)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.HERO_COMPACT_SP else OverlayCardStyle.HERO_SP)
@@ -269,48 +275,39 @@ class OverlayManager(private val app: Context) {
                 fontFeatureSettings = "tnum"
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
-                setPadding(0, dp(8), 0, 0)
+                setPadding(0, dp(2), 0, 0)
                 contentDescription = heroText
             })
         }
-        // En compacto el número héroe alcanza; las teselas quedan para el modo ampliado o si hay límite de recogida.
-        val visibleMetrics = when {
-            compact && metrics.none { it.label == "Recogida" } -> emptyList()
-            compact -> metrics.filter { it.label == "Recogida" }
-            else -> metrics
-        }
-        visibleMetrics.chunked(2).forEach { rowMetrics ->
-            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-            rowMetrics.forEachIndexed { index, metric ->
-                val tile = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(11), dp(8), dp(11), dp(8))
-                    background = GradientDrawable().apply {
-                        setColor(OverlayCardStyle.TILE); cornerRadius = dp(12).toFloat()
-                        setStroke(dp(1), if (metric.color != OverlayMetricColor.NEUTRAL) metric.color else 0x1FFFFFFF)
-                    }
-                    contentDescription = "${metric.label}: ${metric.value}"
+        // El héroe ya muestra $/h o $/km. Solo la recogida queda como tesela, y solo si hay límite.
+        metrics.filter { it.label == "Recogida" }.forEach { metric ->
+            val tile = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(11), dp(8), dp(11), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(OverlayCardStyle.TILE); cornerRadius = dp(12).toFloat()
+                    setStroke(dp(1), if (metric.color != OverlayMetricColor.NEUTRAL) metric.color else 0x1FFFFFFF)
                 }
-                tile.addView(TextView(ctx).apply {
-                    text = metric.label; setTextColor(OverlayCardStyle.TEXT2)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.LABEL_SP)
-                    maxLines = 1; typeface = font(R.font.manrope_semibold)
-                })
-                tile.addView(TextView(ctx).apply {
-                    text = metric.value; setTextColor(metric.color)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.METRIC_VALUE_SP)
-                    typeface = font(R.font.manrope_extrabold); fontFeatureSettings = "tnum"; maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                })
-                row.addView(tile, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (index == 0 && rowMetrics.size > 1) marginEnd = dp(6)
-                })
+                contentDescription = "${metric.label}: ${metric.value}"
             }
-            root.addView(row)
+            tile.addView(TextView(ctx).apply {
+                text = metric.label; setTextColor(OverlayCardStyle.TEXT2)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.LABEL_SP)
+                maxLines = 1; typeface = font(R.font.manrope_semibold)
+            })
+            tile.addView(TextView(ctx).apply {
+                text = metric.value; setTextColor(metric.color)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.METRIC_VALUE_SP)
+                typeface = font(R.font.manrope_extrabold); fontFeatureSettings = "tnum"; maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            bodyCol.addView(tile, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(6)
+            })
         }
         body.forEach { line ->
-            root.addView(TextView(ctx).apply {
+            bodyCol.addView(TextView(ctx).apply {
                 text = line; setTextColor(OverlayCardStyle.TEXT)
                 typeface = font(if (line == emphasizedBody) R.font.manrope_bold else R.font.manrope_medium)
                 setTextSize(
@@ -322,14 +319,19 @@ class OverlayManager(private val app: Context) {
             })
         }
         if (!compact) details.forEach { line ->
-            root.addView(TextView(ctx).apply {
+            bodyCol.addView(TextView(ctx).apply {
                 text = line; setTextColor(OverlayCardStyle.TEXT2)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.DETAIL_SP)
-                typeface = font(R.font.manrope_medium); maxWidth = dp(OverlayCardStyle.BODY_MAX_WIDTH_DP); maxLines = 2
+                typeface = font(R.font.manrope_medium); maxWidth = dp(OverlayCardStyle.BODY_MAX_WIDTH_DP); maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(4), 0, 0)
             })
         }
+        val scrollCap = (maxCardPx - dp(168)).coerceAtLeast(dp(120))
+        root.addView(CappedScrollView(ctx, scrollCap).apply {
+            isFillViewport = false
+            addView(bodyCol)
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         if (historyId != null) {
             val actions = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -433,7 +435,7 @@ class OverlayManager(private val app: Context) {
         var sx = 0; var sy = 0; var tx = 0f; var ty = 0f; var moved = false
         v.setOnTouchListener { view, ev ->
             when (ev.action) {
-                MotionEvent.ACTION_DOWN -> { sx = lp.x; sy = lp.y; tx = ev.rawX; ty = ev.rawY; moved = false; true }
+                MotionEvent.ACTION_DOWN -> { sx = lp.x; sy = lp.y; tx = ev.rawX; ty = ev.rawY; moved = false; false }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = ev.rawX - tx; val dy = ev.rawY - ty
                     if (abs(dx) > 8 || abs(dy) > 8) moved = true
@@ -496,6 +498,19 @@ class OverlayManager(private val app: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(body.joinToString("\n")))
             .setTimeoutAfter(hideAfterMs).setOnlyAlertOnce(true).build()
         runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(7, n) }
+    }
+
+    /** Tope de alto: la tarjeta no puede tapar el botón de aceptar de la app de viajes. */
+    private class HeightCapLayout(context: Context, private val maxPx: Int) : LinearLayout(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx.coerceAtLeast(1), MeasureSpec.AT_MOST))
+        }
+    }
+
+    private class CappedScrollView(context: Context, private val maxPx: Int) : ScrollView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx.coerceAtLeast(1), MeasureSpec.AT_MOST))
+        }
     }
 
     companion object {

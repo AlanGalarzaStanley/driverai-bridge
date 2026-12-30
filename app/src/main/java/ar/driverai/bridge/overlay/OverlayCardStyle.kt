@@ -22,6 +22,8 @@ object OverlayCardStyle {
     const val ACTION_DP = 52
     const val CARD_MIN_WIDTH_DP = 300
     const val BODY_MAX_WIDTH_DP = 320
+    /** Deja libre la parte baja: ahí Uber pone «Aceptar» y el simulador «Siguiente escenario». */
+    const val CARD_MAX_HEIGHT_FRACTION = 0.48f
 
     const val TEXT = 0xFFF2F5F3.toInt()
     const val TEXT2 = 0xFFB4C0BA.toInt()
