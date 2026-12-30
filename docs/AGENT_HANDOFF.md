@@ -1,3 +1,12 @@
+# Handoff — Copiloto local primero (2026-12-30)
+
+- **Rama:** `cursor/voz-respuesta-local-rapida-d5ec`, encima de `cursor/voz-elegir-es-ar-d5ec`.
+- **Qué cambió:** la pregunta habla y muestra la respuesta local al toque; la IA tiene 4 s.
+- **No validado:** mala señal real en la calle.
+- **Siguiente:** dictado offline, disparo de voz sin abrir Preguntar.
+
+---
+
 # Handoff — Alertas de radar con caducidad (2026-12-30)
 
 - **Rama:** `cursor/radar-alertas-caducidad-2e2d`, apilada sobre vuelos/cruceros. `main` no se tocó.

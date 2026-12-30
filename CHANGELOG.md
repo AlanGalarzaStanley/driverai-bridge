@@ -1,5 +1,11 @@
 # Changelog
 
+## Copiloto: respuesta local al toque si la IA tarda (2026-12-30)
+
+- Al preguntar, DriverAI muestra y dice la respuesta local de inmediato. La IA remota tiene 4 segundos; si no llega, queda la local.
+- El cliente ya no espera hasta 18 segundos antes de caer a reglas.
+- El contrato en vivo del servidor sigue pudiendo esperar un poco más; el camino del conductor no.
+
 ## En desarrollo · Alertas de radar con caducidad (2026-12-30)
 
 - Los avisos de pico caducan, respetan un presupuesto anti-spam y no suenan de madrugada, en silencio ni con una oferta en pantalla. El texto dice qué hacer, dónde esperar, la fuente y cuándo vence.

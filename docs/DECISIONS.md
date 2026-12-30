@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Copiloto local primero, IA con tope de 4 s
+
+- **Decisión:** la consulta muestra y habla la respuesta por reglas al instante. La IA remota puede mejorar el texto en pantalla si responde en 4 s. El cliente HTTP del copiloto corta a los 4 s.
+- **Por qué:** con mala señal, esperar 18 s deja al conductor sin respuesta mientras maneja.
+- **Límite:** no se midió latencia real de red en la calle.
+
 ## 2026-12-30 — Mejor voz es-AR disponible
 
 - **Decisión:** al iniciar TTS se recorren las voces instaladas y se elige con `VoicePicker`: es-AR, después es-419, voces locales antes que de red, más calidad y menos latencia. Si el motor no lista voces, se mantiene el respaldo por idioma.
