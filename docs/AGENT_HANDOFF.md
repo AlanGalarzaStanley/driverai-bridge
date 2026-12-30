@@ -36,6 +36,16 @@
 - **No validado:** dictado y respuesta hablada en el auto.
 - **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
 
+
+---
+
+# Handoff — Gramática corta de voz (2026-12-30)
+
+- **Rama:** `cursor/voz-gramatica-corta-d5ec`, encima de `cursor/voz-onboarding-veredicto-d5ec`. Frente de voz completo en PRs apiladas; no toca `overlay/` ni `Theme.kt`.
+- **Qué cambió:** frases cortas; «la tomé» y «cobré» no guardan nada.
+- **No validado:** comprensión de voz en el auto, ruido de calle, música y GPS.
+- **Pendiente del propietario:** protocolo de teléfono y calle al final de las PRs. El botón Voz en la tarjeta flotante queda para el frente de overlay.
+
 ---
 
 # Handoff — Alertas de radar con caducidad (2026-12-30)

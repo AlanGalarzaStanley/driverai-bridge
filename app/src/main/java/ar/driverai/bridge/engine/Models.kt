@@ -90,6 +90,8 @@ data class DriverSettings(
     val voiceEnabled: Boolean = true,
     val voiceVolume: Float = 0.8f,
     val speakVerdicts: Boolean = false,
+    /** Ya se le preguntó al conductor si quiere oír el veredicto. El default sigue apagado. */
+    val speakVerdictsPrompted: Boolean = false,
     val historyEnabled: Boolean = true,
     val homeZone: String? = null,
     val currentZone: String? = null,

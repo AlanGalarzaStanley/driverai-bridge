@@ -50,7 +50,7 @@ class AppInstrumentedTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before fun setUp(): Unit = runBlocking {
-        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, dailyTargetArs = null, onboardingDismissed = true, peakAlerts = false) }
+        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, speakVerdictsPrompted = true, dailyTargetArs = null, onboardingDismissed = true, peakAlerts = false) }
         DriverAiApp.graph.overlay.hideAll()
         DriverAiApp.graph.historyRepo.clear()
         DriverAiApp.graph.walletRepo.clear()
@@ -82,7 +82,7 @@ class AppInstrumentedTest {
     }
 
     @Test fun primerosPasos_seMuestranYSeOcultan() {
-        runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, peakAlerts = false) } }
+        runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, speakVerdictsPrompted = true, peakAlerts = false) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("home_first_steps").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("step_test_reader").assertExists()
         shot("onboarding")
