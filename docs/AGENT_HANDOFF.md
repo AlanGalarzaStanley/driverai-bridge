@@ -1,3 +1,11 @@
+# Handoff — Alertas de radar con caducidad (2026-12-30)
+
+- **Rama:** `cursor/radar-alertas-caducidad-2e2d`, apilada sobre vuelos/cruceros. `main` no se tocó.
+- **Qué cambió:** `PeakAlerts` con presupuesto, caducidad, silencio, horario 0–6 h y corte si la tarjeta de oferta está visible. Cableado en `App.kt` leyendo `overlay.isCardVisible` sin tocar `overlay/`.
+- **No validado:** notificaciones en teléfono real ni una semana de uso.
+
+---
+
 # Handoff — Vuelos y cruceros del Radar (2026-12-30)
 
 - **Rama:** `cursor/radar-vuelos-cruceros-2e2d`, apilada sobre el ranking de eventos. `main` no se tocó.

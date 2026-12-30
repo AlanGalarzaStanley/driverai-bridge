@@ -1,5 +1,9 @@
 # Changelog
 
+## En desarrollo · Alertas de radar con caducidad (2026-12-30)
+
+- Los avisos de pico caducan, respetan un presupuesto anti-spam y no suenan de madrugada, en silencio ni con una oferta en pantalla. El texto dice qué hacer, dónde esperar, la fuente y cuándo vence.
+
 ## En desarrollo · Vuelos y cruceros con fuentes citadas (2026-12-30)
 
 - El Radar cita Aeropuertos Argentina, ANAC y AGP. Los conteos de llegadas, partidas y pasajeros solo aparecen si la fuente los publica; si faltan, se muestra «no disponible». El feed automático queda apagado hasta que haya clave o licencia.
