@@ -1,3 +1,13 @@
+# Handoff — Propuesta de paleta de marca (2026-12-30)
+
+- **Rama:** `cursor/propuesta-paleta-marca-9b81`, base `main`. **PROPUESTA:** no integrar sin decisión del dueño.
+- **Qué cambió:** `ui/Theme.kt` (asfalto, blanco roto, ámbar de marca como acento) y hex de la tarjeta en `overlay/OverlayManager.kt` para que el overlay no quede celeste. Veredicto y violeta intactos.
+- **Tests:** `BrandPaletteContrastTest`. CI: **a completar**.
+- **Choque esperado:** si entra antes la PR de legibilidad, hay que rebasear los hex de `OverlayManager`.
+- **No validado:** si de noche el ámbar de botón se confunde con REVISAR; ícono de launcher.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.

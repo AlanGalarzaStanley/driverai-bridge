@@ -208,7 +208,7 @@ class OverlayManager(private val app: Context) {
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(12), dp(14), dp(14))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF71A2420.toInt(), 0xF70A0F0D.toInt())).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(2), color) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xF71C2420.toInt(), 0xF70E1210.toInt())).apply { cornerRadius = dp(24).toFloat(); setStroke(dp(2), color) }
             minimumWidth = dp(280)
             contentDescription = "Tarjeta de oferta"
         }
@@ -222,7 +222,7 @@ class OverlayManager(private val app: Context) {
                 background = GradientDrawable().apply { setColor(color); cornerRadius = dp(50).toFloat() }
             })
             titleRow.addView(TextView(ctx).apply {
-                text = fareText ?: ""; setTextColor(0xFFF2F5F3.toInt()); textSize = if (compact) 19f else 21f; typeface = font(R.font.manrope_extrabold); maxLines = 1
+                text = fareText ?: ""; setTextColor(0xFFF3F6F1.toInt()); textSize = if (compact) 19f else 21f; typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(10), 0, 0, 0); ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             header.addView(titleRow, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -245,7 +245,7 @@ class OverlayManager(private val app: Context) {
         visibleMetrics.chunked(2).forEach { rowMetrics ->
             val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(5), 0, 0) }
             rowMetrics.forEachIndexed { index, metric ->
-                val tileColor = 0xFF161E1B.toInt()
+                val tileColor = 0xFF1C2420.toInt()
                 val tile = LinearLayout(ctx).apply {
                     orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER_VERTICAL
@@ -270,7 +270,7 @@ class OverlayManager(private val app: Context) {
         }
         body.forEach { line ->
             root.addView(TextView(ctx).apply {
-                text = line; setTextColor(0xFFF2F5F3.toInt()); typeface = font(if (line == emphasizedBody) R.font.manrope_bold else R.font.manrope_medium)
+                text = line; setTextColor(0xFFF3F6F1.toInt()); typeface = font(if (line == emphasizedBody) R.font.manrope_bold else R.font.manrope_medium)
                 textSize = if (line == emphasizedBody) 15f else 13f; maxWidth = dp(300); maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(5), 0, 0)
             })
@@ -293,8 +293,8 @@ class OverlayManager(private val app: Context) {
                 textSize = 15f
                 minHeight = dp(50); minimumHeight = dp(50)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
-                setTextColor(0xFF06131F.toInt()); typeface = font(R.font.manrope_extrabold)
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFA8DAFF.toInt(), ACCENT)).apply { cornerRadius = dp(14).toFloat() }
+                setTextColor(0xFF1A1200.toInt()); typeface = font(R.font.manrope_extrabold)
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFF6C85A.toInt(), ACCENT)).apply { cornerRadius = dp(14).toFloat() }
                 setOnClickListener {
                     isEnabled = false
                     text = "Guardando…"
@@ -414,7 +414,7 @@ class OverlayManager(private val app: Context) {
         val (ctx, type) = wc
         val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val b = Button(ctx).apply {
-            text = "Leer oferta"; textSize = 15f; setTextColor(0xFF06131F.toInt()); contentDescription = "Leer oferta con captura"
+            text = "Leer oferta"; textSize = 15f; setTextColor(0xFF1A1200.toInt()); contentDescription = "Leer oferta con captura"
             background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(24).toFloat() }
             setPadding(dp(16), dp(8), dp(16), dp(8))
             setOnClickListener {
@@ -445,8 +445,8 @@ class OverlayManager(private val app: Context) {
 
     companion object {
         const val AUTO_HIDE_MS = 25_000L
-        /** Acento de acción (celeste): nunca verde, para no confundir con «Conviene». */
-        val ACCENT: Int = 0xFF7CC4FA.toInt()
+        /** Acento de acción (ámbar de marca): nunca verde ni el ámbar de REVISAR. */
+        val ACCENT: Int = 0xFFF0B429.toInt()
         private val fonts = HashMap<Int, Typeface?>()
     }
 }

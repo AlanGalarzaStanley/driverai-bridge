@@ -1,5 +1,11 @@
 # Changelog
 
+## Propuesta: paleta de marca (2026-12-30; no adoptar sin el propietario)
+
+- Superficies en asfalto nocturno `#0E1210`, texto en blanco roto `#F3F6F1`, acento en ámbar `#F0B429`.
+- Verde / ámbar / rojo del veredicto y violeta de oportunidad se mantienen. El ámbar de marca no es el de REVISAR.
+- Contraste WCAG AA verificado en tests. El ícono de launcher no entra en esta propuesta.
+
 ## Candidata de integridad y procedencia (2026-12-18; CI verde)
 
 - Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
