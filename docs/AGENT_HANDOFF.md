@@ -2,7 +2,7 @@
 
 - **Rama:** `cursor/neto-tarjeta-evaluacion-176c`, base `cursor/neto-costos-estimados-176c`. Depende de #51, #65 y #66. No integrar sin el dueño. Paleta intacta (no tocar #55).
 - **Qué cambió:** el héroe de la tarjeta, Ahora y Cargar oferta es el neto $/h (o $/km) si hay costos. Evaluar muestra Neto/km y Neto/h. Jerarquía de #51: veredicto grande, mínimo 14 sp, alto ~48 %.
-- **Tests:** `OfferCopyNetTest`; instrumentada `evaluacionYTarjeta_muestranNetoSiHayCostos` (captura `tarjeta-neto`). CI: **a completar**.
+- **Tests:** `OfferCopyNetTest`; instrumentada `evaluacionYTarjeta_muestranNetoSiHayCostos` (captura `tarjeta-neto`). CI [run 52699585586](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52699585586): el emulador rechazó el test porque `= runBlocking` no era `void` (`hideAll()` devolvía Boolean). Corregido; CI nueva **a completar**.
 - **No validado:** teléfono real, noche, Uber.
 - **Siguiente:** el dueño valida en el auto si el neto se lee de un vistazo y si los estimados coinciden con su surtidor.
 

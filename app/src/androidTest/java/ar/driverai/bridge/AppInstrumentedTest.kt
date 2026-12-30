@@ -111,16 +111,18 @@ class AppInstrumentedTest {
         assertEquals(DataSource.MANUAL, DriverAiApp.graph.pipeline.last.value!!.source)
     }
 
-    @Test fun evaluacionYTarjeta_muestranNetoSiHayCostos() = runBlocking {
-        DriverAiApp.graph.settingsRepo.update {
-            it.copy(
-                minGrossPerKm = 500.0,
-                costPerKm = 100.0,
-                fuelLitersPer100Km = 8.0,
-                fuelPricePerLiter = 1500.0,
-                fuelPriceUpdatedAt = System.currentTimeMillis(),
-                operatingCostsAreEstimates = false,
-            )
+    @Test fun evaluacionYTarjeta_muestranNetoSiHayCostos() {
+        runBlocking {
+            DriverAiApp.graph.settingsRepo.update {
+                it.copy(
+                    minGrossPerKm = 500.0,
+                    costPerKm = 100.0,
+                    fuelLitersPer100Km = 8.0,
+                    fuelPricePerLiter = 1500.0,
+                    fuelPriceUpdatedAt = System.currentTimeMillis(),
+                    operatingCostsAreEstimates = false,
+                )
+            }
         }
         compose.onNodeWithTag("home_open_evaluate").performScrollTo().performClick()
         compose.onNodeWithTag("in_fare").performTextReplacement("8000")
