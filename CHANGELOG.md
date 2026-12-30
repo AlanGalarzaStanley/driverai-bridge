@@ -6,6 +6,23 @@
 - El manifest declara visibilidad (`<queries>`) de DiDi, Cabify, inDrive y Bolt, alineada con el servicio de accesibilidad.
 - Guía para capturar muestras reales: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`. DiDi, Cabify e inDrive siguen en beta.
 
+## Voz: preguntar sin abrir Preguntar (2026-12-30)
+
+- En Ahora hay «Preguntar por voz»: dicta, responde por reglas y habla, sin pasar por el chat.
+- Con el turno activo aparece una notificación fija con la acción Preguntar.
+- No hay palabra de activación permanente. El botón de la tarjeta flotante queda para el frente de overlay.
+
+## Dictado: pedir reconocimiento offline en es-AR (2026-12-30)
+
+- El botón Voz pide reconocimiento offline y español argentino. Si el teléfono no tiene el paquete offline, Android puede seguir usando red: es una preferencia, no una garantía.
+- Sigue sin permiso de micrófono propio.
+
+## Copiloto: respuesta local al toque si la IA tarda (2026-12-30)
+
+- Al preguntar, DriverAI muestra y dice la respuesta local de inmediato. La IA remota tiene 4 segundos; si no llega, queda la local.
+- El cliente ya no espera hasta 18 segundos antes de caer a reglas.
+- El contrato en vivo del servidor sigue pudiendo esperar un poco más; el camino del conductor no.
+
 ## En desarrollo · Alertas de radar con caducidad (2026-12-30)
 
 - Los avisos de pico caducan, respetan un presupuesto anti-spam y no suenan de madrugada, en silencio ni con una oferta en pantalla. El texto dice qué hacer, dónde esperar, la fuente y cuándo vence.
