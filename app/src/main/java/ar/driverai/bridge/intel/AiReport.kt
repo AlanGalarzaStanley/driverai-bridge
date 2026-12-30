@@ -92,6 +92,7 @@ REGLAS DE EVIDENCIA Y DECISIÓN
 - "zona" debe ser uno de los ids de la lista. Usá "ciudad" si afecta a todo el AMBA (paro, clima).
 - Para eventos, priorizá por convocatoria esperada, horario de salida, ubicación, accesos y coincidencia con otros eventos.
 - Para vuelos/cruceros, poné cantidades concretas y la franja horaria en "detalle_volumen"; si solo hay programación parcial, declaralo explícitamente.
+${FlightCruiseIntel.promptAppendix()}
 
 ZONAS (id = nombre, referencias)
 $zones

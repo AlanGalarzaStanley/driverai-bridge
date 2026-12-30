@@ -19,6 +19,32 @@
 
 ---
 
+# Handoff — Alertas de radar con caducidad (2026-12-30)
+
+- **Rama:** `cursor/radar-alertas-caducidad-2e2d`, apilada sobre vuelos/cruceros. `main` no se tocó.
+- **Qué cambió:** `PeakAlerts` con presupuesto, caducidad, silencio, horario 0–6 h y corte si la tarjeta de oferta está visible. Cableado en `App.kt` leyendo `overlay.isCardVisible` sin tocar `overlay/`.
+- **No validado:** notificaciones en teléfono real ni una semana de uso.
+
+---
+
+# Handoff — Vuelos y cruceros del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-vuelos-cruceros-2e2d`, apilada sobre el ranking de eventos. `main` no se tocó.
+- **Qué cambió:** `FlightCruiseIntel` cita fuentes oficiales, parsea conteos publicados y no convierte ausencias en cero. Feed automático apagado, sin claves en el repo.
+- **No validado:** tablero real de AA2000/AGP en el día; licencia comercial.
+
+---
+
+# Handoff — Ranking de eventos del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-ranking-impacto-2e2d`, desde `main`. Frente: radar de demanda. `main` no se tocó.
+- **Qué cambió:** `EventImpactRank` ordena eventos vigentes por salida, escala, cercanía y confianza. El listado del Radar usa ese orden y muestra fin estimado y consejo de espera aproximado.
+- **PR #30:** no se integra; `main` ya contiene y supera frescura, deduplicación y procedencia. Ver el reporte de la PR.
+- **Validación:** unitarias locales de ranking. CI de esta rama: unitarias, lint, APK y contrato en verde. El emulador falló una vez en `vehiculo_guardaKilometrosYRecordatorio` (pantalla de vehículo, no tocada por este cambio); se re-dispara CI. Las PRs apiladas #52 y #57, que incluyen este ranking, pasaron el emulador.
+- **No validado:** teléfono real, esquinas de espera en calle.
+
+---
+
 # Handoff — Voz: elegir es-AR (2026-12-30)
 
 - **Rama:** `cursor/voz-elegir-es-ar-d5ec`, encima de `cursor/voz-tts-foco-audio-d5ec`.
