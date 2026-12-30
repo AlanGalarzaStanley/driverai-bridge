@@ -11,7 +11,7 @@
 | **Lectura de ofertas de Uber Driver (accesibilidad/OCR)** | Sí | **Confirmada por el conductor en Uber**; falta una matriz de pruebas con distintas versiones y formatos | Sí, dentro de Uber y con consentimiento/permisos del usuario | Sí (declaración de accesibilidad/captura según ruta) |
 | Lectura por captura + OCR | Sí | Una oferta real anterior leída con APK `713f1fe`; parser probado con fixtures OCR sintéticas. **Formato de lista actualizado aún pendiente de probar en teléfono** | Sí, si Uber no bloquea la captura | Revisión de foreground service |
 | Tarjeta flotante | Sí | Emulador | Sí | No |
-| Voz (TTS) / dictado | Sí | **No** en teléfono. El foco de audio (atenuar música/GPS, no hablar en llamada) está implementado y solo tiene tests de reglas; falta oírlo en el auto | Sí | No |
+| Voz (TTS) / dictado | Sí | **No** en teléfono. Hay disparo desde Ahora y desde la notificación del turno; falta el botón en la tarjeta flotante y la prueba en el auto | Sí | No |
 | Copiloto por reglas | Sí | Unitarias | Sí | No |
 | Briefing de turno | Parcial en `manus/briefing-end-to-end` | Pruebas de código pendientes | Solo con el reporte heredado | No |
 | Diario de viaje observado → decisión → completado → cobro vinculado, con estimación pendiente separada en Billetera | Sí, local-first | Unitarias, lint, APK y emulador API 30 pasaron en CI (2026-11-26); CTA compacto añadido en esta rama, CI y teléfono real pendientes | Sí, registros solo en el dispositivo | No |
