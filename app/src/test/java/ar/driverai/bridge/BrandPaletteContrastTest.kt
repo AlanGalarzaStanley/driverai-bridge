@@ -9,8 +9,8 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Contraste de la propuesta de paleta de marca. No decide si se adopta:
- * solo garantiza WCAG AA si el propietario la acepta.
+ * Contraste de la paleta de marca sobre asfalto.
+ * El ámbar de acción y el de REVISAR se distinguen por tono y por forma.
  */
 class BrandPaletteContrastTest {
     @Test fun textoYAcentoSobreAsfaltoPasanWcagAa() {
@@ -44,9 +44,13 @@ class BrandPaletteContrastTest {
     }
 
     @Test fun ambarDeMarcaYAmbarDeRevisarSonTokensDistintos() {
-        // No alcanza con el contraste entre sí: se distinguen por rol y por forma
-        // (botón relleno vs píldora de veredicto). El dueño valida en el teléfono.
         assertTrue(0xFFF0B429.toInt() != 0xFFFFC266.toInt())
+        assertEquals(0xFFFFC266.toInt(), OverlayCardStyle.REVISAR)
+        assertEquals(0xFFF0B429.toInt(), OverlayCardStyle.ACCENT)
+        assertTrue(OverlayCardStyle.REVISAR != OverlayCardStyle.ACCENT)
+        // REVISAR se lee como texto ámbar sobre la tarjeta, no como bloque relleno.
+        val card = OverlayCardStyle.CARD_BOTTOM or 0xFF000000.toInt()
+        assertTrue(contrast(OverlayCardStyle.REVISAR, card) >= 4.5)
     }
 
     @Test fun tarjetaFlotanteUsaLaMismaMarcaYSigueLegible() {

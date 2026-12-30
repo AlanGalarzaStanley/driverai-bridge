@@ -18,6 +18,7 @@ class OfferEvaluatorTest {
         assertEquals(Verdict.CONVIENE, e.verdict)
         assertNull("sin costos no hay ganancia estimada", e.metrics.estimatedProfitBeforeFixed)
         assertTrue(e.reasons.any { it.kind == ReasonKind.INFO && it.text.contains("BRUTO") })
+        assertTrue(e.reasons.any { it.text.contains("Bruto por km") })
     }
 
     @Test fun desfavorable_porKm() {
@@ -183,7 +184,11 @@ class OfferEvaluatorTest {
         val s = DriverSettings(costPerKm = 100.0, fuelLitersPer100Km = 8.0, fuelPricePerLiter = 1500.0, fuelPriceUpdatedAt = 0L, minMarginPct = 70.0)
         val e = OfferEvaluator.evaluate(offer(8000.0, 2.0, 5.0, 8.0, 20.0), s, nowMillis = 1000L)
         assertEquals(2200.0, e.metrics.variableCost!!, 1e-9)
+        assertEquals(1200.0, e.metrics.fuelCost!!, 1e-9)
+        assertEquals(1000.0, e.metrics.wearCost!!, 1e-9)
         assertEquals(5800.0, e.metrics.estimatedProfitBeforeFixed!!, 1e-9)
+        assertEquals(580.0, e.metrics.netPerKm!!, 1e-9)
+        assertEquals(13920.0, e.metrics.netPerHour!!, 1e-9)
         assertEquals(72.5, e.metrics.marginPct!!, 1e-9)
         assertEquals(Verdict.CONVIENE, e.verdict)
         val e2 = OfferEvaluator.evaluate(offer(8000.0, 2.0, 5.0, 8.0, 20.0), s.copy(minMarginPct = 75.0), nowMillis = 1000L)

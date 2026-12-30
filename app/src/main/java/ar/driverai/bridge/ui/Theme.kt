@@ -53,9 +53,9 @@ import ar.driverai.bridge.engine.Verdict
  * - Acento: solo lo que se toca (botón primario, pestaña, link) y "tu zona".
  * - Procedencia (Observado, Programado, Histórico, Estimado): neutra, con forma y palabra.
  *
- * PROPUESTA de marca (el propietario decide): asfalto #0E1210, ámbar #F0B429, blanco roto #F3F6F1.
- * El ámbar de marca NO reemplaza el ámbar de REVISAR (#FFC266). El violeta de oportunidad se mantiene
- * a propósito (docs/LENGUAJE_VISUAL.md): un color, un significado.
+ * Marca: asfalto #0E1210, ámbar #F0B429, blanco roto #F3F6F1.
+ * El ámbar de marca es solo acción (botón relleno). REVISAR sigue #FFC266, con borde y tinte.
+ * El violeta de oportunidad se mantiene a propósito (docs/LENGUAJE_VISUAL.md): un color, un significado.
  */
 object DriverPalette {
     // Base · asfalto nocturno

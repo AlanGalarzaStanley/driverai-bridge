@@ -111,6 +111,38 @@ class AppInstrumentedTest {
         assertEquals(DataSource.MANUAL, DriverAiApp.graph.pipeline.last.value!!.source)
     }
 
+    @Test fun evaluacionYTarjeta_muestranNetoSiHayCostos() {
+        runBlocking {
+            DriverAiApp.graph.settingsRepo.update {
+                it.copy(
+                    minGrossPerKm = 500.0,
+                    costPerKm = 100.0,
+                    fuelLitersPer100Km = 8.0,
+                    fuelPricePerLiter = 1500.0,
+                    fuelPriceUpdatedAt = System.currentTimeMillis(),
+                    operatingCostsAreEstimates = false,
+                )
+            }
+        }
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("in_fare").performTextReplacement("8000")
+        compose.onNodeWithTag("in_pkm").performTextReplacement("2")
+        compose.onNodeWithTag("in_pmin").performTextReplacement("5")
+        compose.onNodeWithTag("in_tkm").performTextReplacement("8")
+        compose.onNodeWithTag("in_tmin").performTextReplacement("20")
+        compose.onNodeWithTag("btn_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("metrics_net").performScrollTo().assertTextContains("$580", substring = true)
+        compose.onNodeWithTag("metrics_net").assertTextContains("$13.920", substring = true)
+        val rec = DriverAiApp.graph.pipeline.last.value!!
+        DriverAiApp.graph.overlay.showEvaluation(rec, compact = true)
+        assertTrue("tarjeta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
+        val summary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
+        assertTrue("héroe neto en la tarjeta", summary.contains("neto"))
+        assertTrue("neto por hora", summary.contains("$13.920/h neto"))
+        shot("tarjeta-neto")
+        DriverAiApp.graph.overlay.hideAll()
+    }
+
     @Test fun ajustes_guardan() {
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()
@@ -442,6 +474,7 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("odo_start").performTextReplacement("1000")
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
+        // El guardado es asíncrono: esperar el mensaje evita un falso rojo en el emulador.
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty()
         }
@@ -468,5 +501,37 @@ class AppInstrumentedTest {
         assertTrue(p.onScreenText(frags, DataSource.ACCESSIBILITY))
         assertTrue(p.onScreenText(frags, DataSource.ACCESSIBILITY))
         assertEquals(before + 1, p.offersDetected)
+    }
+
+    @Test fun capturas_tarjetaTresVeredictosYAhora() = runBlocking {
+        DriverAiApp.graph.settingsRepo.update {
+            it.copy(overlayCompact = false, minGrossPerKm = 500.0, historyEnabled = true)
+        }
+        fun offer(fare: Double?, pkm: Double?, pmin: Double?, tkm: Double?, tmin: Double?) =
+            OfferData(Reading.manual(fare), Reading.manual(pkm), Reading.manual(pmin), Reading.manual(tkm), Reading.manual(tmin))
+
+        fun show(offer: OfferData, verdict: Verdict, shotName: String) {
+            val rec = DriverAiApp.graph.pipeline.evaluateManual(offer, showOverlay = true)
+            assertEquals(verdict, rec.evaluation.verdict)
+            assertTrue("tarjeta visible para $shotName", waitFor(5_000) { DriverAiApp.graph.overlay.isCardVisible })
+            assertNotNull(device.wait(Until.findObject(By.text(verdict.label)), 3_000))
+            Thread.sleep(400)
+            shot(shotName)
+            DriverAiApp.graph.overlay.hideCard()
+            assertTrue(waitFor(3_000) { !DriverAiApp.graph.overlay.isCardVisible })
+        }
+
+        show(offer(8000.0, 2.0, 5.0, 8.0, 20.0), Verdict.CONVIENE, "tarjeta-conviene")
+        show(offer(2500.0, 3.0, 10.0, 6.0, 18.0), Verdict.NO_CONVIENE, "tarjeta-no-conviene")
+        show(offer(8000.0, null, null, 8.0, 20.0), Verdict.REVISAR, "tarjeta-revisar")
+
+        DriverAiApp.graph.pipeline.evaluateManual(offer(8000.0, null, null, 8.0, 20.0), showOverlay = false)
+        DriverAiApp.graph.overlay.hideAll()
+        compose.onNodeWithTag("tab_inicio").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("REVISAR").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Última oferta", substring = true).performScrollTo()
+        shot("ahora")
     }
 }

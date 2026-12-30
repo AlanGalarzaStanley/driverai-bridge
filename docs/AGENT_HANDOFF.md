@@ -1,9 +1,102 @@
-# Handoff — Propuesta de paleta de marca (2026-12-30)
+# Handoff — Paleta de marca (2026-12-30)
 
-- **Rama:** `cursor/propuesta-paleta-marca-9b81`, base `main` (incluye la legibilidad de la PR #51). **PROPUESTA:** no integrar sin decisión del dueño.
-- **Qué cambió:** `ui/Theme.kt` (asfalto `#0E1210`, blanco roto `#F3F6F1`, ámbar `#F0B429`) y los tokens de color de `overlay/OverlayCardStyle.kt`. La jerarquía, los tamaños y el ocultado de la tarjeta no cambian. Veredicto y violeta intactos.
-- **Tests:** `BrandPaletteContrastTest`, incluido el contraste de la tarjeta. CI: **a completar**.
-- **No validado:** si de noche el ámbar de botón se confunde con REVISAR; ícono de launcher; teléfono real.
+- **Rama:** `cursor/propuesta-paleta-marca-9b81`, PR #55, base `main`. No mergear desde el agente.
+- **Qué cambió:** asfalto `#0E1210`, blanco roto `#F3F6F1`, acento `#F0B429`. REVISAR sigue `#FFC266` y en la tarjeta flotante pasa a borde + tinte, para no confundirse con el botón relleno «La acepté».
+- **Tests:** `BrandPaletteContrastTest`. Capturas del emulador: tarjeta CONVIENE / NO CONVIENE / REVISAR y Ahora.
+- **CI:** a completar. El contrato en vivo puede fallar por cupo de Groq.
+- **No validado:** teléfono real de noche; ícono de launcher.
+
+---
+
+# Handoff — Parser inDrive en beta (2026-12-30)
+
+- **Rama:** `cursor/indrive-offer-parser-f49f`, apilada sobre `cursor/cabify-offer-parser-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `IndriveOfferParser`, contraoferta solo leída, fixtures **NO VALIDADAS**. Overlay no se tocó.
+- **Validación:** `IndriveOfferParserTest`. CI: **a completar**.
+- **No validado:** pedidos reales de inDrive ni textos actuales de contraoferta en Argentina.
+- **Siguiente:** el dueño junta muestras (`docs/CAPTURAR_MUESTRAS_OFERTAS.md`). No marcar `verified` sin eso.
+
+---
+
+# Handoff — Parser Cabify en beta (2026-12-30)
+
+- **Rama:** `cursor/cabify-offer-parser-f49f`, apilada sobre `cursor/didi-offer-parser-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `CabifyOfferParser` y fixtures sintéticas **NO VALIDADAS**. Overlay no se tocó.
+- **Validación:** `CabifyOfferParserTest`. CI: **a completar**.
+- **No validado:** ofertas reales de Cabify Driver.
+- **Siguiente:** parser inDrive. Muestras: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`.
+
+---
+
+# Handoff — Parser DiDi en beta (2026-12-30)
+
+- **Rama:** `cursor/didi-offer-parser-f49f`, apilada sobre `cursor/platform-parser-abstraction-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `DidiOfferParser` y fixtures sintéticas **NO VALIDADAS**. Negociación con varios importes → incompleta. Chip «DiDi · beta» en Ahora. Overlay no se tocó (la tarjeta ya dice «Leída de DiDi»).
+- **Validación:** `DidiOfferParserTest`. CI: **a completar**.
+- **No validado:** ninguna oferta real de DiDi Conductor.
+- **Siguiente:** parser Cabify. El dueño junta dumps/capturas con `docs/CAPTURAR_MUESTRAS_OFERTAS.md`.
+
+---
+
+# Handoff — Abstracción de parsers por plataforma (2026-12-30)
+
+- **Rama:** `cursor/platform-parser-abstraction-f49f`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `OfferParsers` / `UberOfferParser` / `GenericOfferParser`. El pipeline resuelve la app y parsea por plataforma, todavía con las mismas reglas. `<queries>` del manifest alineado con los paquetes del servicio. Docs: `LECTURA_POR_PLATAFORMA.md`, `CAPTURAR_MUESTRAS_OFERTAS.md`. Overlay, voz, copiloto y radar no se tocaron.
+- **Validación:** tests `OfferParserRoutingTest` (mismo resultado Uber, paquetes XML, aviso). CI [run 52696815764](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52696815764): unitarias, lint, APK y contrato OK; el emulador falló en `tarjetaCompacta_confirmaAceptacionYActualizaEstimacionSinCrearIngreso` (timeout 8 s). Las PRs apiladas #62 y #64, que incluyen este commit, pasaron el emulador. Este push vacío de docs reintenta CI.
+- **No validado:** DiDi/Cabify/inDrive reales; diseño nuevo de Uber.
+- **Siguiente:** parser DiDi en beta, después Cabify e inDrive, cada uno en su PR. El dueño junta muestras con la guía de captura.
+
+---
+
+# Handoff — Desgaste real del vehículo en el evaluador (2026-12-30)
+
+- **Rama:** `cursor/vehiclewear-costo-km-176c`, base `cursor/veredicto-neto-176c`. No integrar sin el dueño. No tocar colores.
+- **Verificado:** Vehículo no mostraba `VehicleWear`. Se agregó la carga de costos y km/mes.
+- **Qué cambió:** con reserva real, el evaluador usa ese $/km de desgaste. Sin datos, sigue Ajustes. Combustible aparte.
+- **Tests:** `VehicleWearCostTest`. CI: [run 52731575624](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52731575624) verde (unitarias, lint, APK, emulador, contrato).
+- **No validado:** teléfono, costos reales de taller.
+- **Siguiente:** si #68 entra en `main`, retarget y rebase. El otro agente hace el tren de merges.
+
+---
+
+# Handoff — Veredicto sobre ganancia neta (2026-12-30)
+
+- **Rama:** `cursor/veredicto-neto-176c`, base `cursor/neto-tarjeta-evaluacion-176c` (#68). Depende de #51 y #65→#66→#68. No integrar sin el dueño. No tocar colores (#55).
+- **Qué cambió:** con costos, el veredicto y el motivo comparan neto. Los mínimos siguen cargándose como bruto; se deriva un mínimo neto (bruto − costo/km) para no cambiar el resultado en silencio. Sin costos, todo sigue en bruto. El motivo dice «neto» o «bruto».
+- **Tests:** `NetVerdictTest`. CI: [run 52731215945](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52731215945) verde (unitarias, lint, APK, emulador, contrato).
+- **No validado:** teléfono real, noche, Uber.
+- **Siguiente:** conectar `VehicleWear` al costo por km cuando haya datos reales del vehículo. #68 aún no está en `main`.
+
+---
+
+# Handoff — Tarjeta y evaluación: neto estimado (2026-12-30)
+
+- **Rama:** `cursor/neto-tarjeta-evaluacion-176c`, base `cursor/neto-costos-estimados-176c`. Depende de #51, #65 y #66. No integrar sin el dueño. Paleta intacta (no tocar #55).
+- **Qué cambió:** el héroe de la tarjeta, Ahora y Cargar oferta es el neto $/h (o $/km) si hay costos. Evaluar muestra Neto/km y Neto/h. Jerarquía de #51: veredicto grande, mínimo 14 sp, alto ~48 %.
+- **Tests:** `OfferCopyNetTest`; instrumentada `evaluacionYTarjeta_muestranNetoSiHayCostos` (captura `tarjeta-neto`). CI: [run 52700622137](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52700622137) verde (unitarias, lint, APK, emulador `OK (23 tests)`, contrato).
+- **No validado:** teléfono real, noche, Uber.
+- **Siguiente:** el dueño valida en el auto si el neto se lee de un vistazo y si los estimados coinciden con su surtidor.
+
+---
+
+# Handoff — Costos estimados de nafta, GNC y desgaste (2026-12-30)
+
+- **Rama:** `cursor/neto-costos-estimados-176c`, base `cursor/neto-motor-calculo-176c`. Depende de #51 y de la PR del motor. No integrar sin el dueño.
+- **Qué cambió:** primera instalación carga estimados editables (nafta 10 l/100 km a $2.200; GNC 10 m³/100 km a $850; desgaste = 2× combustible/km). Ajustes: selector nafta/GNC, campos visibles, aviso de que no son precios oficiales. Ajustes viejos sin costos no se rellenan solos.
+- **Tests:** `EstimatedOperatingCostsTest`; decode de ajustes vacíos vs JSON viejo. CI: [run 52699562955](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52699562955) verde (unitarias, lint, APK, emulador, contrato).
+- **No validado:** precios reales del chofer, teléfono.
+- **Siguiente:** mostrar el neto en tarjeta y evaluación.
+
+---
+
+# Handoff — Motor: neto estimado por km y por hora (2026-12-30)
+
+- **Rama:** `cursor/neto-motor-calculo-176c`, base `cursor/tarjeta-legibilidad-nocturna-9b81` (PR #51). Depende de #51. No integrar sin el dueño. No tocar `main`.
+- **Qué cambió:** `OfferEvaluator` calcula `netPerKm` y `netPerHour` (tarifa − combustible − desgaste, sobre km/min totales con recogida). Desglose `fuelCost` / `wearCost`. Tests en `NetEarningsTest`. La tarjeta y Evaluar **siguen mostrando bruto**.
+- **Ya existía:** `effectiveCostPerKm`, `variableCost`, `estimatedProfitBeforeFixed`. Combustible y costo por km en Ajustes, vacíos por defecto. `VehicleWear` no está cableado al evaluador ni a la pantalla Vehículo.
+- **Tests:** unitarias del neto (nafta, GNC con las mismas unidades, desgaste, recogida, retorno vacío). CI: [run 52697585097](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52697585097) verde (unitarias, lint, APK, emulador, contrato).
+- **No validado:** UI del neto, precios reales del chofer, teléfono.
+- **Siguiente:** estimados editables de nafta/GNC; después mostrar el neto en tarjeta y evaluación, respetando jerarquía de #51.
 
 ---
 
@@ -11,7 +104,7 @@
 
 - **Rama:** `cursor/tarjeta-legibilidad-nocturna-9b81`, base `main`. No integrar sin el dueño.
 - **Qué cambió:** `overlay/OverlayCardStyle.kt` (tamaños, contraste, política de ocultado) y `overlay/OverlayManager.kt` (veredicto y número héroe grandes, mínimo 14 sp, toques 48/52 dp). La evaluación ya no usa el auto-ocultado de 25 s; el lector sigue ocultando 8 s después de que desaparece la oferta (`OfferPipeline.OFFER_GONE_HIDE_MS`). Paleta de `Theme.kt` intacta.
-- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: **a completar**.
+- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: [run 52668011816](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52668011816) verde (unitarias, lint, APK, emulador, contrato).
 - **No validado:** teléfono real, noche, Uber real (incluye la pantalla nueva de ofertas), OCR sin accesibilidad.
 - **Siguiente:** el dueño valida en el auto; la paleta de marca va en una PR aparte, marcada como propuesta.
 

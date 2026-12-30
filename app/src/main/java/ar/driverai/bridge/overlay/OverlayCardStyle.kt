@@ -32,6 +32,10 @@ object OverlayCardStyle {
     const val ON_ACCENT = 0xFF1A1200.toInt()
     const val ACCENT = 0xFFF0B429.toInt()
     const val ACCENT_HI = 0xFFF6C85A.toInt()
+    /** REVISAR: mismo ámbar de veredicto, distinto del acento de marca. */
+    const val REVISAR = 0xFFFFC266.toInt()
+    /** Tinte al 14 % sobre la tarjeta, igual que `VerdictTag` en Compose. */
+    const val REVISAR_FILL = 0x24FFC266.toInt()
     const val CARD_TOP = 0xF71C2420.toInt()
     const val CARD_BOTTOM = 0xF70E1210.toInt()
     const val TILE = 0xFF1C2420.toInt()

@@ -47,6 +47,6 @@
 - `ui/` Pantallas Compose y `SimulatorActivity` (solo debug).
 
 ## Ciclo de vida y batería
-- Accesibilidad: solo eventos de `com.ubercab.driver`; antirrebote 350 ms; mínimo 300 ms entre escaneos; máximo 400 nodos por escaneo; sin trabajo cuando Uber no emite eventos.
+- Accesibilidad: solo eventos de las apps de conductor habilitadas (`RidePlatform.READABLE`); antirrebote ~220 ms; el parser se elige por plataforma (`OfferParsers`). Uber es la única lectura verificada.
 - OCR: no hay captura continua; un cuadro por toque; la sesión se cierra a los 10 min sin uso.
 - Tarjeta: se oculta a los 25 s, o 8 s después de que la oferta desaparece. Ofertas idénticas no se repiten durante 90 s.

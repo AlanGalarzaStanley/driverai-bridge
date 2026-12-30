@@ -22,7 +22,7 @@
 | Alertas de pico (notificación/voz) | Sí | Unitarias; falta teléfono real (Android 13+ pide permiso de notificaciones) | Sí | No |
 | Resumen semanal para flota | Sí, manual (compartir) | Unitarias | Sí | No |
 | Partidos TheSportsDB | Sí | Unitarias con MockWebServer; consulta real verificada manualmente | Clave de prueba solo en debug; en release, clave propia | No |
-| Lectura de DiDi, Cabify, inDrive y Bolt | Exploratoria/beta | **No verificada**: sin muestras reales; el soporte confirmado es Uber | No anunciar como compatible hasta validar cada app | Sí (declaración) |
+| Lectura de DiDi, Cabify, inDrive y Bolt | Exploratoria/beta | **No verificada**: DiDi, Cabify e inDrive tienen parser propio con fixtures sintéticas **NO VALIDADAS**; Bolt sigue genérico. El soporte confirmado es Uber | No anunciar como compatible hasta validar cada app | Sí (declaración) |
 | Demanda en zona de destino | Sí | Unitarias | Sí | No |
 | Informes y exportación CSV | Sí | Unitarias | Sí | No |
 | Cuentas de flota, sincronización de vehículos e ingestión de observaciones | No | No | No | No |
@@ -34,6 +34,8 @@
 3. Si Uber usa `FLAG_SECURE`, el OCR verá la pantalla negra; si no expone texto por accesibilidad, solo quedará OCR o manual.
 4. La tarifa leída es la que muestra Uber (normalmente ya neta de comisión). Si tu cuenta muestra otra cosa, ajustá los umbrales.
 5. El bruto por hora del turno suma tarifas ofrecidas de viajes aceptados manualmente y es una estimación, no un cobro. Billetera los muestra en una sección separada; no los agrega a ingresos ni al balance.
+5b. La tarjeta y la evaluación muestran neto estimado por km y por hora cuando hay combustible y/o desgaste cargados. El neto no descuenta comisión de plataforma, impuestos ni costos fijos (seguro, patente). Con costos, el veredicto compara el neto contra un mínimo neto derivado de tus mínimos brutos. Sin costos, todo sigue en bruto. Si en Vehículo cargás costos de la reserva y km mensuales, ese desgaste real reemplaza el costo por km de Ajustes; si no, sigue el estimado.
+5c. Los precios y consumos iniciales de nafta/GNC son estimados redondeados de AMBA (fines de diciembre 2026), no precios oficiales ni de un surtidor. El chofer tiene que ajustarlos. Una instalación que ya tenía ajustes guardados sin costos sigue sin neto hasta que cargue esos valores.
 6. La zona actual se elige a mano (no se usa GPS, por privacidad).
 7. Los textos del backend son generados por IA y tienen inconsistencias (ver `INITIAL_AUDIT.md`); se muestran como estimaciones.
 8. El primer briefing consulta el endpoint estratégico existente y guarda un resumen local mínimo. El backend no devuelve fuente ni hora de actualización por señal, y el snapshot solo marca cuándo se recibió la respuesta. Sus scores/textos se tratan como estimaciones. No existe todavía un índice de demanda calibrado ni feeds verificados de eventos, vuelos, barcos o patrones por día/hora.
@@ -48,7 +50,7 @@
 17. DataStore usa el almacenamiento privado de la app, pero todavía no cifra los registros localmente. La billetera, el historial y los datos del vehículo requieren protección adicional si el dispositivo está comprometido o se comparte.
 18. La app no detecta automáticamente si el conductor aceptó un viaje: el botón de la tarjeta y el diario requieren confirmación manual. La lectura de una pantalla posterior a la aceptación debe validarse con una muestra real y anonimizada antes de agregar reglas.
 19. No existe todavía backend multiusuario/tenant para flotas ni una API para sincronizar vehículos, mantenimiento o señales colaborativas de demanda. El memo `FLEET_AND_REALTIME_STRATEGY.md` es una propuesta, no una capacidad desplegada.
-20. Los package names de DiDi, Cabify, inDrive y Bolt salen de sus fichas públicas. Su diseño de pantalla no se probó con ofertas reales: pueden no leerse o leerse parcialmente. En ese caso, usá Oferta manual.
+20. Los package names de DiDi, Cabify, inDrive y Bolt salen de sus fichas públicas (reconfirmados en Google Play el 2026-12-30). Su diseño de pantalla no se probó con ofertas reales: pueden no leerse o leerse parcialmente. En ese caso, usá Oferta manual. Guía de muestras: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`.
 21. La zona de destino se infiere del texto visible con un catálogo de barrios del AMBA. Si la oferta no muestra el barrio, o lo abrevia, no hay pronóstico de destino. Con una sola mención se marca como "zona dudosa".
 22. No hay registro automático de kilometraje por GPS (por privacidad). Para el monotributo no hay deducción por kilómetro, a diferencia del modelo de Gridwise en EE.UU.; se usa el odómetro manual.
 23. El catálogo de ciudades incluye solo el AMBA. Otras ciudades de LATAM requieren su propio paquete de zonas y recintos.

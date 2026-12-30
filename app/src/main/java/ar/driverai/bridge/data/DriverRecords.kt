@@ -384,9 +384,11 @@ sealed class OdometerSaveResult {
 class VehicleRecordsRepository(private val store: DataStore<Preferences>) {
     private val odometerKey = stringPreferencesKey("odometer_entries_v1")
     private val maintenanceKey = stringPreferencesKey("maintenance_records_v1")
+    private val wearKey = stringPreferencesKey("wear_profile_v1")
 
     val odometerEntries: Flow<List<OdometerEntry>> = store.data.map { decodeOdometer(it[odometerKey]) }
     val maintenanceRecords: Flow<List<MaintenanceRecord>> = store.data.map { decodeMaintenance(it[maintenanceKey]) }
+    val wearProfile: Flow<WearProfile> = store.data.map { decodeWear(it[wearKey]) }
 
     suspend fun saveOdometer(entry: OdometerEntry): OdometerSaveResult {
         val parsedDay = runCatching { LocalDate.parse(entry.localDate) }.getOrNull()
@@ -438,10 +440,15 @@ class VehicleRecordsRepository(private val store: DataStore<Preferences>) {
         store.edit { prefs -> prefs[maintenanceKey] = encodeMaintenance(decodeMaintenance(prefs[maintenanceKey]).filterNot { it.id == id }) }
     }
 
+    suspend fun saveWearProfile(profile: WearProfile) {
+        store.edit { prefs -> prefs[wearKey] = AppJson.encodeToString(WearProfile.serializer(), profile) }
+    }
+
     suspend fun clearAll() {
         store.edit { prefs ->
             prefs.remove(odometerKey)
             prefs.remove(maintenanceKey)
+            prefs.remove(wearKey)
         }
     }
 
@@ -458,6 +465,10 @@ class VehicleRecordsRepository(private val store: DataStore<Preferences>) {
 
         fun decodeMaintenance(raw: String?): List<MaintenanceRecord> =
             if (raw.isNullOrBlank()) emptyList() else runCatching { AppJson.decodeFromString(maintenanceSerializer, raw) }.getOrDefault(emptyList())
+
+        fun decodeWear(raw: String?): WearProfile =
+            if (raw.isNullOrBlank()) WearProfile()
+            else runCatching { AppJson.decodeFromString(WearProfile.serializer(), raw) }.getOrDefault(WearProfile())
 
         fun encodeMaintenance(records: List<MaintenanceRecord>): String = AppJson.encodeToString(maintenanceSerializer, records)
 

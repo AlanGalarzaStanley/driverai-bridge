@@ -52,6 +52,8 @@ class OverlayCardStyleTest {
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.GREEN) >= 4.5)
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.AMBER) >= 4.5)
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.RED) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.REVISAR, card) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.ON_ACCENT, OverlayCardStyle.ACCENT) >= 4.5)
     }
 
     private fun contrast(fg: Int, bg: Int): Double {

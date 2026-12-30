@@ -9,13 +9,13 @@
 | `SYSTEM_ALERT_WINDOW` | Tarjeta flotante y botón "Leer oferta" cuando la accesibilidad NO está activa | Opcional |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION` | Sesión de lectura por captura (OCR) con notificación visible | Solo si se usa OCR |
 | `POST_NOTIFICATIONS` | Notificación de la sesión de captura y alternativa a la tarjeta | Opcional |
-| `BIND_ACCESSIBILITY_SERVICE` (en el servicio) | Leer el texto visible de Uber Driver | Opcional (lectura automática) |
+| `BIND_ACCESSIBILITY_SERVICE` (en el servicio) | Leer el texto visible de las apps de conductor habilitadas | Opcional (lectura automática) |
 
 No se piden: ubicación, micrófono (el dictado lo hace la app de voz del sistema vía `RecognizerIntent`), contactos, almacenamiento, ni `canPerformGestures`.
 
 ## AccessibilityService
 
-- Se limita a `com.ubercab.driver` (y, solo en builds debug, al simulador interno).
+- Se limita a los paquetes de conductor declarados en `accessibility_service_config.xml`: `com.ubercab.driver`, `com.didiglobal.driver`, `com.cabify.driver`, `sinet.startup.inDriver` y `ee.mtakso.driver` (y, solo en builds debug, al simulador interno). En Ajustes cada app se puede apagar.
 - **No** declara `isAccessibilityTool`: DriverAI no es una herramienta para personas con discapacidad. Según la [política de Google Play sobre la AccessibilityService API](https://support.google.com/googleplay/android-developer/answer/10964491?hl=es-419), las apps que no son herramientas de accesibilidad deben mostrar una divulgación destacada dentro de la app, durante el uso normal, separada de otras divulgaciones y con una acción afirmativa del usuario; además, las apps con target API 31+ deben completar la declaración en Play Console y obtener aprobación.
 - Implementado: al tocar "Activar lectura automática" en Inicio se muestra la divulgación completa (`DISCLOSURE_ACCESSIBILITY` en `HomeScreen.kt`) con "Acepto" / "No, gracias". Solo después se abre Ajustes > Accesibilidad. Si el usuario rechaza, puede volver a verla con el mismo botón.
 - El servicio nunca llama a `performAction` ni a gestos: **no acepta ni rechaza viajes**.
