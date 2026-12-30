@@ -1,3 +1,13 @@
+# Handoff — Abstracción de parsers por plataforma (2026-12-30)
+
+- **Rama:** `cursor/platform-parser-abstraction-f49f`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `OfferParsers` / `UberOfferParser` / `GenericOfferParser`. El pipeline resuelve la app y parsea por plataforma, todavía con las mismas reglas. `<queries>` del manifest alineado con los paquetes del servicio. Docs: `LECTURA_POR_PLATAFORMA.md`, `CAPTURAR_MUESTRAS_OFERTAS.md`. Overlay, voz, copiloto y radar no se tocaron.
+- **Validación:** tests `OfferParserRoutingTest` (mismo resultado Uber, paquetes XML, aviso). CI de la PR: **a completar**.
+- **No validado:** DiDi/Cabify/inDrive reales; diseño nuevo de Uber.
+- **Siguiente:** parser DiDi en beta, después Cabify e inDrive, cada uno en su PR. El dueño junta muestras con la guía de captura.
+
+---
+
 # Handoff — Consolidación y pre-release `piloto-2026-12-20` (2026-12-20)
 
 - **Rama:** `perplexity/consolidacion-2026-12-20`, PR #36 (borrador, base `main`, **no integrar sin el dueño**). Integra #31–#35 (vía `manus/driverai-release-candidate-2026-12-18`), #37 demanda, #38 seguridad y #39 Billetera, todos con merge normal.

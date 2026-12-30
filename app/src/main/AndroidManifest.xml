@@ -13,6 +13,10 @@
 
     <queries>
         <package android:name="com.ubercab.driver" />
+        <package android:name="com.didiglobal.driver" />
+        <package android:name="com.cabify.driver" />
+        <package android:name="sinet.startup.inDriver" />
+        <package android:name="ee.mtakso.driver" />
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>

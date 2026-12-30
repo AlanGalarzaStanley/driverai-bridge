@@ -1,5 +1,11 @@
 # Changelog
 
+## Lectura por plataforma: abstracción (2026-12-30)
+
+- El pipeline elige un parser según la app (`OfferParsers`). Uber sigue usando las mismas reglas de siempre; el resultado no cambia.
+- El manifest declara visibilidad (`<queries>`) de DiDi, Cabify, inDrive y Bolt, alineada con el servicio de accesibilidad.
+- Guía para capturar muestras reales: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`. DiDi, Cabify e inDrive siguen en beta.
+
 ## Candidata de integridad y procedencia (2026-12-18; CI verde)
 
 - Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
