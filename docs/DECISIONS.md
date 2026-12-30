@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Preguntar por voz sin abrir el chat
+
+- **Decisión:** `VoiceAskActivity` dicta, responde local y habla. Se abre desde Ahora y desde la notificación fija del turno. Sin wake word.
+- **Por qué:** hoy había que abrir la app, ir a Preguntar y tocar Voz.
+- **Límite:** no se tocó la tarjeta flotante (`overlay/`) para no chocar con ese frente. Falta probar el flujo en el auto.
+
 ## 2026-12-30 — Dictado con preferencia offline
 
 - **Decisión:** el intent de dictado manda `EXTRA_PREFER_OFFLINE` y `es-AR`.

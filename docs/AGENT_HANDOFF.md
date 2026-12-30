@@ -1,9 +1,9 @@
-# Handoff — Dictado offline (2026-12-30)
+# Handoff — Preguntar por voz sin abrir el chat (2026-12-30)
 
-- **Rama:** `cursor/voz-dictado-offline-d5ec`, encima de `cursor/voz-respuesta-local-rapida-d5ec`.
-- **Qué cambió:** el dictado pide `es-AR` y reconocimiento offline.
-- **No validado:** dictado real en el teléfono, con y sin red.
-- **Siguiente:** disparo de voz sin abrir Preguntar.
+- **Rama:** `cursor/voz-preguntar-sin-abrir-d5ec`, encima de `cursor/voz-dictado-offline-d5ec`.
+- **Qué cambió:** botón en Ahora, notificación del turno y `VoiceAskActivity`. No toca `overlay/`.
+- **No validado:** dictado y respuesta hablada en el auto.
+- **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
 
 ---
 
