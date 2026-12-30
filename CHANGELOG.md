@@ -1,5 +1,9 @@
 # Changelog
 
+## CI del emulador (2026-12-30)
+
+- El job de pruebas instrumentadas reintenta una vez si la primera pasada falla. El test de vehículo espera el guardado y lee «Pendiente» aunque Compose fusione el nodo. El release sigue exigiendo emulador en verde.
+
 ## Candidata de integridad y procedencia (2026-12-18; CI verde)
 
 - Billetera: bloquea nuevos resúmenes OCR del mismo servicio con períodos superpuestos, excluye los resúmenes históricos ambiguos de los totales y exige confirmar que el importe ya fue recibido/liquidado. Aceptación y tarifa ofrecida siguen separadas de cobro.
