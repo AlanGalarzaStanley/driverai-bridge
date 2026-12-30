@@ -531,7 +531,7 @@ class AppInstrumentedTest {
         compose.waitUntil(5_000) {
             compose.onAllNodesWithText("REVISAR").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNodeWithText("Última oferta", substring = true).performScrollTo()
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo()
         shot("ahora")
     }
 }

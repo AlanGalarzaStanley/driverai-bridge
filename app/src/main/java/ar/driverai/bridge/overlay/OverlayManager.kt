@@ -255,7 +255,15 @@ class OverlayManager(private val app: Context) {
                 // REVISAR no va relleno: el ámbar de marca queda solo para acciones como «La acepté».
                 val revisar = verdictWord == "REVISAR"
                 setTextColor(if (revisar) OverlayCardStyle.REVISAR else OverlayCardStyle.ON_VERDICT)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.VERDICT_COMPACT_SP else OverlayCardStyle.VERDICT_SP)
+                val verdictSp = if (compact) OverlayCardStyle.VERDICT_COMPACT_SP else OverlayCardStyle.VERDICT_SP
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, verdictSp)
+                // En pantallas angostas «NO CONVIENE» no puede quedar cortado en «NO».
+                setAutoSizeTextTypeUniformWithConfiguration(
+                    OverlayCardStyle.VERDICT_MIN_SP.toInt(),
+                    verdictSp.toInt(),
+                    1,
+                    TypedValue.COMPLEX_UNIT_SP,
+                )
                 typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(12), dp(6), dp(12), dp(6)); letterSpacing = 0.04f
                 background = GradientDrawable().apply {

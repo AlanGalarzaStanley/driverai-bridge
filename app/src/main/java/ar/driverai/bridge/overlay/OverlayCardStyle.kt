@@ -14,6 +14,8 @@ object OverlayCardStyle {
     const val FARE_COMPACT_SP = 17f
     const val VERDICT_SP = 24f
     const val VERDICT_COMPACT_SP = 22f
+    /** Piso si «NO CONVIENE» no entra junto a los botones de 48 dp. Sigue por encima del mínimo de 14 sp. */
+    const val VERDICT_MIN_SP = 16f
     const val HERO_SP = 32f
     const val HERO_COMPACT_SP = 28f
     const val METRIC_VALUE_SP = 22f
