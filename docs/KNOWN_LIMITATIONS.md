@@ -34,6 +34,7 @@
 3. Si Uber usa `FLAG_SECURE`, el OCR verá la pantalla negra; si no expone texto por accesibilidad, solo quedará OCR o manual.
 4. La tarifa leída es la que muestra Uber (normalmente ya neta de comisión). Si tu cuenta muestra otra cosa, ajustá los umbrales.
 5. El bruto por hora del turno suma tarifas ofrecidas de viajes aceptados manualmente y es una estimación, no un cobro. Billetera los muestra en una sección separada; no los agrega a ingresos ni al balance.
+5b. El motor ya calcula neto estimado por km y por hora (combustible + desgaste, con km de recogida). La tarjeta y la evaluación todavía muestran el bruto hasta la entrega de interfaz. El neto no descuenta comisión de plataforma, impuestos ni costos fijos (seguro, patente). `VehicleWear` estima reserva de mantenimiento, pero no alimenta todavía el costo por km del evaluador: ese valor lo carga el conductor en Ajustes.
 6. La zona actual se elige a mano (no se usa GPS, por privacidad).
 7. Los textos del backend son generados por IA y tienen inconsistencias (ver `INITIAL_AUDIT.md`); se muestran como estimaciones.
 8. El primer briefing consulta el endpoint estratégico existente y guarda un resumen local mínimo. El backend no devuelve fuente ni hora de actualización por señal, y el snapshot solo marca cuándo se recibió la respuesta. Sus scores/textos se tratan como estimaciones. No existe todavía un índice de demanda calibrado ni feeds verificados de eventos, vuelos, barcos o patrones por día/hora.
