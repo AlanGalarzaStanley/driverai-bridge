@@ -1,9 +1,9 @@
-# Handoff — Onboarding del veredicto hablado (2026-12-30)
+# Handoff — Gramática corta de voz (2026-12-30)
 
-- **Rama:** `cursor/voz-onboarding-veredicto-d5ec`, encima de `cursor/voz-preguntar-sin-abrir-d5ec`.
-- **Qué cambió:** `speakVerdicts` sigue apagado; Ahora pregunta una vez si decirlo.
-- **No validado:** uso real del veredicto hablado en ofertas de calle.
-- **Siguiente:** gramática corta y no guardar nada por voz sin confirmación.
+- **Rama:** `cursor/voz-gramatica-corta-d5ec`, encima de `cursor/voz-onboarding-veredicto-d5ec`. Frente de voz completo en PRs apiladas; no toca `overlay/` ni `Theme.kt`.
+- **Qué cambió:** frases cortas; «la tomé» y «cobré» no guardan nada.
+- **No validado:** comprensión de voz en el auto, ruido de calle, música y GPS.
+- **Pendiente del propietario:** protocolo de teléfono y calle al final de las PRs. El botón Voz en la tarjeta flotante queda para el frente de overlay.
 
 ---
 

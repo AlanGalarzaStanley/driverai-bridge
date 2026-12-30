@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Gramática corta y cero guardados por voz
+
+- **Decisión:** las frases cortas del blueprint se mapean a intenciones existentes. «La tomé» y «cobré» no escriben historial ni billetera.
+- **Por qué:** en marcha no hay conversación libre, y ninguna acción se guarda sin confirmación.
+- **Límite:** la tasa de comprensión en la calle no está medida.
+
 ## 2026-12-30 — El veredicto hablado se pregunta, no se enciende solo
 
 - **Decisión:** `speakVerdicts` sigue en `false`. En Ahora aparece una sola pregunta; «Sí, decilo» lo enciende.
