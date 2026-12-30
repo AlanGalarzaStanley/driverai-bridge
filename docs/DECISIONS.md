@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — El veredicto hablado se pregunta, no se enciende solo
+
+- **Decisión:** `speakVerdicts` sigue en `false`. En Ahora aparece una sola pregunta; «Sí, decilo» lo enciende.
+- **Por qué:** el blueprint pide probarlo en la calle antes de dejarlo activo, con un asistente inicial.
+- **Límite:** no se midió si el aviso hablado ayuda o distrae en una oferta real.
+
 ## 2026-12-30 — Preguntar por voz sin abrir el chat
 
 - **Decisión:** `VoiceAskActivity` dicta, responde local y habla. Se abre desde Ahora y desde la notificación fija del turno. Sin wake word.

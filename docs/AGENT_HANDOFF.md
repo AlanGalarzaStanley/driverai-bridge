@@ -1,9 +1,9 @@
-# Handoff — Preguntar por voz sin abrir el chat (2026-12-30)
+# Handoff — Onboarding del veredicto hablado (2026-12-30)
 
-- **Rama:** `cursor/voz-preguntar-sin-abrir-d5ec`, encima de `cursor/voz-dictado-offline-d5ec`.
-- **Qué cambió:** botón en Ahora, notificación del turno y `VoiceAskActivity`. No toca `overlay/`.
-- **No validado:** dictado y respuesta hablada en el auto.
-- **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
+- **Rama:** `cursor/voz-onboarding-veredicto-d5ec`, encima de `cursor/voz-preguntar-sin-abrir-d5ec`.
+- **Qué cambió:** `speakVerdicts` sigue apagado; Ahora pregunta una vez si decirlo.
+- **No validado:** uso real del veredicto hablado en ofertas de calle.
+- **Siguiente:** gramática corta y no guardar nada por voz sin confirmación.
 
 ---
 
