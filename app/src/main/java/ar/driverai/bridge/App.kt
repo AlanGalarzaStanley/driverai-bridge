@@ -106,7 +106,7 @@ class AppGraph(val app: DriverAiApp) {
     /** Última dinámica visible en el mapa de la app de viajes (solo números, en memoria, vence en minutos). */
     val visibleSurge = kotlinx.coroutines.flow.MutableStateFlow<ar.driverai.bridge.copilot.VisibleSurge?>(null)
 
-    private val sentPeaks = mutableSetOf<String>()
+    private var peakBudget = PeakAlerts.Budget()
     val copilotLog = CopilotLogRepository(app.driverStore)
     private var lastLoggedKey: String? = null
     private var lastLoggedAt = 0L
@@ -123,10 +123,20 @@ class AppGraph(val app: DriverAiApp) {
         // Aviso de picos: se calcula en el teléfono con el pronóstico local; no envía nada a ningún servidor.
         scope.launch {
             combine(radar.forecast, settings, historyRepo.shiftStart) { f, s, shift -> Triple(f, s, shift) }.collect { (f, s, shift) ->
-                if (f == null || !s.peakAlerts) return@collect
+                if (f == null) return@collect
                 val now = System.currentTimeMillis()
-                val alert = PeakAlerts.due(f, now, sentPeaks) ?: return@collect
-                sentPeaks += alert.key
+                val city = ar.driverai.bridge.intel.Cities.byId(s.cityId)
+                val zoneId = s.currentZone ?: s.homeZone
+                val alert = PeakAlerts.due(
+                    f, now, peakBudget,
+                    PeakAlerts.Context(
+                        silenced = !s.peakAlerts,
+                        offerOnScreen = overlay.isCardVisible,
+                        driverZoneId = zoneId,
+                        city = city,
+                    ),
+                ) ?: return@collect
+                peakBudget = PeakAlerts.record(peakBudget, alert, now)
                 notifyPeak(alert.text(now))
                 if (s.voiceEnabled && shift != null) tts.speak(alert.text(now), s.voiceVolume)
             }

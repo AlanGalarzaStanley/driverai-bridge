@@ -192,6 +192,11 @@
 ### D-F7-FIN-07 · Una sola regla de totales
 - **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
 
+### D-F8-RAD-03 · Alertas de pico con caducidad y presupuesto
+- **Decisión:** `PeakAlerts` aplica 1 aviso / 20 min, 3 / hora, no repetir zona sin ±8 puntos, silencio, 0–6 h ART, y corte si la tarjeta de oferta está visible. El aviso caduca al cerrar la ventana de impacto.
+- **Por qué:** el blueprint pide menos de 8 alertas por turno y cero spam.
+- **Límite:** el horario de no molestar es fijo; un ajuste propio queda para después. La utilidad real se mide en calle.
+
 ### D-F8-RAD-02 · Vuelos y cruceros sin feed inventado
 - **Decisión:** no scrapear AA2000 ni AGP. El radar cita esas fuentes, acepta conteos solo si vienen publicados y deja el feed automático detrás de configuración apagada.
 - **Por qué:** no hay API pública con licencia clara; un hueco no es cero vuelos ni cero pasajeros.

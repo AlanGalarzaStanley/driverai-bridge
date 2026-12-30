@@ -114,3 +114,4 @@ El radar ya no depende solo de lo que la app puede consultar. El botón **Actual
 - **Confianza acotada**: como máximo 0,55; 0,35 si no trae una URL https. Así una señal de IA nunca pesa como un dato verificado. Se muestra con el origen "Informe IA (verificar)".
 - **Límites**: entrada de hasta 60.000 caracteres, hasta 25 señales, se quitan caracteres de control y `<>\``. Las señales vencidas se purgan; el informe se marca como viejo a las 6 horas.
 - Las señales de IA cuentan como señales concretas, así que pueden disparar una **alerta de pico** (notificación 40 minutos antes, índice ≥ 60, y voz si el turno está activo).
+- El aviso caduca al cerrar la ventana de impacto. Hay presupuesto de 1 cada 20 min y 3 por hora, no se repite la misma zona sin un cambio de al menos 8 puntos, no suena entre 0 y 6 h, ni con avisos silenciados, ni con la tarjeta de oferta visible. El texto dice qué hacer, dónde esperar (aproximado), la fuente y cuándo caduca.
