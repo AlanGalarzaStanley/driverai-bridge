@@ -1,3 +1,13 @@
+# Handoff — Parser inDrive en beta (2026-12-30)
+
+- **Rama:** `cursor/indrive-offer-parser-f49f`, apilada sobre `cursor/cabify-offer-parser-f49f`. No integrar sin el dueño.
+- **Qué cambió:** `IndriveOfferParser`, contraoferta solo leída, fixtures **NO VALIDADAS**. Overlay no se tocó.
+- **Validación:** `IndriveOfferParserTest`. CI: **a completar**.
+- **No validado:** pedidos reales de inDrive ni textos actuales de contraoferta en Argentina.
+- **Siguiente:** el dueño junta muestras (`docs/CAPTURAR_MUESTRAS_OFERTAS.md`). No marcar `verified` sin eso.
+
+---
+
 # Handoff — Parser Cabify en beta (2026-12-30)
 
 - **Rama:** `cursor/cabify-offer-parser-f49f`, apilada sobre `cursor/didi-offer-parser-f49f`. No integrar sin el dueño.

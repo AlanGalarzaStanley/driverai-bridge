@@ -22,7 +22,7 @@
 | Alertas de pico (notificación/voz) | Sí | Unitarias; falta teléfono real (Android 13+ pide permiso de notificaciones) | Sí | No |
 | Resumen semanal para flota | Sí, manual (compartir) | Unitarias | Sí | No |
 | Partidos TheSportsDB | Sí | Unitarias con MockWebServer; consulta real verificada manualmente | Clave de prueba solo en debug; en release, clave propia | No |
-| Lectura de DiDi, Cabify, inDrive y Bolt | Exploratoria/beta | **No verificada**: DiDi y Cabify tienen parser propio con fixtures sintéticas **NO VALIDADAS**; inDrive/Bolt siguen genéricos. El soporte confirmado es Uber | No anunciar como compatible hasta validar cada app | Sí (declaración) |
+| Lectura de DiDi, Cabify, inDrive y Bolt | Exploratoria/beta | **No verificada**: DiDi, Cabify e inDrive tienen parser propio con fixtures sintéticas **NO VALIDADAS**; Bolt sigue genérico. El soporte confirmado es Uber | No anunciar como compatible hasta validar cada app | Sí (declaración) |
 | Demanda en zona de destino | Sí | Unitarias | Sí | No |
 | Informes y exportación CSV | Sí | Unitarias | Sí | No |
 | Cuentas de flota, sincronización de vehículos e ingestión de observaciones | No | No | No | No |
