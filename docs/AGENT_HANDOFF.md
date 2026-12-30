@@ -19,6 +19,15 @@
 
 ---
 
+# Handoff — Voz: elegir es-AR (2026-12-30)
+
+- **Rama:** `cursor/voz-elegir-es-ar-d5ec`, encima de `cursor/voz-tts-foco-audio-d5ec`.
+- **Qué cambió:** `VoicePicker` elige la mejor voz es-AR/es-419 instalada; Diagnóstico muestra idioma y nombre.
+- **No validado:** voces reales del teléfono del conductor.
+- **Siguiente:** respuesta local rápida si la IA tarda, dictado offline, disparo de voz sin abrir Preguntar.
+
+---
+
 # Handoff — Fase 0: higiene de CI del emulador (2026-12-30)
 
 - **Rama:** `cursor/ci-emulador-reintento-0bfd`. No toca `main` hasta revisión.
