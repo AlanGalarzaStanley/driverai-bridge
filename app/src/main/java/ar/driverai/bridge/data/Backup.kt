@@ -33,6 +33,7 @@ object Backup {
         "money_entries_v1" to { s -> AppJson.decodeFromString(ListSerializer(MoneyEntry.serializer()), s).size },
         "odometer_entries_v1" to { s -> AppJson.decodeFromString(ListSerializer(OdometerEntry.serializer()), s).size },
         "maintenance_records_v1" to { s -> AppJson.decodeFromString(ListSerializer(MaintenanceRecord.serializer()), s).size },
+        "wear_profile_v1" to { s -> AppJson.decodeFromString(WearProfile.serializer(), s); 1 },
     )
     val KEYS: Set<String> get() = validators.keys
 
@@ -148,6 +149,7 @@ object Backup {
         "money_entries_v1" -> "billetera"
         "odometer_entries_v1" -> "odómetro"
         "maintenance_records_v1" -> "mantenimiento"
+        "wear_profile_v1" -> "desgaste"
         else -> key
     }
 

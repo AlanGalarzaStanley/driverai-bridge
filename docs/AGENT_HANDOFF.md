@@ -1,3 +1,14 @@
+# Handoff — Desgaste real del vehículo en el evaluador (2026-12-30)
+
+- **Rama:** `cursor/vehiclewear-costo-km-176c`, base `cursor/veredicto-neto-176c`. No integrar sin el dueño. No tocar colores.
+- **Verificado:** Vehículo no mostraba `VehicleWear`. Se agregó la carga de costos y km/mes.
+- **Qué cambió:** con reserva real, el evaluador usa ese $/km de desgaste. Sin datos, sigue Ajustes. Combustible aparte.
+- **Tests:** `VehicleWearCostTest`. CI: **a completar**.
+- **No validado:** teléfono, costos reales de taller.
+- **Siguiente:** si #68 entra en `main`, retarget y rebase. El otro agente hace el tren de merges.
+
+---
+
 # Handoff — Veredicto sobre ganancia neta (2026-12-30)
 
 - **Rama:** `cursor/veredicto-neto-176c`, base `cursor/neto-tarjeta-evaluacion-176c` (#68). Depende de #51 y #65→#66→#68. No integrar sin el dueño. No tocar colores (#55).

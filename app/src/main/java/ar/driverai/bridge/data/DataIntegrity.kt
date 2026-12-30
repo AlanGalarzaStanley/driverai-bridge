@@ -25,6 +25,7 @@ object DataIntegrity {
         Check("money_entries_v1") { AppJson.decodeFromString(ListSerializer(MoneyEntry.serializer()), it) },
         Check("odometer_entries_v1") { AppJson.decodeFromString(ListSerializer(OdometerEntry.serializer()), it) },
         Check("maintenance_records_v1") { AppJson.decodeFromString(ListSerializer(MaintenanceRecord.serializer()), it) },
+        Check("wear_profile_v1") { AppJson.decodeFromString(WearProfile.serializer(), it) },
     )
 
     const val BACKUP_SUFFIX = "_corrupt_backup"
