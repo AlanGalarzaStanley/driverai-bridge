@@ -3,7 +3,7 @@
 - **Rama:** `cursor/radar-ranking-impacto-2e2d`, desde `main`. Frente: radar de demanda. `main` no se tocó.
 - **Qué cambió:** `EventImpactRank` ordena eventos vigentes por salida, escala, cercanía y confianza. El listado del Radar usa ese orden y muestra fin estimado y consejo de espera aproximado.
 - **PR #30:** no se integra; `main` ya contiene y supera frescura, deduplicación y procedencia. Ver el reporte de la PR.
-- **Validación:** unitarias locales de ranking; CI de la PR pendiente al abrir.
+- **Validación:** unitarias locales de ranking. CI de esta rama: unitarias, lint, APK y contrato en verde. El emulador falló una vez en `vehiculo_guardaKilometrosYRecordatorio` (pantalla de vehículo, no tocada por este cambio); se re-dispara CI. Las PRs apiladas #52 y #57, que incluyen este ranking, pasaron el emulador.
 - **No validado:** teléfono real, esquinas de espera en calle.
 
 ---
