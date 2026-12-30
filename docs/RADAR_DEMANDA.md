@@ -35,7 +35,9 @@ La **confianza** se calcula aparte: es el promedio de la confianza de cada aport
 
 Los niveles son: baja (menos de 35), media (35 a 59), alta (60 a 79) y muy alta (80 o más).
 
-Código: `intel/DemandRadar.kt`, `intel/DemandSignals.kt`, `intel/CityCatalog.kt` y `intel/RadarController.kt`.
+Código: `intel/DemandRadar.kt`, `intel/DemandSignals.kt`, `intel/CityCatalog.kt`, `intel/EventImpactRank.kt` y `intel/RadarController.kt`.
+
+El listado de eventos vigentes se ordena con `EventImpactRank`: hora de fin/salida, aforo o asistencia publicada (sin convertir aforo en asistencia), cercanía a la zona elegida y confianza. El consejo de espera es aproximado por tipo de sede; no es una esquina relevada en calle.
 
 ## Fuentes
 
@@ -49,6 +51,8 @@ Código: `intel/DemandRadar.kt`, `intel/DemandSignals.kt`, `intel/CityCatalog.kt
 | Historial propio | Patrón personal por hora | Activo y local |
 
 Todavía no hay feeds gratuitos y con licencia clara de vuelos, cruceros ni paros para Argentina. Por eso esas señales se cargan a mano con plantillas rápidas, y no se simulan datos.
+
+`FlightCruiseIntel` cita las fuentes oficiales (Aeropuertos Argentina, ANAC histórico, agenda AGP), lee conteos solo si el texto los publica y trata la ausencia como «no disponible», nunca como cero. El feed automático queda apagado hasta que el propietario cargue una clave o licencia; esa clave no va al repo.
 
 ## Destino de la oferta
 
@@ -110,3 +114,4 @@ El radar ya no depende solo de lo que la app puede consultar. El botón **Actual
 - **Confianza acotada**: como máximo 0,55; 0,35 si no trae una URL https. Así una señal de IA nunca pesa como un dato verificado. Se muestra con el origen "Informe IA (verificar)".
 - **Límites**: entrada de hasta 60.000 caracteres, hasta 25 señales, se quitan caracteres de control y `<>\``. Las señales vencidas se purgan; el informe se marca como viejo a las 6 horas.
 - Las señales de IA cuentan como señales concretas, así que pueden disparar una **alerta de pico** (notificación 40 minutos antes, índice ≥ 60, y voz si el turno está activo).
+- El aviso caduca al cerrar la ventana de impacto. Hay presupuesto de 1 cada 20 min y 3 por hora, no se repite la misma zona sin un cambio de al menos 8 puntos, no suena entre 0 y 6 h, ni con avisos silenciados, ni con la tarjeta de oferta visible. El texto dice qué hacer, dónde esperar (aproximado), la fuente y cuándo caduca.
