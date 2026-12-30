@@ -7,10 +7,10 @@ App Android nativa (Kotlin + Jetpack Compose) que funciona como copiloto en tiem
 ## Estado
 | | |
 |---|---|
-| Compila en la nube y genera APK | Sí — [CI verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/45694670753), rama `feature/copiloto-radar-latam` |
-| Pruebas unitarias / lint | En verde en CI (run `45694670753`) |
-| Contrato con backend real | Validado históricamente (run 17); omitido deliberadamente en la CI manual más reciente |
-| Emulador Android 11 | En verde en run `45694670753` (API 30, 15 pruebas) |
+| Compila en la nube y genera APK | Sí — [CI verde](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52660425264) en `main` (run 314). APK: [latest-debug](https://github.com/AlanGalarzaStanley/driverai-bridge/releases/tag/latest-debug) |
+| Pruebas unitarias / lint | En verde en CI (run `314`) |
+| Contrato con backend real | En verde en el mismo run de `main` (push y pull request lo ejecutan) |
+| Emulador Android 11 | En verde en run `314` (API 30) |
 | Uber real en teléfono real | **OCR leyó una oferta real** (run 17 / APK `713f1fe`); revalidar accesibilidad automática y más formatos |
 | Briefing de turno | Parcial: consulta explícita al reporte heredado y guarda un snapshot local; aún sin feeds verificados ni índice calibrado |
 | Flotas y demanda colaborativa | Propuesta documentada; sin backend multiusuario ni ingestión de observaciones |
