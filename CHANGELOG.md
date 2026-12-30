@@ -9,6 +9,18 @@
 - La tarifa va en su propia línea (ya no se corta a `$…`). La tarjeta no supera ~48 % del alto de pantalla, para no tapar «Aceptar».
 - La paleta de marca no cambia en esta entrega.
 
+## Voz: elegir la mejor voz en español argentino (2026-12-30)
+
+- El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.
+- Diagnóstico muestra el idioma y el nombre de la voz elegida. El registro no incluye texto hablado.
+- La calidad real de la voz depende del motor instalado y no se oyó en un teléfono.
+
+## Voz: foco de audio y no hablar en llamada (2026-12-30)
+
+- Al hablar, DriverAI pide foco de audio transitorio con atenuación y usa atributos de guía de navegación, para bajar un momento la música o el GPS y devolverlos al terminar.
+- Si hay una llamada o el teléfono está sonando, no habla.
+- Sigue sin probarse en teléfono real ni en la calle.
+
 ## CI del emulador (2026-12-30)
 
 - El job de pruebas instrumentadas reintenta una vez si la primera pasada falla. El test de vehículo espera el guardado y lee «Pendiente» aunque Compose fusione el nodo. El release sigue exigiendo emulador en verde.

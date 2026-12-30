@@ -92,7 +92,7 @@ fun DiagnosticsScreen(activity: Activity) {
             row("Notificaciones", NotificationManagerCompat.from(activity).areNotificationsEnabled(), "para captura y alternativa a tarjeta")
             row("Captura de pantalla", capturing, if (capturing) "sesión activa" else "inactiva (se pide al activar)")
             row("OCR local (ML Kit)", true, "modelo incluido en el APK")
-            row("Voz (TTS)", g.tts.ready, g.tts.localeUsed?.toLanguageTag() ?: (g.tts.initError ?: "inicializando…"))
+            row("Voz (TTS)", g.tts.ready, listOfNotNull(g.tts.localeUsed?.toLanguageTag(), g.tts.voiceName).joinToString(" · ").ifBlank { g.tts.initError ?: "inicializando…" })
             val rec = activity.packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
             row("Reconocimiento de voz", rec || SpeechRecognizer.isRecognitionAvailable(activity), if (rec) "disponible" else "no disponible: usar texto")
             row("Tarjeta flotante", g.overlay.canShowOverlay(), if (g.overlay.isCardVisible) "visible" else "oculta")
