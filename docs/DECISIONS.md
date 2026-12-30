@@ -53,6 +53,12 @@
 
 - Sin cambios: la app nunca toca la UI de Uber/DiDi/Cabify/inDrive.
 
+## 2026-12-30 — Un parser por plataforma, sin cambiar Uber
+
+- **Decisión:** `OfferPipeline` deja de llamar siempre a `OfferTextParser.parse` y pasa por `OfferParsers.forPlatform`. Uber usa `UberOfferParser`; el resto, por ahora, el parser genérico. El resultado numérico no cambia.
+- **Por qué:** DiDi, Cabify e inDrive no muestran la misma tarjeta que Uber. Separar el parser permite calibrar cada app sin arriesgar la lectura verificada de Uber.
+- **Límite:** ninguna plataforma nueva pasa a `verified = true` sin muestras reales. Ver `LECTURA_POR_PLATAFORMA.md`.
+
 ## 2026-12-06 — Candidata piloto `release/piloto-2026-12-06`
 
 ### D-F0-01 · Base e integración

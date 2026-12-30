@@ -1,5 +1,11 @@
 # Changelog
 
+## Lectura por plataforma: abstracción (2026-12-30)
+
+- El pipeline elige un parser según la app (`OfferParsers`). Uber sigue usando las mismas reglas de siempre; el resultado no cambia.
+- El manifest declara visibilidad (`<queries>`) de DiDi, Cabify, inDrive y Bolt, alineada con el servicio de accesibilidad.
+- Guía para capturar muestras reales: `docs/CAPTURAR_MUESTRAS_OFERTAS.md`. DiDi, Cabify e inDrive siguen en beta.
+
 ## Desgaste real del vehículo en el evaluador (2026-12-30)
 
 - Verificado: la pantalla Vehículo **no** calculaba `VehicleWear`. Ahora permite cargar costos de la reserva y km/mes (o estimarlos con el odómetro).

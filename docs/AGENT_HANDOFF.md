@@ -1,3 +1,13 @@
+# Handoff — Abstracción de parsers por plataforma (2026-12-30)
+
+- **Rama:** `cursor/platform-parser-abstraction-f49f`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `OfferParsers` / `UberOfferParser` / `GenericOfferParser`. El pipeline resuelve la app y parsea por plataforma, todavía con las mismas reglas. `<queries>` del manifest alineado con los paquetes del servicio. Docs: `LECTURA_POR_PLATAFORMA.md`, `CAPTURAR_MUESTRAS_OFERTAS.md`. Overlay, voz, copiloto y radar no se tocaron.
+- **Validación:** tests `OfferParserRoutingTest` (mismo resultado Uber, paquetes XML, aviso). CI [run 52696815764](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52696815764): unitarias, lint, APK y contrato OK; el emulador falló en `tarjetaCompacta_confirmaAceptacionYActualizaEstimacionSinCrearIngreso` (timeout 8 s). Las PRs apiladas #62 y #64, que incluyen este commit, pasaron el emulador. Este push vacío de docs reintenta CI.
+- **No validado:** DiDi/Cabify/inDrive reales; diseño nuevo de Uber.
+- **Siguiente:** parser DiDi en beta, después Cabify e inDrive, cada uno en su PR. El dueño junta muestras con la guía de captura.
+
+---
+
 # Handoff — Desgaste real del vehículo en el evaluador (2026-12-30)
 
 - **Rama:** `cursor/vehiclewear-costo-km-176c`, base `cursor/veredicto-neto-176c`. No integrar sin el dueño. No tocar colores.

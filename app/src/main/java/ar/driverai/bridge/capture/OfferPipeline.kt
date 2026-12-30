@@ -6,6 +6,7 @@ import ar.driverai.bridge.engine.Evaluation
 import ar.driverai.bridge.engine.Fmt
 import ar.driverai.bridge.engine.OfferData
 import ar.driverai.bridge.engine.OfferEvaluator
+import ar.driverai.bridge.engine.OfferParsers
 import ar.driverai.bridge.engine.OfferTextParser
 import ar.driverai.bridge.engine.Reading
 import ar.driverai.bridge.engine.RidePlatform
@@ -148,8 +149,8 @@ class OfferPipeline(private val g: AppGraph, private val clock: () -> Long = Sys
         val t0 = clock()
         scans++
         _status.value = PipelineStatus.LEYENDO
-        val parsed = OfferTextParser.parse(fragments, source)
         val resolvedPlatform = platform ?: RidePlatform.guessFromText(fragments)
+        val parsed = OfferParsers.parse(fragments, source, resolvedPlatform)
         fun trace(outcome: String, latencyMs: Long? = null) = traces.add(
             ReadingTrace(
                 at = t0, source = source, platform = resolvedPlatform?.name, recognition = parsed.recognition,
