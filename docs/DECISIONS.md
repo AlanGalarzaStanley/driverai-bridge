@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Mejor voz es-AR disponible
+
+- **Decisión:** al iniciar TTS se recorren las voces instaladas y se elige con `VoicePicker`: es-AR, después es-419, voces locales antes que de red, más calidad y menos latencia. Si el motor no lista voces, se mantiene el respaldo por idioma.
+- **Por qué:** `setLanguage` solo no garantiza acento rioplatense ni una voz usable sin red.
+- **Límite:** la lista real de voces depende del teléfono; no se oyó en dispositivo.
+
 ## 2026-12-30 — Voz con foco de audio transitorio
 
 - **Decisión:** cada aviso hablado pide `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, usa `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` y suelta el foco al terminar. Si el modo de audio es llamada, comunicación o tono, no habla.

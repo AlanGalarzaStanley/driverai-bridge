@@ -1,9 +1,9 @@
-# Handoff — Voz: foco de audio (2026-12-30)
+# Handoff — Voz: elegir es-AR (2026-12-30)
 
-- **Rama:** `cursor/voz-tts-foco-audio-d5ec`. Frente de voz; no toca `overlay/` ni `Theme.kt`.
-- **Qué cambió:** `TtsManager` pide foco transitorio con atenuación, atributos de navegación y no habla en llamada. Tests de `VoiceAudioPolicy`.
-- **No validado:** teléfono real, música, GPS ni llamada. CI de esta rama: ver la PR.
-- **Siguiente en este frente:** elegir voz es-AR, respuesta local rápida, dictado offline, disparo sin abrir Preguntar.
+- **Rama:** `cursor/voz-elegir-es-ar-d5ec`, encima de `cursor/voz-tts-foco-audio-d5ec`.
+- **Qué cambió:** `VoicePicker` elige la mejor voz es-AR/es-419 instalada; Diagnóstico muestra idioma y nombre.
+- **No validado:** voces reales del teléfono del conductor.
+- **Siguiente:** respuesta local rápida si la IA tarda, dictado offline, disparo de voz sin abrir Preguntar.
 
 ---
 

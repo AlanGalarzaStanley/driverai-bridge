@@ -1,5 +1,11 @@
 # Changelog
 
+## Voz: elegir la mejor voz en español argentino (2026-12-30)
+
+- El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.
+- Diagnóstico muestra el idioma y el nombre de la voz elegida. El registro no incluye texto hablado.
+- La calidad real de la voz depende del motor instalado y no se oyó en un teléfono.
+
 ## Voz: foco de audio y no hablar en llamada (2026-12-30)
 
 - Al hablar, DriverAI pide foco de audio transitorio con atenuación y usa atributos de guía de navegación, para bajar un momento la música o el GPS y devolverlos al terminar.

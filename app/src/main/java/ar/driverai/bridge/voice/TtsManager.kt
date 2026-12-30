@@ -17,6 +17,7 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
     private val tts = TextToSpeech(app, this)
     @Volatile var ready = false; private set
     @Volatile var localeUsed: Locale? = null; private set
+    @Volatile var voiceName: String? = null; private set
     @Volatile var initError: String? = null; private set
 
     private val speechAttrs = AudioAttributes.Builder()
@@ -42,12 +43,36 @@ class TtsManager(context: Context) : TextToSpeech.OnInitListener {
             override fun onError(utteranceId: String?, errorCode: Int) { releaseFocus() }
             override fun onStop(utteranceId: String?, interrupted: Boolean) { releaseFocus() }
         })
+        val installed = tts.voices.orEmpty().map { voice ->
+            VoiceCandidate(
+                name = voice.name,
+                language = voice.locale.language,
+                country = voice.locale.country.ifBlank { voice.locale.toLanguageTag().substringAfter('-', "") },
+                quality = voice.quality,
+                latency = voice.latency,
+                networkRequired = voice.isNetworkConnectionRequired,
+                notInstalled = voice.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) == true,
+            )
+        }
+        val picked = VoicePicker.pick(installed)
+        if (picked != null) {
+            val match = tts.voices?.firstOrNull { it.name == picked.name }
+            if (match != null && tts.setVoice(match) == TextToSpeech.SUCCESS) {
+                localeUsed = match.locale
+                voiceName = match.name
+                ready = true
+                Log.i(TAG, "Voz elegida: ${match.name} ${match.locale.toLanguageTag()} red=${picked.networkRequired} calidad=${picked.quality}")
+                return
+            }
+        }
         val candidates = listOf(Locale("es", "AR"), Locale("es", "419"), Locale("es", "US"), Locale("es", "ES"), Locale("es"))
         val chosen = candidates.firstOrNull { tts.isLanguageAvailable(it) >= TextToSpeech.LANG_AVAILABLE }
         if (chosen == null) { initError = "No hay voz en español instalada"; return }
         tts.language = chosen
         localeUsed = chosen
+        voiceName = tts.voice?.name
         ready = true
+        Log.i(TAG, "Voz por idioma: ${chosen.toLanguageTag()} (${voiceName ?: "predeterminada"})")
     }
 
     fun speak(text: String, volume: Float) {
