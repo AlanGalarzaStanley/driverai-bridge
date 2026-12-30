@@ -216,11 +216,7 @@ fun CopilotScreen(onOpenAi: () -> Unit = {}, onBack: () -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Button(onClick = { ask(input) }, enabled = !busy && input.isNotBlank(), modifier = Modifier.testTag("copilot_send")) { Text("Enviar") }
                     TextButton(onClick = {
-                        val speechIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-AR")
-                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "¿Qué querés consultar?")
-                        try { speechLauncher.launch(speechIntent) } catch (_: ActivityNotFoundException) {
+                        try { speechLauncher.launch(ar.driverai.bridge.voice.SpeechAsk.intent()) } catch (_: ActivityNotFoundException) {
                             CopilotConversation.append(CopilotMessage(false, "El reconocimiento de voz no está disponible en este dispositivo. Escribí tu consulta."))
                         }
                     }, modifier = Modifier.testTag("copilot_voice")) { Text("Voz") }
