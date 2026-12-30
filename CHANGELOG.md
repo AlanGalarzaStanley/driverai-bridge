@@ -1,5 +1,12 @@
 # Changelog
 
+## Desgaste real del vehículo en el evaluador (2026-12-30)
+
+- Verificado: la pantalla Vehículo **no** calculaba `VehicleWear`. Ahora permite cargar costos de la reserva y km/mes (o estimarlos con el odómetro).
+- Si hay al menos un costo real y km mensuales, el evaluador usa ese $/km de desgaste en lugar del estimado 2× combustible. El combustible no se duplica.
+- Sin datos reales, sigue el costo por km de Ajustes.
+- Depende de #51, #65→#66→#68 y de la PR del veredicto neto.
+
 ## Veredicto sobre ganancia neta (2026-12-30)
 
 - Si hay costos cargados, CONVIENE / NO CONVIENE / REVISAR y el motivo de la tarjeta comparan el **neto** $/km y $/h.

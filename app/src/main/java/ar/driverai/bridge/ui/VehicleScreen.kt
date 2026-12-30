@@ -38,7 +38,10 @@ import ar.driverai.bridge.data.MaintenanceRecord
 import ar.driverai.bridge.data.OdometerEntry
 import ar.driverai.bridge.data.OdometerSaveResult
 import ar.driverai.bridge.data.VehicleRecordsRepository
+import ar.driverai.bridge.data.VehicleWear
+import ar.driverai.bridge.data.WearProfile
 import ar.driverai.bridge.engine.Fmt
+import ar.driverai.bridge.ui.parseUserNumber
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -51,6 +54,7 @@ fun VehicleScreen() {
     val context = LocalContext.current
     val odometer by g.vehicleRepo.odometerEntries.collectAsState(initial = emptyList())
     val records by g.vehicleRepo.maintenanceRecords.collectAsState(initial = emptyList())
+    val wear by g.vehicleRepo.wearProfile.collectAsState(initial = WearProfile())
     val today = LocalDate.now()
     val todayEntry = remember(odometer, today) { VehicleRecordsRepository.entryForDay(odometer, today) }
     val currentKm = remember(odometer) { VehicleRecordsRepository.latestOdometerKm(odometer) }
@@ -64,6 +68,21 @@ fun VehicleScreen() {
     var dueDate by remember { mutableStateOf<LocalDate?>(null) }
     var maintenanceError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<MaintenanceRecord?>(null) }
+    var kmMonthText by remember { mutableStateOf("") }
+    var wearCosts by remember { mutableStateOf(mapOf<String, String>()) }
+    var wearLoaded by remember { mutableStateOf(false) }
+    LaunchedEffect(wear) {
+        if (!wearLoaded) {
+            kmMonthText = wear.kmPerMonth?.let { Fmt.num(it, 0) } ?: ""
+            wearCosts = wear.items.associate { it.id to (it.costArs?.let { c -> Fmt.num(c, 0) } ?: "") }
+            wearLoaded = true
+        }
+    }
+    val wearKm = parseUserNumber(kmMonthText) ?: VehicleWear.kmPerMonthFromOdometer(odometer, today)
+    val draftWearItems = wear.items.map { item ->
+        item.copy(costArs = parseUserNumber(wearCosts[item.id].orEmpty())?.takeIf { it > 0.0 })
+    }
+    val wearEstimate = wearKm?.let { VehicleWear.estimate(draftWearItems, it) }
 
     LaunchedEffect(todayEntry, currentKm) {
         if (todayEntry != null) {
@@ -109,6 +128,36 @@ fun VehicleScreen() {
                     }
                 }
             }, modifier = Modifier.fillMaxWidth().testTag("odo_save")) { Text(if (todayEntry == null) "Guardar kilómetros de hoy" else "Actualizar registro de hoy") }
+        }
+
+        Section("Reserva de desgaste") {
+            Text("Cargá el costo de cada ítem. Sin precios no hay reserva. Si hay datos reales, el evaluador usa este costo por km en lugar del desgaste estimado de Ajustes. El combustible no se duplica.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            OutlinedTextField(kmMonthText, { kmMonthText = it }, label = { Text("Km por mes (si no, se usa el odómetro)") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth().testTag("wear_km_month"))
+            wear.items.forEach { item ->
+                OutlinedTextField(
+                    wearCosts[item.id].orEmpty(),
+                    { wearCosts = wearCosts + (item.id to it) },
+                    label = { Text("${item.label} (\$)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("wear_${item.id}"),
+                )
+            }
+            wearEstimate?.perKmArs?.let {
+                Text("Reserva estimada: ${Fmt.ars(it)}/km · ${Fmt.ars(wearEstimate.monthlyArs)}/mes", modifier = Modifier.padding(top = 8.dp).testTag("wear_per_km"))
+            }
+            if (wearEstimate != null && wearEstimate.missingCosts.isNotEmpty()) {
+                Text("Falta el costo de: ${wearEstimate.missingCosts.joinToString()}", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
+            Button(onClick = {
+                val items = wear.items.map { item ->
+                    item.copy(costArs = parseUserNumber(wearCosts[item.id].orEmpty())?.takeIf { it > 0.0 })
+                }
+                scope.launch {
+                    g.vehicleRepo.saveWearProfile(WearProfile(items, parseUserNumber(kmMonthText)?.takeIf { it > 0.0 }))
+                }
+            }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("wear_save")) { Text("Guardar reserva de desgaste") }
         }
 
         Section("Service y vencimientos") {
