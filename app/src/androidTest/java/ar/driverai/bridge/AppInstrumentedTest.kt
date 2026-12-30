@@ -111,6 +111,38 @@ class AppInstrumentedTest {
         assertEquals(DataSource.MANUAL, DriverAiApp.graph.pipeline.last.value!!.source)
     }
 
+    @Test fun evaluacionYTarjeta_muestranNetoSiHayCostos() {
+        runBlocking {
+            DriverAiApp.graph.settingsRepo.update {
+                it.copy(
+                    minGrossPerKm = 500.0,
+                    costPerKm = 100.0,
+                    fuelLitersPer100Km = 8.0,
+                    fuelPricePerLiter = 1500.0,
+                    fuelPriceUpdatedAt = System.currentTimeMillis(),
+                    operatingCostsAreEstimates = false,
+                )
+            }
+        }
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("in_fare").performTextReplacement("8000")
+        compose.onNodeWithTag("in_pkm").performTextReplacement("2")
+        compose.onNodeWithTag("in_pmin").performTextReplacement("5")
+        compose.onNodeWithTag("in_tkm").performTextReplacement("8")
+        compose.onNodeWithTag("in_tmin").performTextReplacement("20")
+        compose.onNodeWithTag("btn_evaluate").performScrollTo().performClick()
+        compose.onNodeWithTag("metrics_net").performScrollTo().assertTextContains("$580", substring = true)
+        compose.onNodeWithTag("metrics_net").assertTextContains("$13.920", substring = true)
+        val rec = DriverAiApp.graph.pipeline.last.value!!
+        DriverAiApp.graph.overlay.showEvaluation(rec, compact = true)
+        assertTrue("tarjeta visible", waitFor(3000) { DriverAiApp.graph.overlay.isCardVisible })
+        val summary = DriverAiApp.graph.overlay.lastShownText.orEmpty()
+        assertTrue("héroe neto en la tarjeta", summary.contains("neto"))
+        assertTrue("neto por hora", summary.contains("$13.920/h neto"))
+        shot("tarjeta-neto")
+        DriverAiApp.graph.overlay.hideAll()
+    }
+
     @Test fun ajustes_guardan() {
         compose.onNodeWithTag("tab_mas").performClick()
         compose.onNodeWithTag("tab_ajustes").performClick()

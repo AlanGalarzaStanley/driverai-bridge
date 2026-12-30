@@ -108,6 +108,9 @@ class OverlayManager(private val app: Context) {
             MetricTile("$/h", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
             MetricTile("$/km", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
         ) + listOfNotNull(
+            m.netPerHour?.let { MetricTile("Neto/h", Fmt.ars(it) + "/h neto", OverlayMetricColor.NEUTRAL) },
+            m.netPerKm?.let { MetricTile("Neto/km", Fmt.ars(it) + "/km neto", OverlayMetricColor.NEUTRAL) },
+        ) + listOfNotNull(
             // La recogida es decisiva solo si el conductor fijó un límite: entonces participa del veredicto
             // y debe verse sin ampliar. Sin límite queda en el detalle.
             if (settings.hasPickupLimit) {
@@ -157,13 +160,23 @@ class OverlayManager(private val app: Context) {
             m.totalMin?.let { "${Fmt.num(it, 0)} min estimados" },
         ).joinToString(" · ").takeIf { it.isNotBlank() }
         val profitLine = m.estimatedProfitBeforeFixed?.let { "Ganancia estimada antes de costos fijos e impuestos: ${Fmt.ars(it)}" }
-        val grossNote = if (m.variableCost == null) "Bruto: no descuenta combustible ni desgaste." else null
+        val costBreakdown = if (m.fuelCost != null || m.wearCost != null) {
+            listOfNotNull(
+                m.fuelCost?.let { "Combustible est.: ${Fmt.ars(it)}" },
+                m.wearCost?.let { "Desgaste est.: ${Fmt.ars(it)}" },
+            ).joinToString(" · ")
+        } else null
+        val grossNote = when {
+            m.variableCost == null -> "Bruto: no descuenta combustible ni desgaste."
+            settings.operatingCostsAreEstimates -> "Neto con costos estimados: ajustalos en Ajustes."
+            else -> "Neto: descuenta combustible y desgaste estimados."
+        }
         val pickupLine = listOfNotNull(
             pickupKm?.let { "Hasta pasajero: ${if (rawPickupKm == null) "≈" else ""}${Fmt.num(it)} km" },
             pickupMin?.let { "Recogida: ${if (rawPickupMin == null) "≈" else ""}${Fmt.num(it, 0)} min" },
         ).joinToString(" · ").takeIf { it.isNotBlank() }
         // Recogida primero: en pantallas bajas el detalle se recorta y el test busca «Hasta pasajero».
-        val details = listOfNotNull(pickupLine, totalLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
+        val details = listOfNotNull(pickupLine, totalLine, profitLine, costBreakdown, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para anotar la oferta y verla en Plata."
         // Misma gramática que en Ahora: veredicto, número, un motivo, una acción.

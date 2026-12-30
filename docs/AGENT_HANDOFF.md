@@ -1,8 +1,18 @@
+# Handoff — Tarjeta y evaluación: neto estimado (2026-12-30)
+
+- **Rama:** `cursor/neto-tarjeta-evaluacion-176c`, base `cursor/neto-costos-estimados-176c`. Depende de #51, #65 y #66. No integrar sin el dueño. Paleta intacta (no tocar #55).
+- **Qué cambió:** el héroe de la tarjeta, Ahora y Cargar oferta es el neto $/h (o $/km) si hay costos. Evaluar muestra Neto/km y Neto/h. Jerarquía de #51: veredicto grande, mínimo 14 sp, alto ~48 %.
+- **Tests:** `OfferCopyNetTest`; instrumentada `evaluacionYTarjeta_muestranNetoSiHayCostos` (captura `tarjeta-neto`). CI: [run 52700622137](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52700622137) verde (unitarias, lint, APK, emulador `OK (23 tests)`, contrato).
+- **No validado:** teléfono real, noche, Uber.
+- **Siguiente:** el dueño valida en el auto si el neto se lee de un vistazo y si los estimados coinciden con su surtidor.
+
+---
+
 # Handoff — Costos estimados de nafta, GNC y desgaste (2026-12-30)
 
 - **Rama:** `cursor/neto-costos-estimados-176c`, base `cursor/neto-motor-calculo-176c`. Depende de #51 y de la PR del motor. No integrar sin el dueño.
 - **Qué cambió:** primera instalación carga estimados editables (nafta 10 l/100 km a $2.200; GNC 10 m³/100 km a $850; desgaste = 2× combustible/km). Ajustes: selector nafta/GNC, campos visibles, aviso de que no son precios oficiales. Ajustes viejos sin costos no se rellenan solos.
-- **Tests:** `EstimatedOperatingCostsTest`; decode de ajustes vacíos vs JSON viejo. CI [run 52698470732](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52698470732): unitarias, lint y APK verdes; el emulador falló en `vehiculo_guardaKilometrosYRecordatorio` (el test no esperaba el guardado asíncrono). Se agregó espera; CI nueva **a completar**.
+- **Tests:** `EstimatedOperatingCostsTest`; decode de ajustes vacíos vs JSON viejo. CI: [run 52699562955](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52699562955) verde (unitarias, lint, APK, emulador, contrato).
 - **No validado:** precios reales del chofer, teléfono.
 - **Siguiente:** mostrar el neto en tarjeta y evaluación.
 

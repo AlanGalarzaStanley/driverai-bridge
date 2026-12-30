@@ -435,7 +435,7 @@ private fun FirstStepsCard(done: List<Boolean>, onThresholds: () -> Unit, onRead
             .testTag("home_first_steps"),
     ) {
         Text("Listo en 5 minutos", style = MaterialTheme.typography.titleLarge)
-        Text("$/km y $/h se calculan con la tarifa completa, antes de nafta y desgaste. DriverAI no acepta ni rechaza viajes: vos decidís.",
+        Text("Si cargaste nafta o GNC, $/km y $/h muestran el neto estimado. Si no, ves el bruto. DriverAI no acepta ni rechaza viajes: vos decidís.",
             style = MaterialTheme.typography.bodyMedium, color = DriverPalette.text2, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         StepRow(1, "Cargá tus mínimos", "Con lo que gastás en nafta calculamos tu mínimo por km.", done[0], onThresholds, "step_thresholds")
         StepRow(2, "Elegí cómo leer las ofertas", "Por captura es lo más simple. La automática es opcional.", done[1], onReading, "step_reading")
@@ -527,6 +527,9 @@ fun MetricsSummary(m: ar.driverai.bridge.engine.Metrics) {
     line("Km recogida · con pasajero · retorno", "${d(m.pickupKm) { Fmt.num(it) }} · ${d(m.tripKm) { Fmt.num(it) }} · ${d(m.returnKm) { Fmt.num(it) }}")
     line("Km totales · min totales", "${d(m.totalKm) { Fmt.num(it) }} km · ${d(m.totalMin) { Fmt.num(it, 0) }} min")
     Text("Bruto/km: ${d(m.grossPerKm, Fmt::ars)} · Bruto/h: ${d(m.grossPerHour, Fmt::ars)}", style = MaterialTheme.typography.titleSmall, color = DriverPalette.text, fontWeight = FontWeight.ExtraBold, modifier = Modifier.testTag("metrics_gross"))
-    if (m.variableCost != null) SectionCaption("Costo variable est.: ${Fmt.ars(m.variableCost)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
+    if (m.netPerKm != null || m.netPerHour != null) {
+        Text("Neto/km: ${d(m.netPerKm, Fmt::ars)} · Neto/h: ${d(m.netPerHour, Fmt::ars)}", style = MaterialTheme.typography.titleSmall, color = DriverPalette.text, fontWeight = FontWeight.ExtraBold, modifier = Modifier.testTag("metrics_net"))
+    }
+    if (m.variableCost != null) SectionCaption("Costo variable est.: ${Fmt.ars(m.variableCost)} · Combustible: ${d(m.fuelCost, Fmt::ars)} · Desgaste: ${d(m.wearCost, Fmt::ars)} · Ganancia est. antes de fijos e impuestos: ${d(m.estimatedProfitBeforeFixed, Fmt::ars)} · Margen: ${d(m.marginPct) { Fmt.num(it) + " %" }}")
 }
 

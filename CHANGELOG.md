@@ -1,5 +1,12 @@
 # Changelog
 
+## Tarjeta y evaluación: neto estimado a la vista (2026-12-30)
+
+- El número héroe de la tarjeta, Ahora y Cargar oferta pasa a ser el neto $/h (o $/km) cuando hay costos de combustible y/o desgaste.
+- Sin costos, se sigue mostrando el bruto y el aviso de que no descuenta nafta ni desgaste.
+- El detalle de la evaluación muestra neto, combustible y desgaste. La jerarquía de la tarjeta (veredicto grande, mínimo 14 sp, alto ~48 %) no cambia. No se tocó la paleta.
+- Depende de #51, del motor de neto y de los estimados editables.
+
 ## Costos estimados de nafta, GNC y desgaste (2026-12-30)
 
 - Primera instalación: consumo, precio de combustible y desgaste vienen precargados como **estimados editables**, no como precios oficiales.
