@@ -1,5 +1,10 @@
 # Changelog
 
+## Dictado: pedir reconocimiento offline en es-AR (2026-12-30)
+
+- El botón Voz pide reconocimiento offline y español argentino. Si el teléfono no tiene el paquete offline, Android puede seguir usando red: es una preferencia, no una garantía.
+- Sigue sin permiso de micrófono propio.
+
 ## Copiloto: respuesta local al toque si la IA tarda (2026-12-30)
 
 - Al preguntar, DriverAI muestra y dice la respuesta local de inmediato. La IA remota tiene 4 segundos; si no llega, queda la local.

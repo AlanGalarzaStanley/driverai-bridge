@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Dictado con preferencia offline
+
+- **Decisión:** el intent de dictado manda `EXTRA_PREFER_OFFLINE` y `es-AR`.
+- **Por qué:** de noche y con mala señal el dictado no puede depender solo de la nube.
+- **Límite:** Android trata el extra como preferencia. Falta probarlo en el teléfono del conductor, con y sin paquete offline instalado.
+
 ## 2026-12-30 — Copiloto local primero, IA con tope de 4 s
 
 - **Decisión:** la consulta muestra y habla la respuesta por reglas al instante. La IA remota puede mejorar el texto en pantalla si responde en 4 s. El cliente HTTP del copiloto corta a los 4 s.

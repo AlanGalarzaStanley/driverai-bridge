@@ -1,9 +1,9 @@
-# Handoff — Copiloto local primero (2026-12-30)
+# Handoff — Dictado offline (2026-12-30)
 
-- **Rama:** `cursor/voz-respuesta-local-rapida-d5ec`, encima de `cursor/voz-elegir-es-ar-d5ec`.
-- **Qué cambió:** la pregunta habla y muestra la respuesta local al toque; la IA tiene 4 s.
-- **No validado:** mala señal real en la calle.
-- **Siguiente:** dictado offline, disparo de voz sin abrir Preguntar.
+- **Rama:** `cursor/voz-dictado-offline-d5ec`, encima de `cursor/voz-respuesta-local-rapida-d5ec`.
+- **Qué cambió:** el dictado pide `es-AR` y reconocimiento offline.
+- **No validado:** dictado real en el teléfono, con y sin red.
+- **Siguiente:** disparo de voz sin abrir Preguntar.
 
 ---
 
