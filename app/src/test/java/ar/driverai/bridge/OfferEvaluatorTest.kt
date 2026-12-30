@@ -18,6 +18,7 @@ class OfferEvaluatorTest {
         assertEquals(Verdict.CONVIENE, e.verdict)
         assertNull("sin costos no hay ganancia estimada", e.metrics.estimatedProfitBeforeFixed)
         assertTrue(e.reasons.any { it.kind == ReasonKind.INFO && it.text.contains("BRUTO") })
+        assertTrue(e.reasons.any { it.text.contains("Bruto por km") })
     }
 
     @Test fun desfavorable_porKm() {

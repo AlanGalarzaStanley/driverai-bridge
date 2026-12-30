@@ -28,20 +28,24 @@ object OfferCopy {
 
     fun fare(e: Evaluation): String = e.metrics.fare?.let(Fmt::ars) ?: "sin tarifa"
 
-    /** El motivo que decide, en una línea: "$813/km · tu mínimo $500". */
+    /** El motivo que decide, en una línea: "$813/km bruto · tu mínimo $500" o "$140/km neto · tu mínimo $−160 neto". */
     fun decisiveLine(e: Evaluation, s: DriverSettings): String {
         val m = e.metrics
-        val perKm = m.grossPerKm
-        val perHour = m.grossPerHour
+        val useNet = showsNet(e)
+        val perKm = if (useNet) m.netPerKm else m.grossPerKm
+        val perHour = if (useNet) m.netPerHour else m.grossPerHour
+        val minKm = if (useNet) ar.driverai.bridge.engine.NetThresholds.minNetPerKm(s) else s.minGrossPerKm
+        val minHour = if (useNet) ar.driverai.bridge.engine.NetThresholds.minNetPerHour(s, m.totalKm, m.totalMin) else s.minGrossPerHour
+        val unit = if (useNet) "neto" else "bruto"
         val pickupMin = e.offer.pickupMin.value
         val pickupKm = e.offer.pickupKm.value
         val rating = e.offer.passengerRating.value
-        fun km() = s.minGrossPerKm?.let { min -> perKm?.let { "${Fmt.ars(it)}/km · tu mínimo ${Fmt.ars(min)}" } }
-        fun hour() = s.minGrossPerHour?.let { min -> perHour?.let { "${Fmt.ars(it)}/h · tu mínimo ${Fmt.ars(min)}" } }
+        fun km() = minKm?.let { min -> perKm?.let { "${Fmt.ars(it)}/km $unit · tu mínimo ${Fmt.ars(min)}" } }
+        fun hour() = minHour?.let { min -> perHour?.let { "${Fmt.ars(it)}/h $unit · tu mínimo ${Fmt.ars(min)}" } }
         return when (e.verdict) {
             Verdict.NO_CONVIENE -> when {
-                s.minGrossPerKm != null && perKm != null && perKm < s.minGrossPerKm -> km()
-                s.minGrossPerHour != null && perHour != null && perHour < s.minGrossPerHour -> hour()
+                minKm != null && perKm != null && perKm < minKm -> km()
+                minHour != null && perHour != null && perHour < minHour -> hour()
                 s.maxPickupMin != null && pickupMin != null && pickupMin > s.maxPickupMin ->
                     "Recogida ${Fmt.num(pickupMin, 0)} min · tu máximo ${Fmt.num(s.maxPickupMin, 0)}"
                 s.maxPickupKm != null && pickupKm != null && pickupKm > s.maxPickupKm ->
@@ -59,8 +63,10 @@ object OfferCopy {
 
     /** Recorta el motivo del motor a una frase corta, sin la jerga "Bruto por". */
     private fun shortReason(e: Evaluation, kind: ReasonKind): String? = e.reasons.firstOrNull { it.kind == kind }?.text
-        ?.replace("Bruto por km", "\$/km")
-        ?.replace("Bruto por hora", "\$/h")
+        ?.replace("Bruto por km", "\$/km bruto")
+        ?.replace("Bruto por hora", "\$/h bruto")
+        ?.replace("Neto por km", "\$/km neto")
+        ?.replace("Neto por hora", "\$/h neto")
         ?.replace(" ≥ mínimo ", " · tu mínimo ")
         ?.replace(" < mínimo ", " · tu mínimo ")
         ?.replace(" > máximo ", " · tu máximo ")

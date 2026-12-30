@@ -164,8 +164,21 @@ object OfferEvaluator {
         }
 
         check("Tarifa", fare, s.minFare, Fmt::ars, "falta la tarifa")
-        check("Bruto por km", grossPerKm, s.minGrossPerKm, { Fmt.ars(it) + "/km" }, "faltan tarifa o km")
-        check("Bruto por hora", grossPerHour, s.minGrossPerHour, { Fmt.ars(it) + "/h" }, "faltan tarifa o minutos")
+        if (NetThresholds.usesNet(s)) {
+            check("Neto por km", netPerKm, NetThresholds.minNetPerKm(s), { Fmt.ars(it) + "/km neto" }, "faltan tarifa, km o costos")
+            if (s.minGrossPerHour != null) {
+                val minNetHour = NetThresholds.minNetPerHour(s, totalKm, totalMin)
+                if (minNetHour == null) {
+                    anyUnknown = true
+                    reasons += Reason(ReasonKind.AVISO, "Neto por hora: no se puede calcular (faltan tarifa, minutos o costos).")
+                } else {
+                    check("Neto por hora", netPerHour, minNetHour, { Fmt.ars(it) + "/h neto" }, "faltan tarifa, minutos o costos")
+                }
+            }
+        } else {
+            check("Bruto por km", grossPerKm, s.minGrossPerKm, { Fmt.ars(it) + "/km bruto" }, "faltan tarifa o km")
+            check("Bruto por hora", grossPerHour, s.minGrossPerHour, { Fmt.ars(it) + "/h bruto" }, "faltan tarifa o minutos")
+        }
         if (s.minMarginPct != null && costKm == null) {
             anyUnknown = true
             reasons += Reason(ReasonKind.AVISO, "Margen: configurá costo por km o combustible para calcularlo.")

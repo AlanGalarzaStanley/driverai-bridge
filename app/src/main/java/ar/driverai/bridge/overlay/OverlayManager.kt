@@ -108,8 +108,20 @@ class OverlayManager(private val app: Context) {
             MetricTile("$/h", m.grossPerHour?.let { Fmt.ars(it) + "/h" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerHour, settings.minGrossPerHour, higherIsBetter = true)),
             MetricTile("$/km", m.grossPerKm?.let { Fmt.ars(it) + "/km" } ?: "—", OverlayMetricColor.forThreshold(m.grossPerKm, settings.minGrossPerKm, higherIsBetter = true)),
         ) + listOfNotNull(
-            m.netPerHour?.let { MetricTile("Neto/h", Fmt.ars(it) + "/h neto", OverlayMetricColor.NEUTRAL) },
-            m.netPerKm?.let { MetricTile("Neto/km", Fmt.ars(it) + "/km neto", OverlayMetricColor.NEUTRAL) },
+            m.netPerHour?.let {
+                MetricTile(
+                    "Neto/h",
+                    Fmt.ars(it) + "/h neto",
+                    OverlayMetricColor.forThreshold(it, ar.driverai.bridge.engine.NetThresholds.minNetPerHour(settings, m.totalKm, m.totalMin), higherIsBetter = true),
+                )
+            },
+            m.netPerKm?.let {
+                MetricTile(
+                    "Neto/km",
+                    Fmt.ars(it) + "/km neto",
+                    OverlayMetricColor.forThreshold(it, ar.driverai.bridge.engine.NetThresholds.minNetPerKm(settings), higherIsBetter = true),
+                )
+            },
         ) + listOfNotNull(
             // La recogida es decisiva solo si el conductor fijó un límite: entonces participa del veredicto
             // y debe verse sin ampliar. Sin límite queda en el detalle.
