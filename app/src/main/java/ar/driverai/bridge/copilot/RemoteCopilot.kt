@@ -2,13 +2,20 @@ package ar.driverai.bridge.copilot
 
 import ar.driverai.bridge.data.AppJson
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resume
 import kotlinx.serialization.Serializable
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -122,10 +129,17 @@ class RemoteCopilotClient(
     private val baseUrl: String,
     /** Id anónimo de instalación (límite de uso por conductor en el servidor). Nunca el teléfono ni el nombre. */
     private val installId: () -> String? = { null },
-    private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(18, TimeUnit.SECONDS).build(),
+    private val client: OkHttpClient = defaultClient(),
 ) {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    /** Espera como máximo [budgetMs]. Si vence, la pantalla se queda con la respuesta local. */
+    suspend fun askWithin(req: CopilotRemoteRequest, budgetMs: Long = CopilotReply.REMOTE_BUDGET_MS): RemoteCopilotResult =
+        try {
+            withTimeout(budgetMs) { ask(req) }
+        } catch (_: TimeoutCancellationException) {
+            RemoteCopilotResult.Unavailable("La IA tardó demasiado")
+        }
 
     suspend fun ask(req: CopilotRemoteRequest): RemoteCopilotResult = withContext(Dispatchers.IO) {
         val body = AppJson.encodeToString(CopilotRemoteRequest.serializer(), req)
@@ -133,20 +147,45 @@ class RemoteCopilotClient(
             .post(body.toRequestBody(jsonType)).header("Accept", "application/json")
             .apply { installId()?.take(64)?.let { header("X-DriverAI-Install", it) } }
             .build()
+        val call = client.newCall(http)
         try {
-            client.newCall(http).execute().use { resp ->
-                if (resp.code == 404) return@withContext RemoteCopilotResult.Unavailable("El copiloto con IA no está activado en el servidor")
-                if (!resp.isSuccessful) return@withContext RemoteCopilotResult.Unavailable("El servidor respondió ${resp.code}")
-                val parsed = try {
-                    AppJson.decodeFromString(CopilotRemoteResponse.serializer(), resp.body?.string().orEmpty())
-                } catch (_: Exception) {
-                    return@withContext RemoteCopilotResult.Unavailable("Respuesta inesperada del servidor")
-                }
-                RemoteCopilotContract.violation(parsed)?.let { return@withContext RemoteCopilotResult.Unavailable(it) }
-                RemoteCopilotResult.Ok(parsed.respuesta!!, parsed.proveedor, parsed.modelo)
+            suspendCancellableCoroutine<RemoteCopilotResult> { cont ->
+                cont.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) cont.resume(RemoteCopilotResult.Unavailable("Sin conexión con el servidor"))
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.use { resp ->
+                            val result = parse(resp)
+                            if (cont.isActive) cont.resume(result)
+                        }
+                    }
+                })
             }
         } catch (_: IOException) {
             RemoteCopilotResult.Unavailable("Sin conexión con el servidor")
         }
+    }
+
+    private fun parse(resp: Response): RemoteCopilotResult {
+        if (resp.code == 404) return RemoteCopilotResult.Unavailable("El copiloto con IA no está activado en el servidor")
+        if (!resp.isSuccessful) return RemoteCopilotResult.Unavailable("El servidor respondió ${resp.code}")
+        val parsed = try {
+            AppJson.decodeFromString(CopilotRemoteResponse.serializer(), resp.body?.string().orEmpty())
+        } catch (_: Exception) {
+            return RemoteCopilotResult.Unavailable("Respuesta inesperada del servidor")
+        }
+        RemoteCopilotContract.violation(parsed)?.let { return RemoteCopilotResult.Unavailable(it) }
+        return RemoteCopilotResult.Ok(parsed.respuesta!!, parsed.proveedor, parsed.modelo)
+    }
+
+    companion object {
+        fun defaultClient(callTimeoutSec: Long = 4): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(4, TimeUnit.SECONDS)
+            .callTimeout(callTimeoutSec, TimeUnit.SECONDS)
+            .build()
     }
 }

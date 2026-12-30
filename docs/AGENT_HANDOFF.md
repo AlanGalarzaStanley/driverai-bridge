@@ -19,6 +19,15 @@
 
 ---
 
+# Handoff — Preguntar por voz sin abrir el chat (2026-12-30)
+
+- **Rama:** `cursor/voz-preguntar-sin-abrir-d5ec`, encima de `cursor/voz-dictado-offline-d5ec`.
+- **Qué cambió:** botón en Ahora, notificación del turno y `VoiceAskActivity`. No toca `overlay/`.
+- **No validado:** dictado y respuesta hablada en el auto.
+- **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
+
+---
+
 # Handoff — Alertas de radar con caducidad (2026-12-30)
 
 - **Rama:** `cursor/radar-alertas-caducidad-2e2d`, apilada sobre vuelos/cruceros. `main` no se tocó.
