@@ -1,5 +1,12 @@
 # Changelog
 
+## Paleta de marca (2026-12-30)
+
+- Superficies en asfalto nocturno `#0E1210`, texto en blanco roto `#F3F6F1`, acento en ámbar `#F0B429`.
+- El botón de acción («La acepté») va relleno en ámbar de marca. La píldora REVISAR sigue `#FFC266`, con borde y tinte, no relleno.
+- Verde / rojo del veredicto y violeta de oportunidad se mantienen.
+- Contraste WCAG AA verificado en tests. El ícono de launcher no entra en esta entrega.
+
 ## Lectura inDrive en beta (2026-12-30)
 
 - Parser propio `IndriveOfferParser`: toma el precio propuesto por el pasajero, anota contraofertas visibles y no las toca. Una lista con varios pedidos queda en Revisar.

@@ -252,11 +252,29 @@ class OverlayManager(private val app: Context) {
             header.addView(TextView(ctx).apply {
                 text = verdictWord
                 contentDescription = title
-                setTextColor(OverlayCardStyle.ON_VERDICT)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, if (compact) OverlayCardStyle.VERDICT_COMPACT_SP else OverlayCardStyle.VERDICT_SP)
+                // REVISAR no va relleno: el ámbar de marca queda solo para acciones como «La acepté».
+                val revisar = verdictWord == "REVISAR"
+                setTextColor(if (revisar) OverlayCardStyle.REVISAR else OverlayCardStyle.ON_VERDICT)
+                val verdictSp = if (compact) OverlayCardStyle.VERDICT_COMPACT_SP else OverlayCardStyle.VERDICT_SP
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, verdictSp)
+                // En pantallas angostas «NO CONVIENE» no puede quedar cortado en «NO».
+                setAutoSizeTextTypeUniformWithConfiguration(
+                    OverlayCardStyle.VERDICT_MIN_SP.toInt(),
+                    verdictSp.toInt(),
+                    1,
+                    TypedValue.COMPLEX_UNIT_SP,
+                )
                 typeface = font(R.font.manrope_extrabold); maxLines = 1
                 setPadding(dp(12), dp(6), dp(12), dp(6)); letterSpacing = 0.04f
-                background = GradientDrawable().apply { setColor(color); cornerRadius = dp(50).toFloat() }
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(50).toFloat()
+                    if (revisar) {
+                        setColor(OverlayCardStyle.REVISAR_FILL)
+                        setStroke(dp(2), OverlayCardStyle.REVISAR)
+                    } else {
+                        setColor(color)
+                    }
+                }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         } else {
             header.addView(TextView(ctx).apply {
@@ -369,8 +387,8 @@ class OverlayManager(private val app: Context) {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.BUTTON_SP)
                 minHeight = dp(OverlayCardStyle.ACTION_DP); minimumHeight = dp(OverlayCardStyle.ACTION_DP)
                 setPadding(dp(12), dp(4), dp(12), dp(4))
-                setTextColor(OverlayCardStyle.ON_VERDICT); typeface = font(R.font.manrope_extrabold)
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xFFA8DAFF.toInt(), ACCENT)).apply { cornerRadius = dp(14).toFloat() }
+                setTextColor(OverlayCardStyle.ON_ACCENT); typeface = font(R.font.manrope_extrabold)
+                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(OverlayCardStyle.ACCENT_HI, ACCENT)).apply { cornerRadius = dp(14).toFloat() }
                 setOnClickListener {
                     isEnabled = false
                     text = "Guardando…"
@@ -495,7 +513,7 @@ class OverlayManager(private val app: Context) {
         val b = Button(ctx).apply {
             text = "Leer oferta"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, OverlayCardStyle.BUTTON_SP)
-            setTextColor(OverlayCardStyle.ON_VERDICT); contentDescription = "Leer oferta con captura"
+            setTextColor(OverlayCardStyle.ON_ACCENT); contentDescription = "Leer oferta con captura"
             minHeight = dp(OverlayCardStyle.TOUCH_DP); minimumHeight = dp(OverlayCardStyle.TOUCH_DP)
             background = GradientDrawable().apply { setColor(ACCENT); cornerRadius = dp(24).toFloat() }
             setPadding(dp(16), dp(10), dp(16), dp(10))
@@ -556,8 +574,8 @@ class OverlayManager(private val app: Context) {
 
     companion object {
         const val AUTO_HIDE_MS = OverlayHidePolicy.MESSAGE_MS
-        /** Acento de acción (celeste): nunca verde, para no confundir con «Conviene». */
-        val ACCENT: Int = 0xFF7CC4FA.toInt()
+        /** Acento de acción (ámbar de marca): nunca verde ni el ámbar de REVISAR. */
+        val ACCENT: Int = OverlayCardStyle.ACCENT
         private val fonts = HashMap<Int, Typeface?>()
     }
 }

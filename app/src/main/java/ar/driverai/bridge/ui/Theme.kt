@@ -50,24 +50,30 @@ import ar.driverai.bridge.engine.Verdict
  * Un color, un significado:
  * - Decisión (verde/ámbar/rojo): solo el veredicto de una oferta y las métricas contra tus mínimos.
  * - Oportunidad (violeta, más claro = más movida): solo zonas del mapa y su índice.
- * - Acento (celeste): solo lo que se toca (botón primario, pestaña, link) y "tu zona".
+ * - Acento: solo lo que se toca (botón primario, pestaña, link) y "tu zona".
  * - Procedencia (Observado, Programado, Histórico, Estimado): neutra, con forma y palabra.
+ *
+ * Marca: asfalto #0E1210, ámbar #F0B429, blanco roto #F3F6F1.
+ * El ámbar de marca es solo acción (botón relleno). REVISAR sigue #FFC266, con borde y tinte.
+ * El violeta de oportunidad se mantiene a propósito (docs/LENGUAJE_VISUAL.md): un color, un significado.
  */
 object DriverPalette {
-    // Base
-    val background = Color(0xFF070B0A)
-    val surface = Color(0xFF0F1513)
-    val surfaceRaised = Color(0xFF161E1B)
-    val surfaceHighlight = Color(0xFF1E2925)
-    val outline = Color(0xFF26312C)
+    // Base · asfalto nocturno
+    val background = Color(0xFF0E1210)
+    val surface = Color(0xFF161C19)
+    val surfaceRaised = Color(0xFF1C2420)
+    val surfaceHighlight = Color(0xFF24302A)
+    val outline = Color(0xFF2C3832)
     /** Borde de 1 px apenas visible: da canto a las superficies sin dibujar cajas. */
     val hairline = Color(0x14FFFFFF)
     /** Brillo superior de una superficie elevada. */
     val sheen = Color(0x0AFFFFFF)
-    val text = Color(0xFFF2F5F3)
+    val text = Color(0xFFF3F6F1)
     val text2 = Color(0xFFB4C0BA)
     val text3 = Color(0xFF8E9A94)
     val textMuted = text2
+    /** Ámbar de marca: identidad, no veredicto. */
+    val brandAmber = Color(0xFFF0B429)
 
     // A. Decisión
     val decConviene = Color(0xFF5FE3A1)
@@ -82,10 +88,10 @@ object DriverPalette {
     val opp3 = Color(0xFFA99BFF)
     val opp4 = Color(0xFFE0D9FF)
 
-    // D. Acento
-    val accent = Color(0xFF7CC4FA)
-    val accentHi = Color(0xFFA8DAFF)
-    val onAccent = Color(0xFF06131F)
+    // D. Acento · ámbar de marca (distinto del ámbar de REVISAR)
+    val accent = brandAmber
+    val accentHi = Color(0xFFF6C85A)
+    val onAccent = Color(0xFF1A1200)
 
     // Alias heredados: apuntan al token semántico correcto.
     val success = decConviene
@@ -157,7 +163,7 @@ fun Modifier.driverBackdrop(): Modifier = this
     .drawBehind {
         drawRect(
             androidx.compose.ui.graphics.Brush.radialGradient(
-                colors = listOf(Color(0x1F7CC4FA), Color.Transparent),
+                colors = listOf(Color(0x1FF0B429), Color.Transparent),
                 center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, -size.width * 0.15f),
                 radius = size.width * 1.1f,
             ),
@@ -463,7 +469,7 @@ fun DecisionCard(
     }
 }
 
-/** Botón primario: uno por pantalla o tarjeta. Degradé celeste, el único brillo de la pantalla. */
+/** Botón primario: uno por pantalla o tarjeta. Degradé ámbar de marca, el único brillo de la pantalla. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val shape = RoundedCornerShape(DriverRadius.control)

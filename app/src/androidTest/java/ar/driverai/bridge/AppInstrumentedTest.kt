@@ -502,4 +502,36 @@ class AppInstrumentedTest {
         assertTrue(p.onScreenText(frags, DataSource.ACCESSIBILITY))
         assertEquals(before + 1, p.offersDetected)
     }
+
+    @Test fun capturas_tarjetaTresVeredictosYAhora() = runBlocking {
+        DriverAiApp.graph.settingsRepo.update {
+            it.copy(overlayCompact = false, minGrossPerKm = 500.0, historyEnabled = true)
+        }
+        fun offer(fare: Double?, pkm: Double?, pmin: Double?, tkm: Double?, tmin: Double?) =
+            OfferData(Reading.manual(fare), Reading.manual(pkm), Reading.manual(pmin), Reading.manual(tkm), Reading.manual(tmin))
+
+        fun show(offer: OfferData, verdict: Verdict, shotName: String) {
+            val rec = DriverAiApp.graph.pipeline.evaluateManual(offer, showOverlay = true)
+            assertEquals(verdict, rec.evaluation.verdict)
+            assertTrue("tarjeta visible para $shotName", waitFor(5_000) { DriverAiApp.graph.overlay.isCardVisible })
+            assertNotNull(device.wait(Until.findObject(By.text(verdict.label)), 3_000))
+            Thread.sleep(400)
+            shot(shotName)
+            DriverAiApp.graph.overlay.hideCard()
+            assertTrue(waitFor(3_000) { !DriverAiApp.graph.overlay.isCardVisible })
+        }
+
+        show(offer(8000.0, 2.0, 5.0, 8.0, 20.0), Verdict.CONVIENE, "tarjeta-conviene")
+        show(offer(2500.0, 3.0, 10.0, 6.0, 18.0), Verdict.NO_CONVIENE, "tarjeta-no-conviene")
+        show(offer(8000.0, null, null, 8.0, 20.0), Verdict.REVISAR, "tarjeta-revisar")
+
+        DriverAiApp.graph.pipeline.evaluateManual(offer(8000.0, null, null, 8.0, 20.0), showOverlay = false)
+        DriverAiApp.graph.overlay.hideAll()
+        compose.onNodeWithTag("tab_inicio").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("REVISAR").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("home_open_evaluate").performScrollTo()
+        shot("ahora")
+    }
 }

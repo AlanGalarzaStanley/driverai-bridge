@@ -14,6 +14,8 @@ class OverlayCardStyleTest {
     @Test fun jerarquia_veredictoYHeroMasGrandesQueElMotivo() {
         assertTrue(OverlayCardStyle.VERDICT_SP > OverlayCardStyle.FARE_SP)
         assertTrue(OverlayCardStyle.VERDICT_COMPACT_SP > OverlayCardStyle.FARE_COMPACT_SP)
+        assertTrue(OverlayCardStyle.VERDICT_MIN_SP >= OverlayCardStyle.MIN_TEXT_SP)
+        assertTrue(OverlayCardStyle.VERDICT_MIN_SP < OverlayCardStyle.VERDICT_COMPACT_SP)
         assertTrue(OverlayCardStyle.HERO_SP >= 28f)
         assertTrue(OverlayCardStyle.HERO_COMPACT_SP >= 28f)
         assertTrue(OverlayCardStyle.HERO_SP > OverlayCardStyle.DECISIVE_SP)
@@ -52,6 +54,8 @@ class OverlayCardStyleTest {
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.GREEN) >= 4.5)
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.AMBER) >= 4.5)
         assertTrue(contrast(OverlayCardStyle.ON_VERDICT, OverlayMetricColor.RED) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.REVISAR, card) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.ON_ACCENT, OverlayCardStyle.ACCENT) >= 4.5)
     }
 
     private fun contrast(fg: Int, bg: Int): Double {

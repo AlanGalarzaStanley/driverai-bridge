@@ -1,3 +1,13 @@
+# Handoff — Paleta de marca (2026-12-30)
+
+- **Rama:** `cursor/propuesta-paleta-marca-9b81`, PR #55, base `main`. No mergear desde el agente.
+- **Qué cambió:** asfalto `#0E1210`, blanco roto `#F3F6F1`, acento `#F0B429`. REVISAR sigue `#FFC266` y en la tarjeta flotante pasa a borde + tinte, para no confundirse con el botón relleno «La acepté».
+- **Tests:** `BrandPaletteContrastTest`. Capturas del emulador: tarjeta CONVIENE / NO CONVIENE / REVISAR y Ahora.
+- **CI:** [run 52801234411](https://github.com/AlanGalarzaStanley/driverai-bridge/actions/runs/52801234411) en `e2a615d`: build y emulador verdes (24 tests). El contrato en vivo falló en `copilotoReal_cumpleContrato`.
+- **No validado:** teléfono real de noche; ícono de launcher.
+
+---
+
 # Handoff — Parser inDrive en beta (2026-12-30)
 
 - **Rama:** `cursor/indrive-offer-parser-f49f`, apilada sobre `cursor/cabify-offer-parser-f49f`. No integrar sin el dueño.
