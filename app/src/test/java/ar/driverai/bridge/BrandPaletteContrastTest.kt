@@ -1,5 +1,7 @@
 package ar.driverai.bridge
 
+import ar.driverai.bridge.overlay.OverlayCardStyle
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.max
@@ -45,6 +47,19 @@ class BrandPaletteContrastTest {
         // No alcanza con el contraste entre sí: se distinguen por rol y por forma
         // (botón relleno vs píldora de veredicto). El dueño valida en el teléfono.
         assertTrue(0xFFF0B429.toInt() != 0xFFFFC266.toInt())
+    }
+
+    @Test fun tarjetaFlotanteUsaLaMismaMarcaYSigueLegible() {
+        val card = OverlayCardStyle.CARD_BOTTOM or 0xFF000000.toInt()
+        assertEquals(0xFFF3F6F1.toInt(), OverlayCardStyle.TEXT)
+        assertEquals(0xFFF0B429.toInt(), OverlayCardStyle.ACCENT)
+        assertEquals(0xFF0E1210.toInt(), card)
+        assertTrue(contrast(OverlayCardStyle.TEXT, card) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.TEXT2, card) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.TEXT2, OverlayCardStyle.TILE) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.ON_ACCENT, OverlayCardStyle.ACCENT) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.ON_ACCENT, OverlayCardStyle.ACCENT_HI) >= 4.5)
+        assertTrue(contrast(OverlayCardStyle.ON_VERDICT, 0xFFFFC266.toInt()) >= 4.5)
     }
 
     private fun contrast(fg: Int, bg: Int): Double {

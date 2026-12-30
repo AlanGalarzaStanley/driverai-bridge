@@ -4,7 +4,73 @@
 
 - Superficies en asfalto nocturno `#0E1210`, texto en blanco roto `#F3F6F1`, acento en ámbar `#F0B429`.
 - Verde / ámbar / rojo del veredicto y violeta de oportunidad se mantienen. El ámbar de marca no es el de REVISAR.
+- La tarjeta flotante usa los mismos tokens, encima de la jerarquía de legibilidad ya integrada.
 - Contraste WCAG AA verificado en tests. El ícono de launcher no entra en esta propuesta.
+
+## Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- El veredicto (CONVIENE / REVISAR / NO CONVIENE) pasa a 22–24 sp y el número clave ($/h o $/km) a 28–32 sp, para leerlo de un vistazo manejando.
+- El texto secundario de la tarjeta no baja de 14 sp; las etiquetas usan el gris claro de lectura, no el de pie de página.
+- Botones de cerrar y ampliar: 48 dp; «La acepté» y «Deshacer»: 52 dp.
+- La tarjeta de una oferta ya no se oculta a los 25 s: sigue visible mientras la oferta puede estar en pantalla y se oculta 8 s después de que desaparece. El tope de 60 s queda de respaldo (sobre todo para lectura por captura). Los mensajes siguen a 25 s.
+- La tarifa va en su propia línea (ya no se corta a `$…`). La tarjeta no supera ~48 % del alto de pantalla, para no tapar «Aceptar».
+- La paleta de marca no cambia en esta entrega.
+
+## Voz: gramática corta y nada se guarda sin confirmación (2026-12-30)
+
+- Entiende «¿conviene?», «¿dónde me paro?» y «¿cuánto llevo?».
+- «La tomé» y «cobré 5400» no guardan nada: piden confirmar en la tarjeta o en Plata.
+- Lo que se habla es una sola idea corta.
+
+## Onboarding: preguntar si decir el veredicto en voz alta (2026-12-30)
+
+- El veredicto hablado sigue apagado por defecto. En Ahora se pregunta una vez si el conductor quiere oírlo.
+- Recién después de esa respuesta, o desde Ajustes, se puede encender. No se activa solo.
+
+## Voz: preguntar sin abrir Preguntar (2026-12-30)
+
+- En Ahora hay «Preguntar por voz»: dicta, responde por reglas y habla, sin pasar por el chat.
+- Con el turno activo aparece una notificación fija con la acción Preguntar.
+- No hay palabra de activación permanente. El botón de la tarjeta flotante queda para el frente de overlay.
+
+## Dictado: pedir reconocimiento offline en es-AR (2026-12-30)
+
+- El botón Voz pide reconocimiento offline y español argentino. Si el teléfono no tiene el paquete offline, Android puede seguir usando red: es una preferencia, no una garantía.
+- Sigue sin permiso de micrófono propio.
+
+## Copiloto: respuesta local al toque si la IA tarda (2026-12-30)
+
+- Al preguntar, DriverAI muestra y dice la respuesta local de inmediato. La IA remota tiene 4 segundos; si no llega, queda la local.
+- El cliente ya no espera hasta 18 segundos antes de caer a reglas.
+- El contrato en vivo del servidor sigue pudiendo esperar un poco más; el camino del conductor no.
+
+## En desarrollo · Alertas de radar con caducidad (2026-12-30)
+
+- Los avisos de pico caducan, respetan un presupuesto anti-spam y no suenan de madrugada, en silencio ni con una oferta en pantalla. El texto dice qué hacer, dónde esperar, la fuente y cuándo vence.
+
+## En desarrollo · Vuelos y cruceros con fuentes citadas (2026-12-30)
+
+- El Radar cita Aeropuertos Argentina, ANAC y AGP. Los conteos de llegadas, partidas y pasajeros solo aparecen si la fuente los publica; si faltan, se muestra «no disponible». El feed automático queda apagado hasta que haya clave o licencia.
+
+## En desarrollo · Ranking de eventos del Radar (2026-12-30)
+
+- El listado de eventos vigentes se ordena por impacto probable: hora de salida, aforo o asistencia publicada, cercanía a tu zona y confianza. El aforo no se presenta como asistencia. El consejo de espera es aproximado por tipo de sede.
+
+## Voz: elegir la mejor voz en español argentino (2026-12-30)
+
+- El motor de voz elige la mejor voz es-AR disponible; si no hay, usa es-419 u otra voz en español. Prefiere voces instaladas en el teléfono.
+- Diagnóstico muestra el idioma y el nombre de la voz elegida. El registro no incluye texto hablado.
+- La calidad real de la voz depende del motor instalado y no se oyó en un teléfono.
+
+## Voz: foco de audio y no hablar en llamada (2026-12-30)
+
+- Al hablar, DriverAI pide foco de audio transitorio con atenuación y usa atributos de guía de navegación, para bajar un momento la música o el GPS y devolverlos al terminar.
+- Si hay una llamada o el teléfono está sonando, no habla.
+- Sigue sin probarse en teléfono real ni en la calle.
+
+## CI del emulador (2026-12-30)
+
+- El job de pruebas instrumentadas reintenta una vez si la primera pasada falla. El test de vehículo espera el guardado y lee «Pendiente» aunque Compose fusione el nodo. El release sigue exigiendo emulador en verde.
 
 ## Candidata de integridad y procedencia (2026-12-18; CI verde)
 

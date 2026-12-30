@@ -1,10 +1,82 @@
 # Handoff — Propuesta de paleta de marca (2026-12-30)
 
-- **Rama:** `cursor/propuesta-paleta-marca-9b81`, base `main`. **PROPUESTA:** no integrar sin decisión del dueño.
-- **Qué cambió:** `ui/Theme.kt` (asfalto, blanco roto, ámbar de marca como acento) y hex de la tarjeta en `overlay/OverlayManager.kt` para que el overlay no quede celeste. Veredicto y violeta intactos.
-- **Tests:** `BrandPaletteContrastTest`. CI: **a completar**.
-- **Choque esperado:** si entra antes la PR de legibilidad, hay que rebasear los hex de `OverlayManager`.
-- **No validado:** si de noche el ámbar de botón se confunde con REVISAR; ícono de launcher.
+- **Rama:** `cursor/propuesta-paleta-marca-9b81`, base `main` (incluye la legibilidad de la PR #51). **PROPUESTA:** no integrar sin decisión del dueño.
+- **Qué cambió:** `ui/Theme.kt` (asfalto `#0E1210`, blanco roto `#F3F6F1`, ámbar `#F0B429`) y los tokens de color de `overlay/OverlayCardStyle.kt`. La jerarquía, los tamaños y el ocultado de la tarjeta no cambian. Veredicto y violeta intactos.
+- **Tests:** `BrandPaletteContrastTest`, incluido el contraste de la tarjeta. CI: **a completar**.
+- **No validado:** si de noche el ámbar de botón se confunde con REVISAR; ícono de launcher; teléfono real.
+
+---
+
+# Handoff — Tarjeta flotante: legibilidad nocturna (2026-12-30)
+
+- **Rama:** `cursor/tarjeta-legibilidad-nocturna-9b81`, base `main`. No integrar sin el dueño.
+- **Qué cambió:** `overlay/OverlayCardStyle.kt` (tamaños, contraste, política de ocultado) y `overlay/OverlayManager.kt` (veredicto y número héroe grandes, mínimo 14 sp, toques 48/52 dp). La evaluación ya no usa el auto-ocultado de 25 s; el lector sigue ocultando 8 s después de que desaparece la oferta (`OfferPipeline.OFFER_GONE_HIDE_MS`). Paleta de `Theme.kt` intacta.
+- **Tests:** `OverlayCardStyleTest` (jerarquía, toques, ocultado, contraste WCAG AA). CI de la PR: **a completar**.
+- **No validado:** teléfono real, noche, Uber real (incluye la pantalla nueva de ofertas), OCR sin accesibilidad.
+- **Siguiente:** el dueño valida en el auto; la paleta de marca va en una PR aparte, marcada como propuesta.
+
+---
+
+# Handoff — Preguntar por voz sin abrir el chat (2026-12-30)
+
+- **Rama:** `cursor/voz-preguntar-sin-abrir-d5ec`, encima de `cursor/voz-dictado-offline-d5ec`.
+- **Qué cambió:** botón en Ahora, notificación del turno y `VoiceAskActivity`. No toca `overlay/`.
+- **No validado:** dictado y respuesta hablada en el auto.
+- **Siguiente:** onboarding del veredicto hablado (sigue apagado por defecto) y gramática corta.
+
+
+---
+
+# Handoff — Gramática corta de voz (2026-12-30)
+
+- **Rama:** `cursor/voz-gramatica-corta-d5ec`, encima de `cursor/voz-onboarding-veredicto-d5ec`. Frente de voz completo en PRs apiladas; no toca `overlay/` ni `Theme.kt`.
+- **Qué cambió:** frases cortas; «la tomé» y «cobré» no guardan nada.
+- **No validado:** comprensión de voz en el auto, ruido de calle, música y GPS.
+- **Pendiente del propietario:** protocolo de teléfono y calle al final de las PRs. El botón Voz en la tarjeta flotante queda para el frente de overlay.
+
+---
+
+# Handoff — Alertas de radar con caducidad (2026-12-30)
+
+- **Rama:** `cursor/radar-alertas-caducidad-2e2d`, apilada sobre vuelos/cruceros. `main` no se tocó.
+- **Qué cambió:** `PeakAlerts` con presupuesto, caducidad, silencio, horario 0–6 h y corte si la tarjeta de oferta está visible. Cableado en `App.kt` leyendo `overlay.isCardVisible` sin tocar `overlay/`.
+- **No validado:** notificaciones en teléfono real ni una semana de uso.
+
+---
+
+# Handoff — Vuelos y cruceros del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-vuelos-cruceros-2e2d`, apilada sobre el ranking de eventos. `main` no se tocó.
+- **Qué cambió:** `FlightCruiseIntel` cita fuentes oficiales, parsea conteos publicados y no convierte ausencias en cero. Feed automático apagado, sin claves en el repo.
+- **No validado:** tablero real de AA2000/AGP en el día; licencia comercial.
+
+---
+
+# Handoff — Ranking de eventos del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-ranking-impacto-2e2d`, desde `main`. Frente: radar de demanda. `main` no se tocó.
+- **Qué cambió:** `EventImpactRank` ordena eventos vigentes por salida, escala, cercanía y confianza. El listado del Radar usa ese orden y muestra fin estimado y consejo de espera aproximado.
+- **PR #30:** no se integra; `main` ya contiene y supera frescura, deduplicación y procedencia. Ver el reporte de la PR.
+- **Validación:** unitarias locales de ranking. CI de esta rama: unitarias, lint, APK y contrato en verde. El emulador falló una vez en `vehiculo_guardaKilometrosYRecordatorio` (pantalla de vehículo, no tocada por este cambio); se re-dispara CI. Las PRs apiladas #52 y #57, que incluyen este ranking, pasaron el emulador.
+- **No validado:** teléfono real, esquinas de espera en calle.
+
+---
+
+# Handoff — Voz: elegir es-AR (2026-12-30)
+
+- **Rama:** `cursor/voz-elegir-es-ar-d5ec`, encima de `cursor/voz-tts-foco-audio-d5ec`.
+- **Qué cambió:** `VoicePicker` elige la mejor voz es-AR/es-419 instalada; Diagnóstico muestra idioma y nombre.
+- **No validado:** voces reales del teléfono del conductor.
+- **Siguiente:** respuesta local rápida si la IA tarda, dictado offline, disparo de voz sin abrir Preguntar.
+
+---
+
+# Handoff — Fase 0: higiene de CI del emulador (2026-12-30)
+
+- **Rama:** `cursor/ci-emulador-reintento-0bfd`. No toca `main` hasta revisión.
+- **Qué cambió:** reintento único de las pruebas instrumentadas; espera de arranque del emulador; el test de vehículo espera el guardado y busca «Pendiente» en el árbol semántico sin fusionar. Diagnóstico en `docs/CI_EMULADOR_INTERMITENTE_2026-12-27.md`.
+- **Validación:** CI de la PR (compilación, unitarias, contrato y emulador). El reintento no se puede forzar en local sin emulador.
+- **No validado:** teléfono real. El timeout de arranque no se tocó: en los fallos 306/307 el emulador ya había arrancado.
 
 ---
 

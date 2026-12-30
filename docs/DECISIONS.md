@@ -1,5 +1,47 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Gramática corta y cero guardados por voz
+
+- **Decisión:** las frases cortas del blueprint se mapean a intenciones existentes. «La tomé» y «cobré» no escriben historial ni billetera.
+- **Por qué:** en marcha no hay conversación libre, y ninguna acción se guarda sin confirmación.
+- **Límite:** la tasa de comprensión en la calle no está medida.
+
+## 2026-12-30 — El veredicto hablado se pregunta, no se enciende solo
+
+- **Decisión:** `speakVerdicts` sigue en `false`. En Ahora aparece una sola pregunta; «Sí, decilo» lo enciende.
+- **Por qué:** el blueprint pide probarlo en la calle antes de dejarlo activo, con un asistente inicial.
+- **Límite:** no se midió si el aviso hablado ayuda o distrae en una oferta real.
+
+## 2026-12-30 — Preguntar por voz sin abrir el chat
+
+- **Decisión:** `VoiceAskActivity` dicta, responde local y habla. Se abre desde Ahora y desde la notificación fija del turno. Sin wake word.
+- **Por qué:** hoy había que abrir la app, ir a Preguntar y tocar Voz.
+- **Límite:** no se tocó la tarjeta flotante (`overlay/`) para no chocar con ese frente. Falta probar el flujo en el auto.
+
+## 2026-12-30 — Dictado con preferencia offline
+
+- **Decisión:** el intent de dictado manda `EXTRA_PREFER_OFFLINE` y `es-AR`.
+- **Por qué:** de noche y con mala señal el dictado no puede depender solo de la nube.
+- **Límite:** Android trata el extra como preferencia. Falta probarlo en el teléfono del conductor, con y sin paquete offline instalado.
+
+## 2026-12-30 — Copiloto local primero, IA con tope de 4 s
+
+- **Decisión:** la consulta muestra y habla la respuesta por reglas al instante. La IA remota puede mejorar el texto en pantalla si responde en 4 s. El cliente HTTP del copiloto corta a los 4 s.
+- **Por qué:** con mala señal, esperar 18 s deja al conductor sin respuesta mientras maneja.
+- **Límite:** no se midió latencia real de red en la calle.
+
+## 2026-12-30 — Mejor voz es-AR disponible
+
+- **Decisión:** al iniciar TTS se recorren las voces instaladas y se elige con `VoicePicker`: es-AR, después es-419, voces locales antes que de red, más calidad y menos latencia. Si el motor no lista voces, se mantiene el respaldo por idioma.
+- **Por qué:** `setLanguage` solo no garantiza acento rioplatense ni una voz usable sin red.
+- **Límite:** la lista real de voces depende del teléfono; no se oyó en dispositivo.
+
+## 2026-12-30 — Voz con foco de audio transitorio
+
+- **Decisión:** cada aviso hablado pide `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, usa `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` y suelta el foco al terminar. Si el modo de audio es llamada, comunicación o tono, no habla.
+- **Por qué:** el conductor usa música y GPS de noche; la voz no puede cortarlos ni tapar una llamada.
+- **Límite:** no se probó en teléfono real con música, GPS ni llamada.
+
 ## 2026-11-27 — Cobro en un toque
 
 - **Decisión:** Permitir pasar de `ACCEPTED` a `PAID` en una sola acción (`confirmCollected`) con el monto de la oferta precargado.
@@ -179,6 +221,21 @@
 
 ### D-F7-FIN-07 · Una sola regla de totales
 - **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
+
+### D-F8-RAD-03 · Alertas de pico con caducidad y presupuesto
+- **Decisión:** `PeakAlerts` aplica 1 aviso / 20 min, 3 / hora, no repetir zona sin ±8 puntos, silencio, 0–6 h ART, y corte si la tarjeta de oferta está visible. El aviso caduca al cerrar la ventana de impacto.
+- **Por qué:** el blueprint pide menos de 8 alertas por turno y cero spam.
+- **Límite:** el horario de no molestar es fijo; un ajuste propio queda para después. La utilidad real se mide en calle.
+
+### D-F8-RAD-02 · Vuelos y cruceros sin feed inventado
+- **Decisión:** no scrapear AA2000 ni AGP. El radar cita esas fuentes, acepta conteos solo si vienen publicados y deja el feed automático detrás de configuración apagada.
+- **Por qué:** no hay API pública con licencia clara; un hueco no es cero vuelos ni cero pasajeros.
+- **Tarea del propietario:** obtener licencia/clave si se quiere un feed automático. No cargar la clave en el repositorio.
+
+### D-F8-RAD-01 · Ranking de eventos por impacto, no por existencia
+- **Decisión:** el listado del Radar ordena con `EventImpactRank` (fin/salida, escala de aforo o asistencia publicada, cercanía a la zona elegida, confianza). El aforo sigue sin presentarse como asistencia. El consejo de espera es una regla aproximada por tipo de sede.
+- **Por qué:** el blueprint de producto (fase 4) pide ranking por impacto; `operationalPriority` no miraba hora de fin ni cercanía.
+- **Límite:** las esquinas de espera no están relevadas en calle. Queda **a verificar** con el conductor.
 
 ### D-F7-FIN-08 · Doble confirmación y visualización con centavos
 - **Decisión:** se pide un segundo «Sí, guardar» cuando el cobro es 3 veces la tarifa ofrecida o más, o cuando un movimiento llega a $1.000.000. No se bloquea el guardado. Los importes reales se muestran con centavos cuando los hay (`$1.234,50`) para que cobrado − gastos = balance también en pantalla. Las estimaciones siguen en pesos enteros.

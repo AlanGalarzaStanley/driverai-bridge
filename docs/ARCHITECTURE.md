@@ -31,7 +31,7 @@
 | Tarjeta | Vistas nativas en `WindowManager`; `TYPE_ACCESSIBILITY_OVERLAY` si el servicio está activo, si no `TYPE_APPLICATION_OVERLAY`, si no notificación | Menos permisos; robusta; no enfocable (no bloquea Uber). |
 | Backend | Se reutilizan las 2 funciones tal cual. Sin claves en la app. | Están públicas; no hace falta secreto. El contexto nunca bloquea la evaluación. |
 | Briefing en esta rama | Consulta explícita al reporte heredado al iniciar/actualizar turno; conserva solo campos mínimos en DataStore | No inventa índice ni confianza. La hora local es la recepción de la respuesta, no la actualización de sus fuentes; backend y feeds no se modifican. |
-| Voz | `TextToSpeech` es-AR → es-419 → es; dictado vía `RecognizerIntent` (solo al tocar "Hablar") | No requiere permiso de micrófono propio; nunca escucha en segundo plano. |
+| Voz | `TextToSpeech` elige la mejor voz es-AR/es-419 instalada; dictado vía `RecognizerIntent` desde Preguntar, Ahora o la notificación del turno. Al hablar pide foco transitorio con atenuación y no habla en llamada | No requiere permiso de micrófono propio; nunca escucha en segundo plano. Falta probar en teléfono. |
 | Copiloto | Reglas por intención, respuestas < 220 caracteres | Breve y sin distraer; diferencia datos de estimaciones. |
 | Persistencia | DataStore local; historial solo numérico (máx. 100) | Minimización de datos. Backup deshabilitado. |
 | CI | GitHub Actions: secret-scan → unit tests → lint → APK → verificación → artefactos; contrato en vivo; emulador API 31 | APK descargable desde el teléfono. |

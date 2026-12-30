@@ -50,7 +50,7 @@ class AppInstrumentedTest {
     private val ctx = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Before fun setUp(): Unit = runBlocking {
-        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, dailyTargetArs = null, onboardingDismissed = true, peakAlerts = false) }
+        DriverAiApp.graph.settingsRepo.update { DriverSettings(minGrossPerKm = 500.0, historyEnabled = true, speakVerdicts = false, speakVerdictsPrompted = true, dailyTargetArs = null, onboardingDismissed = true, peakAlerts = false) }
         DriverAiApp.graph.overlay.hideAll()
         DriverAiApp.graph.historyRepo.clear()
         DriverAiApp.graph.walletRepo.clear()
@@ -82,7 +82,7 @@ class AppInstrumentedTest {
     }
 
     @Test fun primerosPasos_seMuestranYSeOcultan() {
-        runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, peakAlerts = false) } }
+        runBlocking { DriverAiApp.graph.settingsRepo.update { DriverSettings(onboardingDismissed = false, speakVerdictsPrompted = true, peakAlerts = false) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("home_first_steps").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("step_test_reader").assertExists()
         shot("onboarding")
@@ -249,12 +249,18 @@ class AppInstrumentedTest {
         expand.click()
         assertNotNull("detalle de recogida disponible al ampliar", device.wait(Until.findObject(By.textContains("Hasta pasajero")), 3000))
         shot("simulador-tarjeta")
+        // Volver a compacta: en el emulador bajo la tarjeta ampliada puede tapar «Siguiente escenario».
+        device.findObject(By.desc("Cambiar modo compacto"))?.click()
+        device.wait(Until.gone(By.textContains("Hasta pasajero")), 3000)
         // Rotación con la tarjeta visible: no debe fallar
         device.setOrientationLeft(); Thread.sleep(1500); device.setOrientationNatural(); Thread.sleep(1000)
-        // Sin oferta en pantalla → la tarjeta se oculta sola
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // escenario 1
-        device.findObject(By.text("Siguiente escenario"))?.click(); Thread.sleep(800) // 2
-        device.findObject(By.text("Siguiente escenario"))?.click()                    // 3: sin oferta
+        // El botón del simulador queda debajo de la tarjeta en el emulador bajo: se pasa al
+        // escenario sin oferta por intent, igual que al abrir el simulador al inicio del test.
+        ctx.startActivity(
+            Intent(ctx, SimulatorActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra(SimulatorActivity.EXTRA_SCENARIO, 3),
+        )
         assertTrue("tarjeta oculta al desaparecer la oferta", waitFor(20_000) { !DriverAiApp.graph.overlay.isCardVisible })
         // El simulador sigue en primer plano: DriverAI no tocó nada
         assertNotNull(device.findObject(By.text("SIMULADOR DriverAI — no es Uber")))
@@ -436,13 +442,22 @@ class AppInstrumentedTest {
         compose.onNodeWithTag("odo_start").performTextReplacement("1000")
         compose.onNodeWithTag("odo_end").performTextReplacement("1012")
         compose.onNodeWithTag("odo_save").performScrollTo().performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Guardado en este teléfono.").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Guardado en este teléfono.").assertExists()
         compose.onNodeWithTag("maintenance_add").performScrollTo().performClick()
         compose.onNodeWithTag("maintenance_title").performTextReplacement("VTV")
         compose.onNodeWithTag("maintenance_due_km").performTextReplacement("1500")
         compose.onNodeWithTag("maintenance_save").performClick()
-        compose.onNodeWithText("VTV").assertExists()
-        compose.onNodeWithText("Pendiente").assertExists()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("VTV", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("VTV", useUnmergedTree = true).assertExists()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("Pendiente", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText("Pendiente", useUnmergedTree = true).assertExists()
     }
 
     @Test fun deduplicacion_mismaOfertaNoSeRepite() {
