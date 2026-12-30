@@ -198,5 +198,20 @@
 ### D-F7-FIN-07 · Una sola regla de totales
 - **Decisión:** el resumen semanal y el informe de flota usan `summarizeRange`, igual que Plata: resúmenes importados por período y sin doble conteo. Sin turno abierto, el copiloto no recibe estadísticas de «turno».
 
+### D-F8-RAD-03 · Alertas de pico con caducidad y presupuesto
+- **Decisión:** `PeakAlerts` aplica 1 aviso / 20 min, 3 / hora, no repetir zona sin ±8 puntos, silencio, 0–6 h ART, y corte si la tarjeta de oferta está visible. El aviso caduca al cerrar la ventana de impacto.
+- **Por qué:** el blueprint pide menos de 8 alertas por turno y cero spam.
+- **Límite:** el horario de no molestar es fijo; un ajuste propio queda para después. La utilidad real se mide en calle.
+
+### D-F8-RAD-02 · Vuelos y cruceros sin feed inventado
+- **Decisión:** no scrapear AA2000 ni AGP. El radar cita esas fuentes, acepta conteos solo si vienen publicados y deja el feed automático detrás de configuración apagada.
+- **Por qué:** no hay API pública con licencia clara; un hueco no es cero vuelos ni cero pasajeros.
+- **Tarea del propietario:** obtener licencia/clave si se quiere un feed automático. No cargar la clave en el repositorio.
+
+### D-F8-RAD-01 · Ranking de eventos por impacto, no por existencia
+- **Decisión:** el listado del Radar ordena con `EventImpactRank` (fin/salida, escala de aforo o asistencia publicada, cercanía a la zona elegida, confianza). El aforo sigue sin presentarse como asistencia. El consejo de espera es una regla aproximada por tipo de sede.
+- **Por qué:** el blueprint de producto (fase 4) pide ranking por impacto; `operationalPriority` no miraba hora de fin ni cercanía.
+- **Límite:** las esquinas de espera no están relevadas en calle. Queda **a verificar** con el conductor.
+
 ### D-F7-FIN-08 · Doble confirmación y visualización con centavos
 - **Decisión:** se pide un segundo «Sí, guardar» cuando el cobro es 3 veces la tarifa ofrecida o más, o cuando un movimiento llega a $1.000.000. No se bloquea el guardado. Los importes reales se muestran con centavos cuando los hay (`$1.234,50`) para que cobrado − gastos = balance también en pantalla. Las estimaciones siguen en pesos enteros.
