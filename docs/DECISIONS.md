@@ -1,5 +1,11 @@
 # Decisiones de producto/ingeniería
 
+## 2026-12-30 — Voz con foco de audio transitorio
+
+- **Decisión:** cada aviso hablado pide `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`, usa `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` y suelta el foco al terminar. Si el modo de audio es llamada, comunicación o tono, no habla.
+- **Por qué:** el conductor usa música y GPS de noche; la voz no puede cortarlos ni tapar una llamada.
+- **Límite:** no se probó en teléfono real con música, GPS ni llamada.
+
 ## 2026-11-27 — Cobro en un toque
 
 - **Decisión:** Permitir pasar de `ACCEPTED` a `PAID` en una sola acción (`confirmCollected`) con el monto de la oferta precargado.
