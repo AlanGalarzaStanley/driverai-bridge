@@ -54,6 +54,7 @@ import ar.driverai.bridge.intel.DemandLevel
 import ar.driverai.bridge.intel.DemandRadar
 import ar.driverai.bridge.intel.DemandSignal
 import ar.driverai.bridge.intel.EventImpactRank
+import ar.driverai.bridge.intel.FlightCruiseIntel
 import ar.driverai.bridge.intel.IntelRepository
 import ar.driverai.bridge.intel.SignalKind
 import ar.driverai.bridge.intel.SignalOrigin
@@ -157,6 +158,9 @@ fun RadarScreen(onOpenAi: () -> Unit = {}) {
 
             Section("Estado de fuentes") {
                 if (cache.sources.isEmpty()) SectionCaption("Sin consultas todavía. Funciona igual con el patrón de cada hora, feriados y tu historial.")
+                FlightCruiseIntel.officialSources().forEach { (name, url) ->
+                    SectionCaption("$name · $url")
+                }
                 cache.sources.forEach { st ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).then(if (st.ok) Modifier.background(DriverPalette.text) else Modifier.border(1.5.dp, DriverPalette.text3, androidx.compose.foundation.shape.CircleShape)))
@@ -261,6 +265,7 @@ private fun SignalRow(ranked: EventImpactRank.Ranked, onDelete: (() -> Unit)?) {
         SectionCaption(ranked.reason)
         SectionCaption("Fin estimado ${hhmm.format(Date(ranked.endsAt))} · impacto ${hhmm.format(Date(from))}–${hhmm.format(Date(to))}")
         ranked.waitHint?.let { SectionCaption(it) }
+        FlightCruiseIntel.displayLine(s)?.let { SectionCaption(it) }
         s.volumeDetails?.let { SectionCaption("Dato de la fuente: $it") }
         ar.driverai.bridge.intel.RadarSheetText.capacityLines(s.capacity, s.reportedCapacity) {
             "%,d".format(Locale.forLanguageTag("es-AR"), it)

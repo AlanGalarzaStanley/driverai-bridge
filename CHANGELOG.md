@@ -1,5 +1,9 @@
 # Changelog
 
+## En desarrollo · Vuelos y cruceros con fuentes citadas (2026-12-30)
+
+- El Radar cita Aeropuertos Argentina, ANAC y AGP. Los conteos de llegadas, partidas y pasajeros solo aparecen si la fuente los publica; si faltan, se muestra «no disponible». El feed automático queda apagado hasta que haya clave o licencia.
+
 ## En desarrollo · Ranking de eventos del Radar (2026-12-30)
 
 - El listado de eventos vigentes se ordena por impacto probable: hora de salida, aforo o asistencia publicada, cercanía a tu zona y confianza. El aforo no se presenta como asistencia. El consejo de espera es aproximado por tipo de sede.

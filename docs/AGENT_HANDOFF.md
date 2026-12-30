@@ -1,3 +1,11 @@
+# Handoff — Vuelos y cruceros del Radar (2026-12-30)
+
+- **Rama:** `cursor/radar-vuelos-cruceros-2e2d`, apilada sobre el ranking de eventos. `main` no se tocó.
+- **Qué cambió:** `FlightCruiseIntel` cita fuentes oficiales, parsea conteos publicados y no convierte ausencias en cero. Feed automático apagado, sin claves en el repo.
+- **No validado:** tablero real de AA2000/AGP en el día; licencia comercial.
+
+---
+
 # Handoff — Ranking de eventos del Radar (2026-12-30)
 
 - **Rama:** `cursor/radar-ranking-impacto-2e2d`, desde `main`. Frente: radar de demanda. `main` no se tocó.
