@@ -35,6 +35,7 @@ object OfferParsers {
     fun forPlatform(platform: RidePlatform?): OfferParser = when (platform) {
         RidePlatform.UBER -> UberOfferParser
         RidePlatform.DIDI -> DidiOfferParser
+        RidePlatform.CABIFY -> CabifyOfferParser
         else -> GenericOfferParser
     }
 

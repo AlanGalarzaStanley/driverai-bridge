@@ -1,5 +1,10 @@
 # Changelog
 
+## Lectura Cabify en beta (2026-12-30)
+
+- Parser propio `CabifyOfferParser`: reconoce «Aceptar Viaje», punto de recogida y medio de pago. Una reserva sin datos de viaje queda en Revisar.
+- Fixtures sintéticas **NO VALIDADAS**. Cabify sigue apagable y en beta.
+
 ## Lectura DiDi en beta (2026-12-30)
 
 - Parser propio `DidiOfferParser`: rótulos públicos (punto de encuentro, alerta de viaje), ignora el multiplicador `1.2x` y, si hay «Poné tu precio» con varios importes, deja la oferta en Revisar.

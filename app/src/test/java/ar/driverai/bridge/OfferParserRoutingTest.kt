@@ -1,6 +1,7 @@
 package ar.driverai.bridge
 
 import ar.driverai.bridge.engine.DataSource
+import ar.driverai.bridge.engine.CabifyOfferParser
 import ar.driverai.bridge.engine.DidiOfferParser
 import ar.driverai.bridge.engine.GenericOfferParser
 import ar.driverai.bridge.engine.OfferParsers
@@ -30,7 +31,7 @@ class OfferParserRoutingTest {
 
     @Test fun otrasAppsYDesconocida_siguenEnParserGenerico() {
         assertSame(DidiOfferParser, OfferParsers.forPlatform(RidePlatform.DIDI))
-        assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.CABIFY))
+        assertSame(CabifyOfferParser, OfferParsers.forPlatform(RidePlatform.CABIFY))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.INDRIVE))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(RidePlatform.BOLT))
         assertSame(GenericOfferParser, OfferParsers.forPlatform(null))
