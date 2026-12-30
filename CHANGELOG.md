@@ -1,5 +1,11 @@
 # Changelog
 
+## Lectura DiDi en beta (2026-12-30)
+
+- Parser propio `DidiOfferParser`: rótulos públicos (punto de encuentro, alerta de viaje), ignora el multiplicador `1.2x` y, si hay «Poné tu precio» con varios importes, deja la oferta en Revisar.
+- Fixtures sintéticas marcadas **NO VALIDADAS**. `verified` sigue en false. Ajustes ya permitía apagar DiDi; Ahora muestra «DiDi · beta».
+- Sigue siendo solo lectura.
+
 ## Lectura por plataforma: abstracción (2026-12-30)
 
 - El pipeline elige un parser según la app (`OfferParsers`). Uber sigue usando las mismas reglas de siempre; el resultado no cambia.
