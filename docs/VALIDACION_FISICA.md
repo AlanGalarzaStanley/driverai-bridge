@@ -49,6 +49,16 @@ Diagnóstico adjunto: Sí/No
 Guardar cada hoja en `docs/evidencia-fisica/AAAA-MM-DD-<app>-<telefono>.md` (sin capturas con datos personales).
 Actualizar la tabla de estado por capacidad en `docs/AGENT_HANDOFF.md` solo con hojas existentes.
 
+## Voz y manos libres — pasos nuevos (2026-12-30)
+Nada de esto está probado en teléfono ni en la calle. Anotar OK / falla / no probado.
+1. Con música y GPS andando, pedir por voz «¿conviene?»: la música baja un momento y vuelve. En una llamada, DriverAI no habla.
+2. En Diagnóstico, anotar idioma y nombre de la voz. ¿Suena rioplatense?
+3. Con datos móviles malos o avión, preguntar: tiene que contestar al toque con la respuesta local.
+4. Dictar sin red si el teléfono tiene reconocimiento offline.
+5. Iniciar turno: tiene que aparecer la notificación con Preguntar. Usarla sin abrir el chat. Probar también «Preguntar por voz» en Ahora.
+6. Decir «la tomé» y «cobré 5400»: no tiene que marcar el viaje ni anotar el cobro.
+7. En Ahora, la pregunta del veredicto hablado: dejarlo apagado o encenderlo a propósito. El default sigue apagado.
+
 
 ## PR #31 — pasos nuevos (2026-12-17)
 1. Oferta real con el lector activo: la tarjeta compacta debe mostrar veredicto, motivo y bruto/hora y bruto/km; con límite de recogida configurado, también «Recogida». Anotar si se entiende en menos de 2 segundos.

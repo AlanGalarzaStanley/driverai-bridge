@@ -179,6 +179,21 @@ fun HomeScreen(activity: Activity, onNavigate: (String) -> Unit = {}) {
             )
         }
 
+        if (!settings.speakVerdictsPrompted) {
+            Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).testTag("speak_verdicts_prompt")) {
+                Text("¿Te digo en voz alta si conviene cada oferta?", style = MaterialTheme.typography.titleSmall)
+                Text("Queda apagado hasta que lo pruebes en la calle. Después lo cambiás en Ajustes.", style = MaterialTheme.typography.bodySmall, color = DriverPalette.text2)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                    TextButton(onClick = {
+                        scope.launch { g.settingsRepo.update { it.copy(speakVerdicts = true, speakVerdictsPrompted = true) } }
+                    }, modifier = Modifier.testTag("speak_verdicts_yes")) { Text("Sí, decilo") }
+                    TextButton(onClick = {
+                        scope.launch { g.settingsRepo.update { it.copy(speakVerdicts = false, speakVerdictsPrompted = true) } }
+                    }, modifier = Modifier.testTag("speak_verdicts_no")) { Text("Ahora no") }
+                }
+            }
+        }
+
         // 2. ¿Dónde conviene estar? Tarjeta de decisión de zona.
         Overline("Dónde estar")
         NowCard(
