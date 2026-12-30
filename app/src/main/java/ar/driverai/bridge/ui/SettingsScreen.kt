@@ -105,6 +105,17 @@ fun SettingsScreen() {
             num("Tarifa mínima (\$)", minFare, "set_minfare") { minFare = it }
             num("Mínimo \$ por km", minKm, "set_minkm") { minKm = it }
             num("Mínimo \$ por hora", minHour, "set_minhour") { minHour = it }
+            Text(
+                "Estos mínimos se cargan como bruto (tarifa por km u hora). Si cargaste costos del auto, el veredicto compara el neto contra un mínimo neto derivado: tu mínimo bruto menos el costo por km. Sin costos, todo sigue en bruto.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMuted,
+                modifier = Modifier.testTag("set_mins_bruto_neto_note"),
+            )
+            val costNow = saved.effectiveCostPerKm
+            val grossKm = parseUserNumber(minKm)
+            if (costNow != null && grossKm != null) {
+                Text("Con tus costos actuales, ese mínimo bruto equivale a ${Fmt.ars(grossKm - costNow)}/km neto.", style = MaterialTheme.typography.bodySmall, color = TextMuted)
+            }
             OutlinedButton(onClick = { quick = true }, modifier = Modifier.fillMaxWidth().testTag("set_quick")) { Text("Calcular con mi costo de combustible") }
         }
         Section("Costos del auto") {

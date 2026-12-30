@@ -1,5 +1,12 @@
 # Changelog
 
+## Veredicto sobre ganancia neta (2026-12-30)
+
+- Si hay costos cargados, CONVIENE / NO CONVIENE / REVISAR y el motivo de la tarjeta comparan el **neto** $/km y $/h.
+- Los mínimos del chofer siguen cargándose como bruto. Con costos, se derivan a neto (mínimo bruto − costo por km) para no cambiar en silencio el resultado de quien ya los tenía.
+- Sin costos, el veredicto y el motivo siguen en bruto, como hasta ahora.
+- Ajustes explica la diferencia. Depende de #51 y de #65→#66→#68.
+
 ## Tarjeta y evaluación: neto estimado a la vista (2026-12-30)
 
 - El número héroe de la tarjeta, Ahora y Cargar oferta pasa a ser el neto $/h (o $/km) cuando hay costos de combustible y/o desgaste.
