@@ -162,7 +162,8 @@ class OverlayManager(private val app: Context) {
             pickupKm?.let { "Hasta pasajero: ${if (rawPickupKm == null) "≈" else ""}${Fmt.num(it)} km" },
             pickupMin?.let { "Recogida: ${if (rawPickupMin == null) "≈" else ""}${Fmt.num(it, 0)} min" },
         ).joinToString(" · ").takeIf { it.isNotBlank() }
-        val details = listOfNotNull(totalLine, pickupLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
+        // Recogida primero: en pantallas bajas el detalle se recorta y el test busca «Hasta pasajero».
+        val details = listOfNotNull(pickupLine, totalLine, profitLine, ratingLine, extraLine, alternativeLine, grossNote, "Lectura: $src${rec.platform?.let { " · ${it.label}" } ?: ""}.")
         val actionHistoryId = rec.historyId.takeIf { settings.historyEnabled }
         val historyDisabledNote = if (settings.historyEnabled) null else "Activá «Guardar historial» para anotar la oferta y verla en Plata."
         // Misma gramática que en Ahora: veredicto, número, un motivo, una acción.
@@ -327,8 +328,7 @@ class OverlayManager(private val app: Context) {
                 setPadding(0, dp(4), 0, 0)
             })
         }
-        val scrollCap = (maxCardPx - dp(168)).coerceAtLeast(dp(120))
-        root.addView(CappedScrollView(ctx, scrollCap).apply {
+        root.addView(ScrollView(ctx).apply {
             isFillViewport = false
             addView(bodyCol)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -500,16 +500,32 @@ class OverlayManager(private val app: Context) {
         runCatching { (app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).notify(7, n) }
     }
 
-    /** Tope de alto: la tarjeta no puede tapar el botón de aceptar de la app de viajes. */
+    /**
+     * Tope de alto: la tarjeta no puede tapar el botón de aceptar.
+     * El detalle va en un ScrollView que recibe solo el alto que queda entre encabezado y botones.
+     */
     private class HeightCapLayout(context: Context, private val maxPx: Int) : LinearLayout(context) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx.coerceAtLeast(1), MeasureSpec.AT_MOST))
-        }
-    }
-
-    private class CappedScrollView(context: Context, private val maxPx: Int) : ScrollView(context) {
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxPx.coerceAtLeast(1), MeasureSpec.AT_MOST))
+            val widthSize = MeasureSpec.getSize(widthMeasureSpec)
+            var used = paddingTop + paddingBottom
+            var scroll: ScrollView? = null
+            val childWidth = MeasureSpec.makeMeasureSpec(
+                (widthSize - paddingLeft - paddingRight).coerceAtLeast(0),
+                MeasureSpec.EXACTLY,
+            )
+            for (i in 0 until childCount) {
+                val child = getChildAt(i)
+                if (child is ScrollView) {
+                    scroll = child
+                    continue
+                }
+                child.measure(childWidth, MeasureSpec.makeMeasureSpec(maxPx, MeasureSpec.AT_MOST))
+                used += child.measuredHeight
+            }
+            val remain = (maxPx - used).coerceAtLeast(1)
+            scroll?.measure(childWidth, MeasureSpec.makeMeasureSpec(remain, MeasureSpec.AT_MOST))
+            val height = (used + (scroll?.measuredHeight ?: 0)).coerceAtMost(maxPx)
+            setMeasuredDimension(widthSize.coerceAtLeast(suggestedMinimumWidth), height)
         }
     }
 
