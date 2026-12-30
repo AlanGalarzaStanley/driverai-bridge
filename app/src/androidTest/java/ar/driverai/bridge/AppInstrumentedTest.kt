@@ -258,7 +258,7 @@ class AppInstrumentedTest {
         // escenario sin oferta por intent, igual que al abrir el simulador al inicio del test.
         ctx.startActivity(
             Intent(ctx, SimulatorActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                 .putExtra(SimulatorActivity.EXTRA_SCENARIO, 3),
         )
         assertTrue("tarjeta oculta al desaparecer la oferta", waitFor(20_000) { !DriverAiApp.graph.overlay.isCardVisible })
