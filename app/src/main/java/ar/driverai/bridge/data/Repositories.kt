@@ -32,7 +32,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     companion object {
         fun decode(raw: String?): DriverSettings =
-            if (raw.isNullOrBlank()) DriverSettings()
+            if (raw.isNullOrBlank()) ar.driverai.bridge.engine.EstimatedOperatingCosts.freshDefaults()
             else runCatching { AppJson.decodeFromString(DriverSettings.serializer(), raw) }.getOrDefault(DriverSettings())
     }
 }

@@ -48,7 +48,11 @@ class DataAndCopilotTest {
 
     @Test fun settings_persistenYRecargan() = runBlocking {
         val repo = SettingsRepository(store("s1"))
-        assertEquals(DriverSettings(), repo.current())
+        val fresh = repo.current()
+        assertEquals(true, fresh.operatingCostsAreEstimates)
+        assertEquals(10.0, fresh.fuelLitersPer100Km!!, 0.0)
+        assertEquals(2200.0, fresh.fuelPricePerLiter!!, 0.0)
+        assertEquals(440.0, fresh.costPerKm!!, 0.0)
         repo.update { it.copy(minGrossPerKm = 700.0, tolerance = UncertaintyTolerance.ESTRICTA, homeZone = "Bernal", dailyTargetArs = 15000.0) }
         val again = repo.current()
         assertEquals(700.0, again.minGrossPerKm!!, 0.0)
@@ -59,8 +63,11 @@ class DataAndCopilotTest {
 
     @Test fun settings_jsonCorrupto_vuelveADefaults() {
         assertEquals(DriverSettings(), SettingsRepository.decode("{no es json"))
-        assertEquals(DriverSettings(), SettingsRepository.decode(null))
+        val blank = SettingsRepository.decode(null)
+        assertEquals(true, blank.operatingCostsAreEstimates)
+        assertEquals(ar.driverai.bridge.engine.FuelKind.NAFTA, blank.fuelKind)
         assertNull(SettingsRepository.decode("""{"minGrossPerKm":500.0}""").dailyTargetArs)
+        assertNull("ajustes viejos sin combustible no se rellenan solos", SettingsRepository.decode("""{"minGrossPerKm":500.0}""").fuelPricePerLiter)
     }
 
     @Test fun historial_limiteYNoGuardaTexto() = runBlocking {

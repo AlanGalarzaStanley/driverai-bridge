@@ -1,5 +1,12 @@
 # Changelog
 
+## Costos estimados de nafta, GNC y desgaste (2026-12-30)
+
+- Primera instalación: consumo, precio de combustible y desgaste vienen precargados como **estimados editables**, no como precios oficiales.
+- Nafta: 10 l/100 km y $2.200/litro. GNC: 10 m³/100 km y $850/m³. Desgaste estimado: el doble del combustible por km (misma regla que los mínimos rápidos).
+- Ajustes permite elegir nafta o GNC y cambiar todos los números. Ajustes ya guardados sin costos no se rellenan solos.
+- Depende de la PR #51 y de la PR del motor de neto.
+
 ## Motor: neto estimado por km y por hora (2026-12-30)
 
 - El evaluador calcula ganancia neta estimada por km y por hora: tarifa menos combustible y desgaste, sobre km y minutos totales (recogida + viaje + retorno vacío).

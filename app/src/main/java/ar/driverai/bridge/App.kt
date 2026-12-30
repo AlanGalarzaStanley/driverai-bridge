@@ -91,7 +91,9 @@ class AppGraph(val app: DriverAiApp) {
     val strategic = StrategicRepository(api)
     val weather = LocalWeatherRepository()
     val shiftBriefing = ShiftBriefingRepository(app.driverStore)
-    val settings: StateFlow<DriverSettings> = settingsRepo.settings.stateIn(scope, SharingStarted.Eagerly, DriverSettings())
+    val settings: StateFlow<DriverSettings> = settingsRepo.settings.stateIn(
+        scope, SharingStarted.Eagerly, ar.driverai.bridge.engine.EstimatedOperatingCosts.freshDefaults(),
+    )
     val tts: TtsManager by lazy { TtsManager(app) }
     val intelRepo = IntelRepository(app.driverStore)
     /** Fixtures deportivos: clave de prueba solo en build privada; en release requiere clave propia. */
