@@ -53,7 +53,7 @@ Marca: **DriverAI** (una palabra, D y AI mayúsculas). Prohibido: "Driver AI" (`
 | **oferta** | Pedido que te muestra la app de viajes, antes de aceptar | solicitud, pedido (como sustantivo de la oferta), lectura, "Última lectura automática" |
 | **viaje** | Oferta que aceptaste | — (no usar "viaje" para una oferta no aceptada) |
 | **tarifa** | Lo que la app ofrece pagar por la oferta | precio, bruto (como sustantivo suelto) |
-| **$/km** y **$/h** | Tarifa dividida por km totales / horas totales (incluye recogida) | "BRUTO / KM", "BRUTO / HORA", "$/H ACEPT.", "Bruto/km" |
+| **$/km** y **$/h** | En la tarjeta, neto estimado (tarifa − combustible − desgaste) por km/hora totales, con recogida, si hay costos. Si no hay costos, bruto. | "BRUTO / KM", "BRUTO / HORA", "$/H ACEPT.", "Bruto/km" |
 | **cobrado** | Plata que anotaste como recibida | "ingreso real", "ingresos anotados", "cobro vinculado", "caja" |
 | **por cobrar** | Viaje aceptado sin cobro anotado; vale la tarifa como estimado | "estimación separada", "estimación pendiente" |
 | **gasto** | Plata que anotaste como salida | — |
@@ -272,7 +272,7 @@ Fórmula: **[Acción en imperativo] + [por qué, con un número] + [chip de proc
 Se elimina: "DriverAI" + fecha como encabezado (fecha a la barra de estado si hace falta), tarjeta "Hoy" (→ Plata; queda solo "Cobrado hoy" en la fila 4), "Mejor zona de la franja", "Próximo: …" (→ Mapa › Lo que viene), botón "Lectura".
 
 ### Primeros pasos (pantalla propia, no tarjeta)
-Pantalla completa hasta completar o "Más tarde". 3 pasos (no 4): Tus mínimos → Cómo leer ofertas → Probar con una oferta de ejemplo. "Sumar eventos con IA" sale de onboarding (es diario, no de configuración). Explicar acá, una vez: "$/km y $/h son con la tarifa completa, antes de nafta y desgaste" y "Vos decidís: DriverAI no acepta ni rechaza viajes". Título "Listo en 5 minutos" se mantiene.
+Pantalla completa hasta completar o "Más tarde". 3 pasos (no 4): Tus mínimos → Cómo leer ofertas → Probar con una oferta de ejemplo. "Sumar eventos con IA" sale de onboarding (es diario, no de configuración). Explicar acá, una vez: si hay costos cargados, "$/km y $/h son el neto estimado"; si no, se ve el bruto. "Vos decidís: DriverAI no acepta ni rechaza viajes". Título "Listo en 5 minutos" se mantiene.
 
 ### Mapa (`RadarScreen.kt`, `RadarMapCard.kt`)
 1. Título "Mapa" + "Estoy en: Palermo ▾" (chip, 48 dp).

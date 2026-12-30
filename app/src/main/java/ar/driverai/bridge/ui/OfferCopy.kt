@@ -11,10 +11,20 @@ import ar.driverai.bridge.engine.Verdict
  * un número clave y un único motivo, el mínimo que decidió.
  */
 object OfferCopy {
-    /** Número héroe: $/h si hay minutos; si no, $/km. */
-    fun heroNumber(e: Evaluation): String = e.metrics.grossPerHour?.let { "${Fmt.ars(it)}/h" }
-        ?: e.metrics.grossPerKm?.let { "${Fmt.ars(it)}/km" }
-        ?: "—"
+    /**
+     * Número héroe: neto $/h si hay costos y minutos; si no, neto $/km.
+     * Sin costos configurados sigue el bruto, para no inventar un neto.
+     */
+    fun heroNumber(e: Evaluation): String {
+        val m = e.metrics
+        m.netPerHour?.let { return "${Fmt.ars(it)}/h neto" }
+        m.netPerKm?.let { return "${Fmt.ars(it)}/km neto" }
+        return m.grossPerHour?.let { "${Fmt.ars(it)}/h" }
+            ?: m.grossPerKm?.let { "${Fmt.ars(it)}/km" }
+            ?: "—"
+    }
+
+    fun showsNet(e: Evaluation): Boolean = e.metrics.netPerHour != null || e.metrics.netPerKm != null
 
     fun fare(e: Evaluation): String = e.metrics.fare?.let(Fmt::ars) ?: "sin tarifa"
 
